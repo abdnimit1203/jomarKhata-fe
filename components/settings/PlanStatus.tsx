@@ -27,7 +27,7 @@ export function PlanStatus({ auth }: { auth: AuthState }) {
   const date = end ? toBanglaDigits(`${p(end.getDate())}/${p(end.getMonth() + 1)}/${end.getFullYear()}`) : '';
 
   const look = expired
-    ? { box: 'bg-danger-soft', icon: <TriangleAlert className="h-5 w-5 text-danger" />, title: 'মেয়াদ শেষ', cta: 'এখনই নবায়ন করুন' }
+    ? { box: 'bg-danger-soft', icon: <TriangleAlert className="h-5 w-5 text-danger" />, title: 'মেয়াদ শেষ', cta: 'Subscribe' }
     : trial
       ? { box: 'bg-tile-gold-bg', icon: <Sparkles className="h-5 w-5 text-tile-gold-fg" />, title: 'ফ্রি ট্রায়াল চলছে', cta: 'প্ল্যান দেখুন' }
       : { box: 'bg-success-soft', icon: <Crown className="h-5 w-5 text-success" />, title: 'সাবস্ক্রাইবড', cta: 'মেয়াদ বাড়ান' };

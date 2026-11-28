@@ -20,6 +20,8 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 - **Blocked accounts:** the app turns view-only on the next online open, with a banner; unblock restores.
 - **Uploads (ImageKit):** profile photo and payment QR through one shared upload function under `/jomarkhata/...` (resized before upload, limited per day, old file deleted).
 - **Admin:** opens instantly from cache then refreshes, skeletons, one "পেমেন্ট" menu (orders = approved tab), users list shows shopkeeper name + mobile, logo opens the app, blocked users only in their own tab. Backend: super admin needs a verified email; admin user cached 30 s; `/admin` security headers.
+- **Subscribe:** the account button now says "Subscribe" (light purple, crown); renew sheet title and banners use the same word.
+- **TrxID check** (`lib/trxId.ts` + backend): bKash exactly 10, Nagad 8–10, bank 6–30, English letters/digits only; live red message, send button off until valid. Format only, the owner still verifies the money.
 - Bug button a little higher and bigger. Update banner: service worker `jk-shell-v8`.
 - **Owner to do:** Vercel backend → Settings → Functions → Region = Mumbai (bom1).
 
