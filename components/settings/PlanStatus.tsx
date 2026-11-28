@@ -10,6 +10,7 @@ import { Crown, Sparkles, TriangleAlert } from 'lucide-react';
 import type { AuthState } from '@/lib/auth';
 import { formatBanglaNumber, toBanglaDigits } from '@/lib/format';
 import { RenewSheet } from './RenewSheet';
+import { SubscribeButton } from './SubscribeButton';
 
 export function PlanStatus({ auth }: { auth: AuthState }) {
   const [open, setOpen] = useState(false);
@@ -29,7 +30,7 @@ export function PlanStatus({ auth }: { auth: AuthState }) {
   const look = expired
     ? { box: 'bg-danger-soft', icon: <TriangleAlert className="h-5 w-5 text-danger" />, title: 'মেয়াদ শেষ', cta: 'Subscribe' }
     : trial
-      ? { box: 'bg-tile-gold-bg', icon: <Sparkles className="h-5 w-5 text-tile-gold-fg" />, title: 'ফ্রি ট্রায়াল চলছে', cta: 'প্ল্যান দেখুন' }
+      ? { box: 'bg-tile-gold-bg', icon: <Sparkles className="h-5 w-5 text-tile-gold-fg" />, title: 'ফ্রি ট্রায়াল চলছে', cta: 'Subscribe' }
       : { box: 'bg-success-soft', icon: <Crown className="h-5 w-5 text-success" />, title: 'সাবস্ক্রাইবড', cta: 'মেয়াদ বাড়ান' };
 
   return (
@@ -42,13 +43,13 @@ export function PlanStatus({ auth }: { auth: AuthState }) {
             {expired ? 'হিসাব দেখা যাবে, নতুন লেখা যাবে না' : `${date} পর্যন্ত · ${formatBanglaNumber(left)} দিন বাকি`}
           </span>
         </p>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className={`shrink-0 rounded-xl px-3.5 py-2 text-sm font-bold ${expired || trial ? 'bg-primary-gradient text-on-primary shadow-sm' : 'bg-white text-primary-ink'}`}
-        >
-          {look.cta}
-        </button>
+        {expired || trial ? (
+          <SubscribeButton onClick={() => setOpen(true)} />
+        ) : (
+          <button type="button" onClick={() => setOpen(true)} className="shrink-0 rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-primary-ink">
+            {look.cta}
+          </button>
+        )}
       </div>
       <RenewSheet open={open} onClose={() => setOpen(false)} />
     </>

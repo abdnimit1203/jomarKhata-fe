@@ -6,7 +6,8 @@
  * no made-up ID or code.
  */
 import React, { useState } from "react";
-import { Check, Copy, Crown, Gift, IdCard, Share2 } from "lucide-react";
+import { Check, Copy, Gift, IdCard, Share2 } from "lucide-react";
+import { SubscribeButton } from "./SubscribeButton";
 import type { AuthState, AuthUser } from "@/lib/auth";
 import { REFERRAL_COMMISSION_RATE, referralShareText } from "@/lib/referral";
 import { formatBanglaNumber, formatTaka, toBanglaDigits } from "@/lib/format";
@@ -46,13 +47,7 @@ function SubscriptionLine({
           </span>
         )}
       </p>
-      <button
-        type="button"
-        onClick={onRenew}
-        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tile-purple-bg px-3.5 py-1.5 text-xs font-bold tracking-wide text-tile-purple-fg ring-1 ring-tile-purple-fg/20"
-      >
-        <Crown className="h-3.5 w-3.5" /> Subscribe
-      </button>
+      <SubscribeButton onClick={onRenew} />
     </div>
   );
 }
