@@ -14,6 +14,7 @@ import {
   Phone,
   Plus,
   Search,
+  Trash2,
   SlidersHorizontal,
   UserPlus,
   Users,
@@ -22,6 +23,7 @@ import { ShowMore, usePaged } from '@/components/ui/ShowMore';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { greetingText } from '@/lib/greeting';
 import { EmptyState } from '@/components/ui/StateBlocks';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DateInput } from '@/components/ui/DateInput';
 import { FeatureIcon } from '@/components/ui/FeatureIcon';
 import { MonthYearPicker } from '@/components/ui/MonthYearPicker';
@@ -69,7 +71,8 @@ export function DuesView() {
   const [picked, setPicked] = useState<MonthValue>(() => currentMonth());
   const [panel, setPanel] = useState<'none' | 'remind' | 'day'>('none');
 
-  const parties = useMemo(() => data?.parties ?? [], [data?.parties]);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const parties = useMemo(() => (data?.parties ?? []).filter((p) => !p.deletedAt), [data?.parties]);
   const selectedParty = useMemo(
     () => (selectedPartyId ? parties.find((p) => p.id === selectedPartyId) ?? null : null),
     [parties, selectedPartyId]
@@ -293,6 +296,30 @@ export function DuesView() {
           </div>
         )}
 
+        {/* remove: blocked while any balance is left (owner rule) */}
+        <button
+          type="button"
+          onClick={() => (b === 0 ? setConfirmDelete(true) : showToast(`${selectedParty.name}-এর সাথে ${balanceText(b)} বাকি আছে। আগে টাকা আদায় বা শোধ লিখুন, তারপর মুছুন।`, 'error'))}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-danger/40 bg-danger-soft text-sm font-bold text-danger"
+        >
+          <Trash2 className="h-4 w-4" /> {selectedParty.role === 'customer' ? 'কাস্টমার' : 'সাপ্লায়ার'} মুছুন
+        </button>
+        <ConfirmDialog
+          open={confirmDelete}
+          title={`${selectedParty.name}-কে মুছবেন?`}
+          description="তালিকা থেকে সরে যাবে। আগের বিক্রি ও বাকির হিসাবে নামটা থেকে যাবে। এটা ফেরানো যাবে না।"
+          confirmLabel="হ্যাঁ, মুছুন"
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={async () => {
+            setConfirmDelete(false);
+            try {
+              await actions.deleteParty(selectedParty.id);
+            } catch (e) {
+              showToast((e as Error).message, 'error');
+            }
+          }}
+        />
+
         {/* One clear action instead of two split buttons */}
         <div className="fixed right-0 bottom-16 left-0 z-30 border-t border-border bg-white/95 px-4 py-3 backdrop-blur-md lg:static lg:border-0 lg:bg-transparent lg:p-0">
           <div className="mx-auto max-w-4xl">
@@ -364,15 +391,16 @@ export function DuesView() {
           <SlidersHorizontal className="h-4 w-4" />
           {filtersActive && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-danger" />}
         </button>
-        <button
-          type="button"
-          onClick={() => openSheet({ type: 'party', defaultRole: role === 'supplier' ? 'supplier' : 'customer' })}
-          aria-label="নতুন পার্টি"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary-ink"
-        >
-          <UserPlus className="h-4 w-4" />
-        </button>
       </div>
+
+      {/* demo feedback: the small icon got lost — one wide, obvious button */}
+      <button
+        type="button"
+        onClick={() => openSheet({ type: 'party', defaultRole: role === 'supplier' ? 'supplier' : 'customer' })}
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary-gradient text-base font-bold text-on-primary shadow-sm"
+      >
+        <UserPlus className="h-5 w-5" /> নতুন কাস্টমার / সাপ্লায়ার যোগ করুন
+      </button>
 
       {filtersOpen && (
         <div className="space-y-2.5 rounded-2xl bg-white p-3.5 shadow-card">

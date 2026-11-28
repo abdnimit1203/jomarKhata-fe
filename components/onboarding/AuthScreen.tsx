@@ -167,7 +167,7 @@ export function AuthScreen({
         {!provider.available && (
           <p role="status" className="mt-4 flex items-start gap-2.5 rounded-2xl bg-warning-soft p-3.5 text-sm font-semibold text-warning-ink">
             <Info className="mt-0.5 h-4 w-4 shrink-0" />
-            অ্যাকাউন্ট ও লগইন এখনও চালু হয়নি। আপাতত গেস্ট / টেস্ট মোডে চালান।
+            লগইন এখন চালু নেই। একটু পরে আবার চেষ্টা করুন।
           </p>
         )}
 

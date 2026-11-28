@@ -11,11 +11,11 @@ import { useFmtDate, useNum, useTr } from './i18n';
 import { DateInput } from '@/components/ui/DateInput';
 import { SimpleSelect } from '@/components/ui/select';
 import { formatBanglaNumber, formatTaka } from '@/lib/format';
-import { adminFetch } from './adminApi';
+import { adminFetch, adminPeek } from './adminApi';
 import { type AdminUserRow, LoginBadge, UsersTable } from './AdminDashboard';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { toWhatsAppNumber } from '@/lib/dues';
-import { Pill, TABLE, TD, TH } from './AdminShell';
+import { Pill, TABLE, TD, TH, AdminSkeleton } from './AdminShell';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 interface LogRow {
@@ -45,7 +45,7 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
   const tr = useTr();
   const fd = useFmtDate();
   const num = useNum();
-  const [d, setD] = useState<Detail | null>(null);
+  const [d, setD] = useState<Detail | null>(() => adminPeek<Detail>(`/admin/users/${encodeURIComponent(accountId)}`));
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -63,7 +63,7 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
   useEffect(load, [load]);
 
   if (err) return <p className="text-danger">{err}</p>;
-  if (!d) return <p className="text-ink-muted">{tr("লোড হচ্ছে…")}</p>;
+  if (!d) return <AdminSkeleton />;
   const u = d.user;
 
   const change = async (body: Record<string, unknown>, done: string) => {

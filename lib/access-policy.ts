@@ -24,7 +24,7 @@ export interface AccessDecision {
   canWrite: boolean;
   /** Days left in the grace period (only for `grace`). */
   graceDaysLeft?: number;
-  reason: 'local_mode' | 'active' | 'grace' | 'expired';
+  reason: 'local_mode' | 'active' | 'grace' | 'expired' | 'blocked';
 }
 
 /**

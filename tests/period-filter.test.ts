@@ -20,10 +20,12 @@ describe('period filter with month/year choice', () => {
     for (const v of ['DashboardView', 'DuesView']) expect(read(`components/views/${v}.tsx`), v).toContain('<MonthYearPicker');
   });
 
-  it('"অন্য মাস" opens the month + year picker', () => {
+  it('"অন্য সময়" offers month-wise (picker) and date-wise (থেকে–পর্যন্ত) choice', () => {
     const src = read('components/ui/PeriodFilter.tsx');
-    expect(src).toMatch(/pick: 'অন্য মাস'/);
-    expect(src).toMatch(/state\.period === 'pick' && <MonthYearPicker/);
+    expect(src).toMatch(/pick: 'তারিখ বাছুন'/);
+    expect(src).toMatch(/<MonthYearPicker/);
+    expect(src).toMatch(/তারিখ অনুযায়ী/);
+    expect(src).toMatch(/<DateInput/);
   });
 
   it('the all-transactions list still shows everything by default', () => {

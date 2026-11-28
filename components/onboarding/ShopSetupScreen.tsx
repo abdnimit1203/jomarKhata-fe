@@ -9,6 +9,8 @@ import { SimpleSelect } from '@/components/ui/select';
 import { parseNumericInput } from '@/lib/format';
 import { isValidBdMobile } from '@/services/jomarkhataService';
 import { CloudRestoreOffer } from './CloudRestoreOffer';
+import { ReqStar } from '@/components/ui/RequiredHint';
+import { PhoneInput } from '@/components/ui/PhoneInput';
 
 const BUSINESS_TYPES = ['মুদি দোকান', 'সাধারণ খুচরা', 'পাইকারি', 'অন্যান্য'];
 
@@ -37,7 +39,9 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
     e.preventDefault();
     setError(null);
     if (!shopName.trim()) return setError('দোকানের নাম লিখুন।');
-    if (!isValidBdMobile(phone)) return setError('সঠিক মোবাইল নম্বর লিখুন (যেমন 01712345678)।');
+    // the owner needs the shopkeeper's number (admin, support): required, 11 digits
+    if (!phone.trim()) return setError('দোকানির মোবাইল নম্বর দিন।');
+    if (!isValidBdMobile(phone)) return setError('সঠিক মোবাইল নম্বর লিখুন — ১১ সংখ্যা, ০১ দিয়ে শুরু।');
     setSaving(true);
     try {
       await actions.createShop({
@@ -86,7 +90,7 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
           <section className="space-y-4 rounded-3xl bg-white p-5 shadow-card">
             <div>
               <label htmlFor="setup-shop" className="mb-1.5 block text-sm font-semibold text-ink">
-                দোকানের নাম *
+                দোকানের নাম <ReqStar />
               </label>
               <input
                 id="setup-shop"
@@ -111,17 +115,9 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
             </div>
             <div>
               <label htmlFor="setup-phone" className="mb-1.5 block text-sm font-semibold text-ink">
-                মোবাইল নম্বর
+                দোকানির মোবাইল নম্বর <ReqStar />
               </label>
-              <input
-                id="setup-phone"
-                className={inputClass}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                inputMode="tel"
-                placeholder="01XXXXXXXXX"
-                autoComplete="tel"
-              />
+              <PhoneInput id="setup-phone" value={phone} onChange={setPhone} />
             </div>
             <div>
               <span className="mb-1.5 block text-sm font-semibold text-ink">ব্যবসার ধরন</span>

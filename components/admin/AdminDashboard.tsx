@@ -7,8 +7,8 @@ import React, { useEffect, useState } from 'react';
 import { useFmtDate, useNum, useTr } from './i18n';
 import { BadgeCheck, CircleAlert, Clock, CreditCard, Users } from 'lucide-react';
 import { DashboardCharts } from './DashboardCharts';
-import { adminFetch } from './adminApi';
-import { Pill, TABLE, TD, TH } from './AdminShell';
+import { adminFetch, adminPeek } from './adminApi';
+import { Pill, TABLE, TD, TH, AdminSkeleton } from './AdminShell';
 
 export interface AdminUserRow {
   accountId: string;
@@ -64,8 +64,8 @@ export function UsersTable({ users, empty = 'কাউকে পাওয়া 
         <thead>
           <tr>
             <th className={TH}>{tr("আইডি")}</th>
-            <th className={TH}>{tr("দোকান / নাম")}</th>
-            <th className={TH}>{tr("ইমেইল · ফোন")}</th>
+            <th className={TH}>{tr("দোকানি · মোবাইল")}</th>
+            <th className={TH}>{tr("দোকান · ইমেইল")}</th>
             <th className={TH}>{tr("অবস্থা")}</th>
             <th className={TH}>{tr("মেয়াদ")}</th>
             <th className={TH}>{tr("যোগ দিয়েছেন")}</th>
@@ -75,14 +75,22 @@ export function UsersTable({ users, empty = 'কাউকে পাওয়া 
           {users.map((u) => (
             <tr key={u.accountId} onClick={() => router.push(`/admin/users/${u.accountId}`)} className="cursor-pointer hover:bg-canvas">
               <td className={`${TD} font-mono text-xs font-bold`}>{u.accountId}</td>
+              {/* owner: the shopkeeper's name and number matter most; the shop name is secondary */}
               <td className={TD}>
-                <span className="font-semibold">{u.shopName || u.displayName || '—'}</span>
+                <span className="font-semibold">{u.ownerName || u.displayName || '—'}</span>
                 {u.status === 'blocked' && <span className="ml-1 text-xs font-bold text-danger">{tr("(বন্ধ)")}</span>}
                 {u.role === 'super_admin' && <span className="ml-1 text-xs font-bold text-primary-ink">{tr("(অ্যাডমিন)")}</span>}
+                {u.phone ? (
+                  <a href={`tel:${u.phone}`} onClick={(e) => e.stopPropagation()} className="block font-mono text-sm font-bold text-primary-ink hover:underline">
+                    {u.phone}
+                  </a>
+                ) : (
+                  <span className="block text-xs text-danger">{tr("নম্বর নেই")}</span>
+                )}
               </td>
               <td className={`${TD} text-xs text-ink-muted`}>
+                <span className="block text-sm text-ink">{u.shopName || '—'}</span>
                 {u.email} <LoginBadge provider={u.signInProvider} />
-                {u.phone && <div>{u.phone}</div>}
               </td>
               <td className={TD}>
                 <Pill status={u.subscription.status} />
@@ -104,8 +112,8 @@ export function AdminDashboard() {
   const tr = useTr();
   const fd = useFmtDate();
   const num = useNum();
-  const [s, setS] = useState<Stats | null>(null);
-  const [pending, setPending] = useState<number | null>(null);
+  const [s, setS] = useState<Stats | null>(() => adminPeek<Stats>('/admin/stats'));
+  const [pending, setPending] = useState<number | null>(() => adminPeek<{ pending: number }>('/admin/payments?status=pending')?.pending ?? null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     adminFetch<Stats>('/admin/stats')
@@ -116,7 +124,7 @@ export function AdminDashboard() {
       .catch(() => {});
   }, []);
   if (err) return <p className="text-danger">{err}</p>;
-  if (!s) return <p className="text-ink-muted">{tr("লোড হচ্ছে…")}</p>;
+  if (!s) return <AdminSkeleton />;
 
   // each box its own colour, so the numbers are easy to tell apart at a glance
   const cards = [

@@ -84,7 +84,7 @@ export function RestoreFlow({
       setPreview(null);
       await inspect(content);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ক্লাউড থেকে আনা যায়নি।");
+      setError(err instanceof Error ? err.message : "অনলাইন থেকে আনা যায়নি।");
       setBusy(false);
     }
   };
@@ -132,7 +132,7 @@ export function RestoreFlow({
       )}
       {!text && signedIn && (
         <Button variant="secondary" fullWidth disabled={busy} onClick={fromCloud}>
-          <CloudDownload className="h-5 w-5" /> {busy ? "আনা হচ্ছে…" : "ক্লাউড থেকে আনুন"}
+          <CloudDownload className="h-5 w-5" /> {busy ? "আনা হচ্ছে…" : "অনলাইন থেকে আনুন"}
         </Button>
       )}
 

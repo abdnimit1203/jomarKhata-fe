@@ -11,7 +11,7 @@
  */
 // Bump VERSION whenever a file under /icons or /brand is replaced: those paths are served
 // cache-first, so phones keep the old copy until the cache name changes.
-const VERSION = 'jk-shell-v7';
+const VERSION = 'jk-shell-v8';
 const NAV_TIMEOUT_MS = 3000;
 const FEATURE_ICONS = [
   'add-plus', 'book-due', 'book-expense', 'book-purchase', 'book-sales', 'cashbox', 'due-collect',

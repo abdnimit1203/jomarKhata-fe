@@ -135,9 +135,9 @@ export function BugReport() {
           aria-label="অ্যাপে সমস্যা জানান"
           title="সমস্যা জানান"
           // phone & tablet: just above the bottom nav bar (h-16 + safe area); desktop (no bottom bar): bottom corner
-          className="fixed right-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-1 rounded-l-2xl bg-tile-orange-fg py-2.5 pr-1.5 pl-2 text-on-primary opacity-80 shadow-card transition-all hover:pr-3 hover:opacity-100 lg:bottom-8 print:hidden"
+          className="fixed right-0 bottom-[calc(8.25rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-1 rounded-l-2xl bg-tile-orange-fg py-3 pr-2 pl-2.5 text-on-primary opacity-80 shadow-card transition-all hover:pr-3 hover:opacity-100 lg:bottom-12 print:hidden"
         >
-          <Bug className="h-4 w-4" />
+          <Bug className="h-5 w-5" />
         </button>
       )}
       <ModalSheet open={open} onClose={() => setOpen(false)} title="সমস্যা জানান" subtitle="কোথায় কী কাজ করছে না, এক-দুই লাইনে লিখুন">

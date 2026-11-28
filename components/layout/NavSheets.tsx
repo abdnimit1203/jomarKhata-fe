@@ -108,7 +108,7 @@ export function MoreSheet({ onClose }: { onClose: () => void }) {
       </div>
       <p className="mt-3 rounded-2xl bg-surface-muted p-3 text-xs font-medium text-ink-muted">
         সব হিসাব এই ফোনে সংরক্ষিত।{' '}
-        {pending > 0 && <>ক্লাউডে পাঠানোর অপেক্ষায় {formatBanglaNumber(pending)}টি পরিবর্তন — ক্লাউড এখনও চালু হয়নি।</>}
+        {pending > 0 && <>অনলাইনে পাঠানোর অপেক্ষায় {formatBanglaNumber(pending)}টি পরিবর্তন — অনলাইন এখনও চালু হয়নি।</>}
       </p>
     </ModalSheet>
   );

@@ -157,7 +157,7 @@ export function TransactionDetailSheet({
                   : 'bg-tile-green-bg text-tile-green-fg'
             }`}
           >
-            {syncState === 'needs_review' ? 'যাচাই দরকার' : syncState === 'synced' ? 'ক্লাউডে সংরক্ষিত' : 'ফোনে সংরক্ষিত'}
+            {syncState === 'needs_review' ? 'যাচাই দরকার' : syncState === 'synced' ? 'অনলাইনে সংরক্ষিত' : 'ফোনে সংরক্ষিত'}
           </p>
           {isVoided && (
             <div className="rounded-2xl bg-danger-soft p-3.5 text-sm text-danger">

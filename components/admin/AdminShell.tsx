@@ -8,15 +8,15 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import { setAdminLang, useAdminLang, useFmtDate, useNum, useTr } from './i18n';
-import { BadgeCheck, Bug, CreditCard, LayoutDashboard, LogOut, Menu, Receipt, Settings, Users } from 'lucide-react';
+import { BadgeCheck, Bug, CreditCard, LayoutDashboard, LogOut, Menu, Settings, Users } from 'lucide-react';
 import { authProvider } from '@/lib/auth-firebase';
 import { formatBanglaNumber, toBanglaDigits } from '@/lib/format';
 import { adminFetch, checkAdmin } from './adminApi';
 
 const MENU = [
   { href: '/admin/dashboard', label: 'ড্যাশবোর্ড', icon: LayoutDashboard },
-  { href: '/admin/payments', label: 'সাবস্ক্রিপশন রিকোয়েস্ট', icon: CreditCard, badge: true },
-  { href: '/admin/orders', label: 'সাবস্ক্রিপশন অর্ডার', icon: Receipt },
+  // one menu: অপেক্ষায় · অনুমোদিত (the old "অর্ডার") · বাতিল — same data, tabs inside
+  { href: '/admin/payments', label: 'পেমেন্ট', icon: CreditCard, badge: true },
   { href: '/admin/users', label: 'ইউজার', icon: Users },
   { href: '/admin/reports', label: 'রিপোর্ট', icon: Bug },
   { href: '/admin/settings', label: 'সেটিংস', icon: Settings },
@@ -51,6 +51,22 @@ export function Pill({ status }: { status: string }) {
   return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap ${s.cls}`}>{tr(s.text)}</span>;
 }
 
+/** Grey placeholder blocks while a page loads for the first time (instead of a bare "লোড হচ্ছে…"). */
+export function AdminSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="animate-pulse space-y-3" aria-busy="true" aria-label="লোড হচ্ছে">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-24 rounded-2xl bg-white shadow-card" />
+        ))}
+      </div>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="h-12 rounded-xl bg-white shadow-card" />
+      ))}
+    </div>
+  );
+}
+
 /** Shared table look for admin lists. */
 export const TABLE = 'w-full min-w-[720px] text-left text-sm';
 export const TH = 'border-b border-border bg-canvas px-3 py-2.5 text-xs font-bold text-ink-muted';
@@ -81,13 +97,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     };
   }, [router]);
 
-  // pending-requests badge, refreshed on every page change
+  // pending-requests badge: once now, then every minute (not on every click)
   useEffect(() => {
     if (state !== 'ok') return;
-    adminFetch<{ pending: number }>('/admin/payments?status=pending')
-      .then((r) => setPending(r.pending))
-      .catch(() => {});
-  }, [state, path]);
+    const tick = () =>
+      adminFetch<{ pending: number }>('/admin/payments?status=pending')
+        .then((r) => setPending(r.pending))
+        .catch(() => {});
+    void tick();
+    const t = window.setInterval(tick, 60_000);
+    return () => window.clearInterval(t);
+  }, [state]);
 
   if (state === 'loading') return <p className="p-10 text-center text-ink-muted">{tr("লোড হচ্ছে…")}</p>;
   if (state === 'forbidden') return <p className="p-10 text-center font-semibold text-danger">{tr("এই অ্যাকাউন্টের অ্যাডমিন অনুমতি নেই।")}</p>;
@@ -97,7 +117,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const lang = langNow;
   const nav = (
     <nav className="flex h-full flex-col bg-admin-sidebar text-slate-200">
-      <div className="flex items-center gap-2.5 px-5 py-5">
+      {/* logo → the app's home (/app) */}
+      <Link href="/app" className="flex items-center gap-2.5 px-5 py-5 hover:opacity-90" title={tr("অ্যাপে যান")}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/logo-mark.png" alt="" width={34} height={34} className="h-9 w-9 rounded-lg" />
         <div>
@@ -106,7 +127,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <BadgeCheck className="h-3.5 w-3.5 text-sky-400" /> {tr("সুপার অ্যাডমিন")}
           </p>
         </div>
-      </div>
+      </Link>
       <ul className="flex-1 space-y-1 px-3">
         {MENU.map((m) => {
           const active = path.startsWith(m.href);

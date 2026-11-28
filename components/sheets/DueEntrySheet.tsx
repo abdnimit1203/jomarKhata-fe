@@ -13,6 +13,7 @@ import { dateInputToIso, formatTaka, parseNumericInput, toDateInputValue } from 
 import type { DueTransaction, PaymentChannel, PartyRole } from '@/types/domain';
 import type { RecordDueEntryInput } from '@/services/jomarkhataService';
 import { DUE_CHOICES, choiceOf, entryOf, type DueChoice } from '@/lib/dues';
+import { ReqStar, RequiredHint } from '@/components/ui/RequiredHint';
 
 type EntryType = RecordDueEntryInput['entryType'];
 
@@ -133,6 +134,7 @@ export function DueEntrySheet({ open, initialPartyId, defaultEntryType, editDue,
       }
     >
       <form id="due-entry-form" onSubmit={handleSubmit} className="space-y-4">
+        <RequiredHint />
         {!initialPartyId && (
           <PartyPicker
             label="কার সাথে? *"
@@ -186,7 +188,7 @@ export function DueEntrySheet({ open, initialPartyId, defaultEntryType, editDue,
         <div>
           <div className="mb-1.5 flex items-center justify-between">
             <label htmlFor="due-amount" className="text-sm font-semibold text-ink-muted">
-              টাকার পরিমাণ *
+              টাকার পরিমাণ <ReqStar />
             </label>
             {party && party.balance !== 0 && !editDue && (
               <button

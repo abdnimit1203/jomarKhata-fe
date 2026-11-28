@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, Info } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileText, Info } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import {
   computeDailyBarSeries,
@@ -11,12 +11,14 @@ import {
 } from '@/services/financeCalculator';
 import { downloadTextFile, formatBanglaNumber, formatTaka } from '@/lib/format';
 import { PeriodFilter, usePeriodFilter } from '@/components/ui/PeriodFilter';
+import { buildDailyRows, dailyReportHtml, dailyRowsCsv, printHtml } from '@/lib/dailyReport';
+import { OpeningCashCard } from '@/components/reports/OpeningCashCard';
 
 export function ReportsView() {
   const { data, currentBalances, showToast } = useJomarkhata();
   const saleDates = useMemo(() => (data?.sales ?? []).map((s) => s.date), [data?.sales]);
   const pf = usePeriodFilter(saleDates);
-  const { period, picked, range } = pf;
+  const { period, picked, range, pickMode, from, to } = pf;
   const [activeBarIdx, setActiveBarIdx] = useState<number>(6);
 
 
@@ -42,6 +44,13 @@ export function ReportsView() {
     return computeDailyBarSeries(7, data.sales, data.expenses, data.moneyMovements);
   }, [data]);
 
+  // start-of-day cash: today, or the first day of a past period
+  const openingDay = useMemo(() => {
+    const now = new Date();
+    if (range.start && range.end && range.end.getTime() < now.getTime()) return range.start;
+    return now;
+  }, [range]);
+
   const expenseBreakdown = useMemo(() => {
     if (!data) return [];
     const map = new Map<string, number>();
@@ -65,36 +74,20 @@ export function ReportsView() {
   const maxBarValue = Math.max(100, ...barSeries.map((p) => Math.max(p.sales, p.expenses)));
   const selectedBar = barSeries[activeBarIdx] ?? barSeries[barSeries.length - 1];
 
+  const periodLabel =
+    period === 'today' ? 'আজ' : period === 'all' ? 'শুরু থেকে আজ পর্যন্ত' : pickMode === 'days' ? `${from} থেকে ${to}` : `${picked.month + 1}/${picked.year}`;
+  const fileStem = `jomarkhata-report-${period !== 'pick' ? period : pickMode === 'days' ? `${from}_${to}` : `${picked.year}-${String(picked.month + 1).padStart(2, '0')}`}`;
+
+  // owner (29/11): shopkeepers can't read CSV — PDF first, Excel file kept small for an accountant
+  const handlePdf = () => {
+    const rows = buildDailyRows(data, range);
+    if (!rows.length) return showToast('এই সময়ে কোনো দিন নেই।', 'error');
+    printHtml(dailyReportHtml(data.businessProfile.shopName, periodLabel, rows));
+    showToast('“PDF হিসেবে সেভ” বা “Save as PDF” বেছে নিন।', 'info');
+  };
   const handleExportCsv = () => {
-    const rows = [
-      ['হিসাবের ধরন', 'পরিমাণ (টাকা)'],
-      ['হাতে ক্যাশ (বর্তমান সব সময়ের)', String(currentBalances.cashInHand)],
-      ['বিকাশ (বর্তমান)', String(currentBalances.channelBalances.bkash)],
-      ['নগদ (বর্তমান)', String(currentBalances.channelBalances.nagad)],
-      ['ব্যাংক (বর্তমান)', String(currentBalances.channelBalances.bank)],
-      ['বর্তমান মোট বাকি পাবেন', String(currentBalances.totalReceivables)],
-      ['বর্তমান মোট বাকি দেবেন', String(currentBalances.totalPayables)],
-      ['নির্বাচিত সময়ে মোট বিক্রি', String(flows.salesRevenue)],
-      ['নির্বাচিত সময়ে মোট আদায়', String(flows.totalCollected)],
-      ['নির্বাচিত সময়ে মোট খরচ', String(flows.expensesTotal)],
-      ['ক্রয়মূল্যসহ বিক্রি', String(profit.costedSalesRevenue)],
-      ['পণ্যের ক্রয়মূল্য (COGS)', String(profit.knownCOGS)],
-      [
-        'ক্রয়মূল্যহীন বিক্রি সংখ্যা',
-        `${profit.uncostedSalesCount}/${profit.totalSalesCount}`,
-      ],
-      [
-        'মোট লাভ (শুধু ক্রয়মূল্যসহ বিক্রি)',
-        profit.grossProfitOnCostedSales !== null ? String(profit.grossProfitOnCostedSales) : 'নির্ণয়যোগ্য নয়',
-      ],
-      [
-        'আনুমানিক নিট লাভ',
-        profit.netProfitEstimate !== null ? String(profit.netProfitEstimate) : 'নির্ণয়যোগ্য নয়',
-      ],
-    ];
-    const csv = '\uFEFF' + rows.map((r) => r.join(',')).join('\n');
-    downloadTextFile(`jomarkhata-report-${period === 'pick' ? `${picked.year}-${String(picked.month + 1).padStart(2, '0')}` : period}.csv`, csv, 'text/csv;charset=utf-8;');
-    showToast('রিপোর্ট ফাইল নামানো হয়েছে (Excel-এ খোলা যাবে)।');
+    downloadTextFile(`${fileStem}.csv`, dailyRowsCsv(buildDailyRows(data, range)), 'text/csv;charset=utf-8;');
+    showToast('Excel ফাইল নামানো হয়েছে।');
   };
 
   return (
@@ -106,18 +99,28 @@ export function ReportsView() {
             সহজ বাংলায় বর্তমান ব্যালেন্স, আদায়, খরচ এবং সৎ লাভের হিসাব
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="inline-flex h-11 items-center gap-1.5 rounded-2xl bg-white px-4 text-xs font-semibold text-primary-ink shadow-card hover:bg-secondary"
-        >
-          <Download className="h-4 w-4" />
-          <span>রিপোর্ট ফাইল নামান</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePdf}
+            className="inline-flex h-11 items-center gap-1.5 rounded-2xl bg-danger px-4 text-sm font-bold text-on-primary shadow-card"
+          >
+            <FileText className="h-4 w-4" />
+            <span>PDF নামান</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex h-11 items-center gap-1 rounded-2xl bg-white px-3 text-xs font-semibold text-ink-muted shadow-card"
+          >
+            <Download className="h-4 w-4" />
+            <span>Excel</span>
+          </button>
+        </div>
       </div>
 
       {/* Period Segmented Tabs (Reference Image 1 Style) */}
-      <PeriodFilter state={pf} presets={['today', 'month', 'pick', 'all']} />
+      <PeriodFilter state={pf} />
 
       {/* 1. Strictly Separated Period Flows */}
       <section className="rounded-3xl bg-white p-5 shadow-card">
@@ -127,6 +130,15 @@ export function ReportsView() {
         </p>
 
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {/* demo users asked: "কত বাকি তোলা হলো" must be obvious */}
+          <div className="col-span-2 flex items-center justify-between gap-3 rounded-2xl bg-tile-green-bg p-4 sm:col-span-4">
+            <div>
+              <p className="text-sm font-bold text-tile-green-fg">বাকি আদায় (কাস্টমারদের থেকে তোলা)</p>
+              <p className="text-xs text-ink-muted">এই সময়ে বাকির কত টাকা হাতে এসেছে</p>
+            </div>
+            <p className="shrink-0 text-2xl font-extrabold whitespace-nowrap tabular-nums text-tile-green-fg">{formatTaka(flows.customerDueCollected)}</p>
+          </div>
+
           <div className="rounded-2xl bg-canvas p-3.5">
             <p className="text-xs text-ink-muted">মোট বিক্রি</p>
             <p className="mt-1 text-lg font-bold tabular-nums text-ink">
@@ -360,6 +372,8 @@ export function ReportsView() {
               </div>
             )}
           </div>
+
+          <OpeningCashCard day={openingDay} />
 
           <div className="rounded-3xl bg-white p-5 shadow-card">
             <h2 className="text-sm font-semibold text-ink">বর্তমান ব্যালেন্স (সব সময়ের)</h2>

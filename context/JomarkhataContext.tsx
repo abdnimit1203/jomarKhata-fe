@@ -9,7 +9,7 @@ import { authFromSession, LOCAL_AUTH, type AuthState } from '@/lib/auth';
 import { authProvider, refreshSession, syncShopProfile } from '@/lib/auth-firebase';
 
 /** Actions that change records. Blocked when access is read-only (view + export always work). */
-const WRITE_ACTION = /^(create|edit|void|record|update|adjust|set|restore|clear)/;
+const WRITE_ACTION = /^(create|edit|void|record|update|adjust|set|restore|clear|delete)/;
 export const READ_ONLY_MESSAGE = 'সাবস্ক্রিপশনের মেয়াদ শেষ — এখন শুধু হিসাব দেখা ও ব্যাকআপ নেওয়া যাবে।';
 const DAY_MS = 24 * 60 * 60 * 1000;
 import type { BackupPreview } from '@/lib/backup';
@@ -34,6 +34,7 @@ import type {
   ExpenseRecord,
   Party,
   PartyRole,
+  PaymentChannel,
   Product,
   PurchaseRecord,
   SaleRecord,
@@ -129,11 +130,13 @@ interface JomarkhataContextValue {
       address?: string;
       role: PartyRole;
       openingDue?: number;
+      openingDirection?: 'receivable' | 'payable';
     }) => Promise<Party>;
     updateParty: (
       partyId: string,
       updates: { name: string; phone: string; address?: string; dueReminderDate?: string | null }
     ) => Promise<void>;
+    deleteParty: (partyId: string) => Promise<void>;
     setPartyDueReminder: (partyId: string, dueReminderDate: string | null) => Promise<void>;
     createProduct: (input: {
       name: string;
@@ -156,6 +159,7 @@ interface JomarkhataContextValue {
       }
     ) => Promise<void>;
     adjustProductStock: (productId: string, deltaQty: number, note?: string) => Promise<void>;
+    adjustOpeningBalance: (channel: PaymentChannel, actual: number, note?: string) => Promise<number>;
     createSale: (input: CreateSaleInput) => Promise<SaleRecord>;
     editSale: (saleId: string, input: CreateSaleInput, reason?: string) => Promise<SaleRecord>;
     voidSale: (saleId: string, reason?: string) => Promise<void>;
@@ -255,7 +259,14 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
       setAuthReady(true);
       if (!cached) return;
       const fresh = await refreshSession();
-      if (!alive || !fresh || fresh.status !== 'authenticated') return;
+      if (!alive) return;
+      if (fresh === 'blocked') {
+        const blocked = { ...cached, blocked: true };
+        await jomarkhataService.saveSession(blocked).catch(() => {});
+        setAuth(authFromSession(blocked));
+        return;
+      }
+      if (!fresh || fresh.status !== 'authenticated') return;
       await jomarkhataService.saveSession(fresh.user).catch(() => {});
       setAuth(fresh);
     })();
@@ -307,7 +318,8 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
           sub = { status: 'expired', expiresAt: new Date(Date.now() - days * DAY_MS).toISOString(), serverTime: new Date().toISOString() };
         }
       }
-      if (alive) setAccess(decideAccess(sub));
+      // blocked by the owner: view and back up only, like an expired subscription
+      if (alive) setAccess(auth.status === 'authenticated' && auth.user.blocked ? { level: 'read_only', canWrite: false, reason: 'blocked' } : decideAccess(sub));
     })();
     return () => {
       alive = false;
@@ -525,6 +537,12 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
         await refresh();
         showToast('তথ্য আপডেট করা হয়েছে।');
       },
+      deleteParty: async (partyId: string) => {
+        await jomarkhataService.deleteParty(partyId);
+        setSelectedPartyId(null);
+        await refresh();
+        showToast('মুছে ফেলা হয়েছে। পুরোনো হিসাবে নামটা থেকে যাবে।');
+      },
       setPartyDueReminder: async (partyId: string, dueReminderDate: string | null) => {
         await jomarkhataService.setPartyDueReminder(partyId, dueReminderDate);
         await refresh();
@@ -543,6 +561,12 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
         await jomarkhataService.updateProduct(productId, updates);
         await refresh();
         showToast('পণ্যের তথ্য আপডেট হয়েছে।');
+      },
+      adjustOpeningBalance: async (channel: PaymentChannel, actual: number, note?: string) => {
+        const delta = await jomarkhataService.adjustOpeningBalance(channel, actual, note);
+        await refresh();
+        showToast(delta === 0 ? 'হিসাব আগেই মিলে আছে।' : 'শুরুর হিসাব ঠিক করা হয়েছে। আজ থেকে এই অংক ধরে চলবে।');
+        return delta;
       },
       adjustProductStock: async (productId: string, deltaQty: number, note?: string) => {
         await jomarkhataService.adjustProductStock(productId, deltaQty, note);
@@ -672,7 +696,7 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
       getRecordSyncState: (entityId: string) => jomarkhataService.getRecordSyncState(entityId),
       getSafetyCopy: () => jomarkhataService.getSafetyCopy(),
     }),
-    [refresh, showToast, applyStartup]
+    [refresh, showToast, applyStartup, setSelectedPartyId]
   );
   const safeActions = useMemo(() => {
     const out: Record<string, unknown> = {};

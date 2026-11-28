@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { useFmtDate, useNum, useTr } from './i18n';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { formatBanglaNumber } from '@/lib/format';
-import { adminFetch } from './adminApi';
+import { adminFetch, adminPeek } from './adminApi';
 import { type AdminUserRow, UsersTable } from './AdminDashboard';
 
 type Filter = 'all' | 'trial' | 'paid' | 'expired' | 'blocked';
@@ -20,7 +20,9 @@ export function AdminUsers() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>((params?.get('filter') as Filter) || 'all');
   const [page, setPage] = useState(1);
-  const [res, setRes] = useState<{ total: number; pageSize: number; users: AdminUserRow[] } | null>(null);
+  const [res, setRes] = useState<{ total: number; pageSize: number; users: AdminUserRow[] } | null>(() =>
+    adminPeek(`/admin/users?${new URLSearchParams({ q: '', filter: (params?.get('filter') as Filter) || 'all', page: '1' })}`),
+  );
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {

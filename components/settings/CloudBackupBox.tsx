@@ -1,6 +1,6 @@
 'use client';
 
-/** Settings → ব্যাকআপ: cloud copy status, "এখনই ক্লাউডে রাখুন", and the auto on/off switch. */
+/** Settings → ব্যাকআপ: cloud copy status, "এখনই অনলাইনে রাখুন", and the auto on/off switch. */
 import React, { useEffect, useState } from 'react';
 import { Cloud, CloudUpload } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
@@ -34,9 +34,9 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
     return (
       <div className="space-y-2 rounded-2xl bg-white p-3.5">
         <p className="flex items-center gap-2 text-sm font-bold text-ink">
-          <Cloud className="h-5 w-5 text-primary-ink" /> ক্লাউড ব্যাকআপ
+          <Cloud className="h-5 w-5 text-success" /> অনলাইনে রাখা
         </p>
-        <p className="text-sm text-ink-muted">লগইন করলে হিসাবের কপি নিজে থেকেই ক্লাউডে থাকবে — ফোন হারালেও ফেরত পাবেন।</p>
+        <p className="text-sm text-ink-muted">লগইন করলে হিসাবের কপি নিজে থেকেই অনলাইনে থাকবে — ফোন হারালেও ফেরত পাবেন।</p>
         {onLogin && (
           <button type="button" onClick={onLogin} className="h-11 w-full rounded-2xl bg-primary text-sm font-bold text-on-primary">
             লগইন করুন
@@ -50,34 +50,35 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
     setBusy(true);
     try {
       setSavedAt(await uploadCloudBackup(await actions.buildCloudBackupJson(), data.businessProfile.shopName));
-      showToast('ক্লাউডে ব্যাকআপ রাখা হয়েছে।');
+      showToast('খাতা অনলাইনে রাখা হয়েছে।');
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'ক্লাউডে রাখা যায়নি।', 'error');
+      showToast(e instanceof Error ? e.message : 'অনলাইনে রাখা যায়নি।', 'error');
     } finally {
       setBusy(false);
     }
   };
 
+  // owner (29/11): one short line + one green button; details folded
   return (
-    <div className="space-y-2.5 rounded-2xl bg-white p-3.5">
-      <p className="flex items-center gap-2 text-sm font-bold text-ink">
-        <Cloud className="h-5 w-5 text-primary-ink" /> ক্লাউড ব্যাকআপ
-      </p>
-      <p className="text-sm">
-        <span className="text-ink-muted">শেষ ক্লাউড কপি: </span>
-        <b className={savedAt ? 'text-success' : 'text-ink'}>
-          {savedAt ? formatBanglaDateTime(savedAt) : !online ? 'ইন্টারনেট নেই' : checked ? 'এখনও রাখা হয়নি' : 'দেখা হচ্ছে…'}
-        </b>
-      </p>
-      <button
-        type="button"
-        disabled={busy || !online}
-        onClick={now}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-bold text-on-primary disabled:opacity-50"
-      >
-        <CloudUpload className="h-5 w-5" /> {busy ? 'রাখা হচ্ছে…' : 'এখনই ক্লাউডে রাখুন'}
-      </button>
-      <label className="flex items-center gap-2.5 text-sm text-ink">
+    <div className="space-y-2 rounded-2xl bg-white p-3">
+      <div className="flex items-center gap-2.5">
+        <Cloud className="h-5 w-5 shrink-0 text-success" />
+        <p className="min-w-0 flex-1 text-sm">
+          <span className="block font-bold text-ink">অনলাইনে রাখা</span>
+          <span className={savedAt ? 'text-success' : 'text-ink-muted'}>
+            {savedAt ? `শেষ: ${formatBanglaDateTime(savedAt)}` : !online ? 'ইন্টারনেট নেই' : checked ? 'এখনও রাখা হয়নি' : 'দেখা হচ্ছে…'}
+          </span>
+        </p>
+        <button
+          type="button"
+          disabled={busy || !online}
+          onClick={now}
+          className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-success px-3 text-sm font-bold text-on-primary disabled:opacity-50"
+        >
+          <CloudUpload className="h-4 w-4" /> {busy ? 'রাখা হচ্ছে…' : 'অনলাইনে রাখুন'}
+        </button>
+      </div>
+      <label className="flex items-center gap-2 text-xs text-ink-muted">
         <input
           type="checkbox"
           checked={auto}
@@ -85,11 +86,10 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
             setAuto(e.target.checked);
             setCloudAuto(e.target.checked);
           }}
-          className="h-5 w-5 accent-primary"
+          className="h-4 w-4 accent-primary"
         />
-        নেট থাকলে নিজে থেকে ক্লাউডে রাখুন
+        নেট থাকলে নিজে থেকেই রাখবে (নতুন ফোনে লগইন করলে খাতা ফেরত আসবে)
       </label>
-      <p className="text-xs text-ink-muted">নতুন ফোনে একই অ্যাকাউন্টে লগইন করে “ক্লাউড থেকে আনুন” চাপলে পুরো খাতা ফেরত আসবে।</p>
     </div>
   );
 }

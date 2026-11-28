@@ -4,14 +4,12 @@ import React, { useState } from "react";
 import {
   Bug,
   DatabaseBackup,
-  FlaskConical,
   Hand,
   LifeBuoy,
   LogOut,
   PlayCircle,
   Mail,
   MessageCircle,
-  RotateCcw,
   Save,
   Smartphone,
   Smile,
@@ -43,6 +41,8 @@ import { NumericInput } from "@/components/ui/NumericInput";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatBanglaNumber, parseNumericInput } from "@/lib/format";
 import type { BusinessProfile } from "@/types/domain";
+import { PhoneInput } from "@/components/ui/PhoneInput";
+import { ReqStar } from "@/components/ui/RequiredHint";
 
 function SettingsProfileForm({ profile }: { profile: BusinessProfile }) {
   const { actions, showToast } = useJomarkhata();
@@ -125,14 +125,9 @@ function SettingsProfileForm({ profile }: { profile: BusinessProfile }) {
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-ink-muted">
-              মোবাইল নম্বর
+              দোকানির মোবাইল নম্বর <ReqStar />
             </label>
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="h-12 w-full rounded-xl border border-border-strong bg-surface px-3.5 text-sm text-ink focus:border-primary-ink focus:bg-white focus:outline-none"
-            />
+            <PhoneInput value={phone} onChange={setPhone} aria-label="মোবাইল নম্বর" />
           </div>
         </div>
 
@@ -225,7 +220,6 @@ export function SettingsView() {
     data,
     actions,
     showToast,
-    mode,
     auth,
     navigate,
     completeSignIn,
@@ -236,8 +230,6 @@ export function SettingsView() {
   // the guide points at the home screen and bottom bar
   const goHome = () => navigate("dashboard");
   const greetingKey = useGreetingKey();
-  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const server = useServerConfig(); // re-render when the helpline arrives from the server
 
@@ -246,20 +238,11 @@ export function SettingsView() {
   const whatsapp = server.supportWhatsApp ? supportLink(shopName) : null;
   const email = server.supportEmail ? supportEmailLink(shopName) : null;
 
-  const handleResetDemo = async () => {
-    setIsResetting(true);
-    try {
-      await actions.resetDemoData();
-      setConfirmResetOpen(false);
-    } finally {
-      setIsResetting(false);
-    }
-  };
 
   // Owner (2026-11-25): shop settings open; everything else folded, one tap to open. Logout and
   // "খাতা খালি করুন" stay at the very bottom.
   return (
-    <div className="mx-auto max-w-3xl space-y-3 pb-6">
+    <div className="mx-auto max-w-3xl space-y-2 pb-6">
       <section className="flex items-center gap-4 rounded-3xl bg-white p-4 shadow-card">
         <ProfilePhoto name={shopName} />
         <div className="min-w-0">
@@ -284,7 +267,6 @@ export function SettingsView() {
         hint="নাম, মোবাইল, ঠিকানা, শুরুর ক্যাশ"
         icon={<Store className="h-5 w-5" />}
         tone="blue"
-        defaultOpen
       >
         <SettingsProfileForm
           key={data.businessProfile.updatedAt}
@@ -307,7 +289,7 @@ export function SettingsView() {
 
       <SettingsGroup
         title="ব্যাকআপ"
-        hint="ক্লাউড ও ফাইল ব্যাকআপ, ফেরত আনা"
+        hint="অনলাইনে রাখা, ফাইল নামানো, ফেরত আনা"
         icon={<DatabaseBackup className="h-5 w-5" />}
         tone="green"
       >
@@ -396,25 +378,6 @@ export function SettingsView() {
             <Hand className="h-4 w-4" />
             <span>অ্যাপ চালানো শিখুন</span>
           </button>
-          {mode === "demo" ? (
-            <button
-              type="button"
-              onClick={() => setConfirmResetOpen(true)}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-danger-soft text-xs font-semibold text-danger"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>ডেমো খাতা রিসেট করুন</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void actions.enterDemo()}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white text-xs font-semibold text-ink"
-            >
-              <FlaskConical className="h-4 w-4" />
-              <span>ডেমো খাতা দেখুন (আসল খাতা অক্ষত থাকবে)</span>
-            </button>
-          )}
           {server.tutorialVideos.length > 0 && (
             <button
               type="button"
@@ -469,16 +432,6 @@ export function SettingsView() {
         <BackupSection part="danger" />
       </section>
 
-      <ConfirmDialog
-        open={confirmResetOpen}
-        title="ডেমো খাতা রিসেট করবেন?"
-        description="শুধু ডেমো খাতার হিসাব আবার শুরুর অবস্থায় ফিরবে। আপনার আসল খাতায় কোনো পরিবর্তন হবে না।"
-        confirmLabel="হ্যাঁ, রিসেট করুন"
-        tone="danger"
-        isSubmitting={isResetting}
-        onCancel={() => setConfirmResetOpen(false)}
-        onConfirm={handleResetDemo}
-      />
     </div>
   );
 }

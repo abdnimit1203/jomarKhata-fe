@@ -20,7 +20,7 @@ interface Plan {
   badge?: string;
 }
 
-const INCLUDED = ['বিক্রি, কেনা, বাকি, খরচ, স্টক', 'ইন্টারনেট ছাড়াই চলে', 'ক্লাউড ব্যাকআপ', 'রিপোর্ট ও লাভ-ক্ষতি'];
+const INCLUDED = ['বিক্রি, কেনা, বাকি, খরচ, স্টক', 'ইন্টারনেট ছাড়াই চলে', 'অনলাইন কপি', 'রিপোর্ট ও লাভ-ক্ষতি'];
 
 export function LandingPricing() {
   const [plans, setPlans] = useState<Plan[] | null>(null);

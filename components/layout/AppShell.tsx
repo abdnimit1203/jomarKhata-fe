@@ -159,12 +159,12 @@ export function AppShell() {
       </>
     );
   }
-  // Locked: no login and guest mode not chosen (e.g. right after logout) → only the login screen.
-  // Nothing of the khata is visible until the person signs in or picks guest / test mode.
+  // Locked: not signed in → only the login screen. Guest / test mode was removed (owner, 29/11/2026):
+  // every shop runs on an account. A khata already on this phone stays; signing in unlocks it.
   if (!authReady && authProvider.available) return <StartSplash />;
-  if (!isLoading && !error && phase !== 'welcome' && authProvider.available && auth.status === 'local' && !guestMode) {
-    // Same welcome page as the first visit (banner + "শুরু করুন" → sign in / guest). The khata already
-    // exists, so signing in or choosing guest simply unlocks it (no shop setup again).
+  if (!isLoading && !error && phase !== 'welcome' && authProvider.available && auth.status === 'local') {
+    // Same welcome page as the first visit (banner + "শুরু করুন" → sign in). The khata already
+    // exists, so signing in simply unlocks it (no shop setup again).
     return (
       <>
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -342,7 +342,9 @@ export function AppShell() {
                   access.level === 'grace' ? 'bg-warning-soft text-warning-ink' : 'bg-danger-soft text-danger'
                 }`}
               >
-                {access.level === 'grace'
+                {access.reason === 'blocked'
+                  ? 'এই অ্যাকাউন্ট বন্ধ করা হয়েছে। হিসাব দেখা ও ব্যাকআপ নেওয়া যাবে, নতুন কিছু লেখা যাবে না। সেটিংস → হেল্পলাইনে যোগাযোগ করুন।'
+                  : access.level === 'grace'
                   ? `সাবস্ক্রিপশনের মেয়াদ শেষ। আরও ${formatBanglaNumber(access.graceDaysLeft ?? 0)} দিন সব কাজ চলবে — এর মধ্যে নবায়ন করুন।`
                   : 'সাবস্ক্রিপশনের মেয়াদ শেষ। আপনার সব হিসাব দেখা ও ব্যাকআপ নেওয়া যাবে, কিন্তু নতুন কিছু লেখা যাবে না।'}
               </div>

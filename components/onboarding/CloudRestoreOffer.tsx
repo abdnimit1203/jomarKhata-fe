@@ -2,7 +2,7 @@
 
 /**
  * New phone / reinstalled app, signed in: if this account has a cloud copy, offer it before setting
- * up an empty shop ("আপনার খাতা ক্লাউডে আছে"). Uses the normal RestoreFlow preview + confirmation.
+ * up an empty shop ("আপনার খাতা অনলাইনে আছে"). Uses the normal RestoreFlow preview + confirmation.
  */
 import React, { useEffect, useState } from 'react';
 import { CloudDownload } from 'lucide-react';
@@ -31,7 +31,7 @@ export function CloudRestoreOffer() {
   return (
     <section className="mt-5 space-y-3 rounded-3xl bg-tile-green-bg p-4 shadow-card">
       <p className="flex items-center gap-2 text-base font-bold text-ink">
-        <CloudDownload className="h-5 w-5 text-tile-green-fg" /> আপনার খাতা ক্লাউডে আছে
+        <CloudDownload className="h-5 w-5 text-tile-green-fg" /> আপনার খাতা অনলাইনে আছে
       </p>
       <p className="text-sm text-ink-muted">
         {meta.shopName ? `“${meta.shopName}” · ` : ''}
