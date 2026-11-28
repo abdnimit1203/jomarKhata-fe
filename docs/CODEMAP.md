@@ -61,9 +61,13 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
 | `components/ui/PartyPicker.tsx` | Shared searchable party picker with inline add (due, sale and purchase forms) |
 | `lib/backup.ts` | Backup file v2 (build/encrypt/parse/validate/integrity). The service does the DB side: `exportBackupJson`, `inspectBackup`, `restoreBackup`, `clearKhata` |
 | `lib/errors.ts` | Plain-Bangla storage errors; every context action is wrapped with `toFriendlyError` |
+| `lib/phone.ts` | BD mobile rule (normalize, validate, Bangla error) used by `PhoneInput` and the service |
+| `lib/upload.ts` | The one upload function (ImageKit, root `/jomarkhata`); every upload goes through it |
+| `lib/dailyReport.ts` | Day-by-day report rows → print-ready HTML (PDF via the phone) and CSV |
+| `components/reports/OpeningCashCard.tsx` | Start-of-day balance per channel + "মেলান" (writes a `cash_adjustment` money movement) |
 | `lib/format.ts` | Bengali digits, `formatTaka`, dates (`dd/MM/yyyy`), payment-channel labels |
 | `types/domain.ts` | All domain types |
-| `db/seedData.ts` | Demo data |
+| `db/seedData.ts` | Demo data (tests and old demo khata only; Settings no longer offers a demo) |
 | `public/icons/features/*.svg` | The owner's 19 colourful icons. Use `<AppIcon name=…>`; names are typed in `AppIcon.tsx`. |
 | `public/brand/` | Logo mark and horizontal logo |
 | `tests/` | See "Tests" below |
@@ -123,3 +127,8 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
 - **One commit per step:** tests + typecheck + build green, then update `CHANGELOG.md`, `DEVELOPMENT_STATUS.md` and this file if the structure changed.
 - **Dexie changes are additive versions only** (`version(n).stores(...).upgrade(...)`). Never drop or rewrite user data.
 - **Dev gotcha:** if the dev server shows stale styles, stop it, delete `.next/dev` and restart.
+
+## Rules added 2026-11-29
+- Parties are soft-deleted (`deletedAt`); lists and pickers filter them out, old entries still resolve the name. Delete is refused while `balance !== 0`.
+- `cash_adjustment` money movements change balances but are skipped by period flows and the daily chart.
+- New context actions whose name starts with `delete` are write actions (blocked when read-only).

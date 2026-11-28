@@ -4,6 +4,25 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## [Unreleased]
 
+### 0.6.0 — demo feedback round, 2026-11-29
+**Owner asked → what was done (frontend + backend)**
+- **Login required:** guest mode removed; shopkeeper's mobile number required at shop setup.
+- **Mobile numbers:** one rule everywhere (`lib/phone.ts`): `+88` shown, 11 digits, English digits, Bengali digits/`+880` cleaned, checked on every save (shop, customer, supplier).
+- **Required fields obvious:** red `*` on every required label + one guide line on sale/purchase/expense/due forms.
+- **Time filter:** আজ · তারিখ বাছুন (month or from–to days) · সব, on every list and the report.
+- **Party picker:** "search, or add new" explained, big add button; বাকি page has a wide add button.
+- **Opening due side:** a new customer/supplier's earlier due can be "আমি নেবো" or "আমি দেবো".
+- **Delete customer/supplier:** red button on their page; blocked while any balance is left (red message); soft delete (`Party.deletedAt`) so old entries keep the name; works offline.
+- **Start-of-day cash:** report card "আজ শুরুর ক্যাশ" per channel (cash/bKash/Nagad/bank) with "মেলান": owner types the counted amount, the app records a `cash_adjustment` movement with a note (balances only, never counted as a sale/expense).
+- **Report:** big "বাকি আদায়" card; **day-by-day PDF** (one row per day: sale, due collected, new due, expense, purchase, start/end cash + total) via the phone's "Save as PDF" (`lib/dailyReport.ts`); small Excel (CSV) kept for an accountant.
+- **Notes** always visible on sale/purchase forms and shown in লেনদেন. **QR** tap-to-zoom + save on the renew page.
+- **Settings:** all groups folded and compact; demo khata removed (real khata starts empty); backup simplified: one green "অনলাইনে রাখুন", small "ফোনে নামান" and "ফেরত আনুন" buttons, password under "আরও অপশন". The word "ক্লাউড" is now "অনলাইন" everywhere.
+- **Blocked accounts:** the app turns view-only on the next online open, with a banner; unblock restores.
+- **Uploads (ImageKit):** profile photo and payment QR through one shared upload function under `/jomarkhata/...` (resized before upload, limited per day, old file deleted).
+- **Admin:** opens instantly from cache then refreshes, skeletons, one "পেমেন্ট" menu (orders = approved tab), users list shows shopkeeper name + mobile, logo opens the app, blocked users only in their own tab. Backend: super admin needs a verified email; admin user cached 30 s; `/admin` security headers.
+- Bug button a little higher and bigger. Update banner: service worker `jk-shell-v8`.
+- **Owner to do:** Vercel backend → Settings → Functions → Region = Mumbai (bom1).
+
 ### 0.5.0 — plans, payment QR, tutorials, landing, 2026-11-25
 - **নবায়ন (renew) redesigned in 3 steps:** plan cards with badge, struck-through "before" price, per-month price and saving; bKash/Nagad/bank tabs with the QR image, the number + copy button and the exact amount; TrxID. An internet note is always shown at the top.
 - **Settings top strip:** ফ্রি ট্রায়াল / সাবস্ক্রাইবড / মেয়াদ শেষ with days left and one highlighted button to the plans (hidden for guests, who already see the guest banner).
