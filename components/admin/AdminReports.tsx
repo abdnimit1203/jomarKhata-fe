@@ -8,7 +8,7 @@ import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { SegmentedControl } from '@/components/ui/segmented';
-import { adminFetch } from './adminApi';
+import { adminFetch, adminPeek } from './adminApi';
 import { Pill } from './AdminShell';
 import { useFmtDate, useNum, useTr } from './i18n';
 
@@ -46,7 +46,9 @@ export function AdminReports() {
   const [status, setStatus] = useState<Status>(focusId ? 'all' : 'open');
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
-  const [res, setRes] = useState<{ total: number; open: number; reports: ReportRow[] } | null>(null);
+  const [res, setRes] = useState<{ total: number; open: number; reports: ReportRow[] } | null>(() =>
+    adminPeek(`/admin/reports?${new URLSearchParams({ status: focusId ? 'all' : 'open', q: '' })}`),
+  );
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 

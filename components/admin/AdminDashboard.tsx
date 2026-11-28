@@ -7,8 +7,8 @@ import React, { useEffect, useState } from 'react';
 import { useFmtDate, useNum, useTr } from './i18n';
 import { BadgeCheck, CircleAlert, Clock, CreditCard, Users } from 'lucide-react';
 import { DashboardCharts } from './DashboardCharts';
-import { adminFetch } from './adminApi';
-import { Pill, TABLE, TD, TH } from './AdminShell';
+import { adminFetch, adminPeek } from './adminApi';
+import { Pill, TABLE, TD, TH, AdminSkeleton } from './AdminShell';
 
 export interface AdminUserRow {
   accountId: string;
@@ -104,8 +104,8 @@ export function AdminDashboard() {
   const tr = useTr();
   const fd = useFmtDate();
   const num = useNum();
-  const [s, setS] = useState<Stats | null>(null);
-  const [pending, setPending] = useState<number | null>(null);
+  const [s, setS] = useState<Stats | null>(() => adminPeek<Stats>('/admin/stats'));
+  const [pending, setPending] = useState<number | null>(() => adminPeek<{ pending: number }>('/admin/payments?status=pending')?.pending ?? null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     adminFetch<Stats>('/admin/stats')
@@ -116,7 +116,7 @@ export function AdminDashboard() {
       .catch(() => {});
   }, []);
   if (err) return <p className="text-danger">{err}</p>;
-  if (!s) return <p className="text-ink-muted">{tr("লোড হচ্ছে…")}</p>;
+  if (!s) return <AdminSkeleton />;
 
   // each box its own colour, so the numbers are easy to tell apart at a glance
   const cards = [

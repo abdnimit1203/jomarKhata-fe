@@ -6,6 +6,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import { AdminSkeleton } from './AdminShell';
 import { adminFetch } from './adminApi';
 import { uploadPaymentQr, uploadsConfigured } from '@/lib/upload';
 import { useTr } from './i18n';
@@ -74,7 +75,7 @@ export function AdminSettings() {
   }, []);
 
   if (err) return <p className="text-danger">{err}</p>;
-  if (!s) return <p className="text-ink-muted">{tr('লোড হচ্ছে…')}</p>;
+  if (!s) return <AdminSkeleton />;
 
   /** Save one box: only its fields go to the server. */
   const save = async (box: Box, body: Partial<SettingsValue>) => {

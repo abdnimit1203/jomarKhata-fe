@@ -10,7 +10,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useFmtDate, useNum, useTr } from './i18n';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { formatBanglaNumber, formatTaka } from '@/lib/format';
-import { adminFetch } from './adminApi';
+import { adminFetch, adminPeek } from './adminApi';
 import { Pill, TABLE, TD, TH } from './AdminShell';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
@@ -42,11 +42,16 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
   const fd = useFmtDate();
   const num = useNum();
   // ?q=TRXID (from the Telegram link) opens the list already filtered to that payment
-  const initialQ = useSearchParams()?.get('q') ?? '';
-  const [status, setStatus] = useState<Status>(fixed ?? (initialQ ? 'all' : 'pending'));
+  const params = useSearchParams();
+  const initialQ = params?.get('q') ?? '';
+  // ?status=approved opens the old "অর্ডার" view (approved payments)
+  const initialStatus = (params?.get('status') as Status | null) ?? null;
+  const [status, setStatus] = useState<Status>(fixed ?? initialStatus ?? (initialQ ? 'all' : 'pending'));
   const [q, setQ] = useState(initialQ);
   const [query, setQuery] = useState(initialQ);
-  const [res, setRes] = useState<{ total: number; requests: PaymentRow[] } | null>(null);
+  const [res, setRes] = useState<{ total: number; requests: PaymentRow[] } | null>(() =>
+    adminPeek(`/admin/payments?${new URLSearchParams({ status: fixed ?? initialStatus ?? (initialQ ? 'all' : 'pending'), q: initialQ })}`),
+  );
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<{ id: string; reason: string; kind: 'reject' | 'revoke' } | null>(null);
@@ -225,8 +230,4 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
 
 export function AdminPayments() {
   return <PaymentsList />;
-}
-
-export function AdminOrders() {
-  return <PaymentsList fixed="approved" />;
 }
