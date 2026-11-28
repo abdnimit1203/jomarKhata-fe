@@ -18,6 +18,7 @@ import { apiFetch } from "@/lib/api";
 import { currentIdToken } from "@/lib/auth-firebase";
 import { formatBanglaNumber, formatTaka, toBanglaDigits } from "@/lib/format";
 import { useOnline } from "@/hooks/use-online";
+import { cleanTrxId, trxIdError } from "@/lib/trxId";
 
 interface Plan {
   key: string;
@@ -230,11 +231,12 @@ export function RenewSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const methods = cfg ? (["bkash", "nagad", "bank"] as Method[]).filter((m) => cfg.paymentNumbers[m]) : [];
   const number = cfg?.paymentNumbers[method];
   const qrImg = cfg?.paymentQr?.[method];
+  const trxErr = trxIdError(method, trxId);
   const field =
     "h-12 w-full rounded-xl border border-border-strong bg-white px-3.5 text-base text-ink focus:border-primary-ink focus:outline-none";
 
   return (
-    <ModalSheet open={open} onClose={onClose} title="সাবস্ক্রিপশন নবায়ন" subtitle="৩ ধাপে: প্ল্যান বাছুন → টাকা পাঠান → TrxID দিন">
+    <ModalSheet open={open} onClose={onClose} title="Subscribe" subtitle="৩ ধাপে: প্ল্যান বাছুন → টাকা পাঠান → TrxID দিন">
       <div className="space-y-5 pb-2">
         {/* internet note, always visible */}
         {online ? (
@@ -243,7 +245,7 @@ export function RenewSheet({ open, onClose }: { open: boolean; onClose: () => vo
           </p>
         ) : (
           <p className="flex items-start gap-2 rounded-2xl bg-warning-soft p-4 text-sm font-semibold text-warning-ink">
-            <WifiOff className="mt-0.5 h-5 w-5 shrink-0" /> নবায়ন করতে ইন্টারনেট লাগবে। নেট চালু হলে আবার খুলুন — এর মধ্যে আপনার হিসাব আগের মতোই চলবে।
+            <WifiOff className="mt-0.5 h-5 w-5 shrink-0" /> Subscribe করতে ইন্টারনেট লাগবে। নেট চালু হলে আবার খুলুন — এর মধ্যে আপনার হিসাব আগের মতোই চলবে।
           </p>
         )}
 
@@ -304,12 +306,21 @@ export function RenewSheet({ open, onClose }: { open: boolean; onClose: () => vo
 
             <section className="space-y-3">
               <Step n="৩" title="TrxID দিন" />
-              <input className={field} value={trxId} onChange={(e) => setTrxId(e.target.value)} placeholder="TrxID (লেনদেন নম্বর)" aria-label="TrxID" autoCapitalize="characters" />
+              <input
+                className={`${field} font-mono tracking-wider ${trxId && trxErr ? "border-danger bg-danger-soft" : ""}`}
+                value={trxId}
+                onChange={(e) => setTrxId(cleanTrxId(e.target.value).slice(0, 30))}
+                placeholder={method === "bkash" ? "যেমন: BK7A6D5K3L (১০ অক্ষর)" : method === "nagad" ? "যেমন: 7A2B9C1D (৮–১০ অক্ষর)" : "TrxID (লেনদেন নম্বর)"}
+                aria-label="TrxID"
+                aria-invalid={Boolean(trxId && trxErr) || undefined}
+                autoCapitalize="characters"
+              />
+              {trxId && trxErr && <p className="-mt-1 text-xs font-semibold text-danger">{trxErr}</p>}
               <input className={field} value={payer} onChange={(e) => setPayer(e.target.value)} placeholder="যে নম্বর থেকে পাঠালেন (ঐচ্ছিক)" aria-label="যে নম্বর থেকে পাঠালেন" inputMode="tel" />
               {msg && (
                 <p className={`rounded-2xl p-3 text-sm font-semibold ${msg.ok ? "bg-success-soft text-ink" : "bg-danger-soft text-danger"}`}>{msg.t}</p>
               )}
-              <Button size="xl" fullWidth disabled={busy || !number || trxId.trim().length < 4} onClick={submit}>
+              <Button size="xl" fullWidth disabled={busy || !number || Boolean(trxErr)} onClick={submit}>
                 {busy ? "পাঠানো হচ্ছে…" : chosen ? `${chosen.label}-এর রিকোয়েস্ট পাঠান` : "রিকোয়েস্ট পাঠান"}
               </Button>
               <p className="text-center text-xs text-ink-muted">যাচাই হলে মেয়াদ নিজে থেকেই বাড়বে।</p>

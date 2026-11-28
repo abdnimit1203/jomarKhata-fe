@@ -91,3 +91,15 @@ describe('service behaviour the forms rely on', () => {
     expect((await app.db.products.get(prod.id))!.stockQty).toBe(7.5);
   });
 });
+
+describe('TrxID format (lib/trxId)', () => {
+  it('bKash 10, Nagad 8–10, bank 6–30; cleans spaces/dashes and case', async () => {
+    const { trxIdError, cleanTrxId } = await import('@/lib/trxId');
+    expect(cleanTrxId('bk7a-6d5 k3l')).toBe('BK7A6D5K3L');
+    expect(trxIdError('bkash', 'BK7A6D5K3L')).toBeNull();
+    expect(trxIdError('bkash', 'BK7A6D5')).toMatch(/১০/);
+    expect(trxIdError('nagad', '7A2B9C1D')).toBeNull();
+    expect(trxIdError('nagad', '7A2B9')).not.toBeNull();
+    expect(trxIdError('bank', 'TT123#')).toMatch(/ইংরেজি/);
+  });
+});
