@@ -255,7 +255,14 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
       setAuthReady(true);
       if (!cached) return;
       const fresh = await refreshSession();
-      if (!alive || !fresh || fresh.status !== 'authenticated') return;
+      if (!alive) return;
+      if (fresh === 'blocked') {
+        const blocked = { ...cached, blocked: true };
+        await jomarkhataService.saveSession(blocked).catch(() => {});
+        setAuth(authFromSession(blocked));
+        return;
+      }
+      if (!fresh || fresh.status !== 'authenticated') return;
       await jomarkhataService.saveSession(fresh.user).catch(() => {});
       setAuth(fresh);
     })();
@@ -307,7 +314,8 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
           sub = { status: 'expired', expiresAt: new Date(Date.now() - days * DAY_MS).toISOString(), serverTime: new Date().toISOString() };
         }
       }
-      if (alive) setAccess(decideAccess(sub));
+      // blocked by the owner: view and back up only, like an expired subscription
+      if (alive) setAccess(auth.status === 'authenticated' && auth.user.blocked ? { level: 'read_only', canWrite: false, reason: 'blocked' } : decideAccess(sub));
     })();
     return () => {
       alive = false;

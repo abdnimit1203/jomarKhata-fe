@@ -13,6 +13,8 @@ export interface AuthUser {
   phone?: string;
   /** Profile photo (ImageKit). Missing or broken → initials. */
   avatarUrl?: string;
+  /** Set when the server says this account was blocked by the owner (app becomes view-only). */
+  blocked?: boolean;
   role?: 'user' | 'super_admin';
   subscription?: { status: 'trial' | 'active' | 'expired'; plan?: string; expiresAt: string };
   /** No referrer yet and still inside the one-time 7-day window (server decides). */

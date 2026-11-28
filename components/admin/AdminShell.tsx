@@ -117,7 +117,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const lang = langNow;
   const nav = (
     <nav className="flex h-full flex-col bg-admin-sidebar text-slate-200">
-      <div className="flex items-center gap-2.5 px-5 py-5">
+      {/* logo → the app's home (/app) */}
+      <Link href="/app" className="flex items-center gap-2.5 px-5 py-5 hover:opacity-90" title={tr("অ্যাপে যান")}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/logo-mark.png" alt="" width={34} height={34} className="h-9 w-9 rounded-lg" />
         <div>
@@ -126,7 +127,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <BadgeCheck className="h-3.5 w-3.5 text-sky-400" /> {tr("সুপার অ্যাডমিন")}
           </p>
         </div>
-      </div>
+      </Link>
       <ul className="flex-1 space-y-1 px-3">
         {MENU.map((m) => {
           const active = path.startsWith(m.href);

@@ -342,7 +342,9 @@ export function AppShell() {
                   access.level === 'grace' ? 'bg-warning-soft text-warning-ink' : 'bg-danger-soft text-danger'
                 }`}
               >
-                {access.level === 'grace'
+                {access.reason === 'blocked'
+                  ? 'এই অ্যাকাউন্ট বন্ধ করা হয়েছে। হিসাব দেখা ও ব্যাকআপ নেওয়া যাবে, নতুন কিছু লেখা যাবে না। সেটিংস → হেল্পলাইনে যোগাযোগ করুন।'
+                  : access.level === 'grace'
                   ? `সাবস্ক্রিপশনের মেয়াদ শেষ। আরও ${formatBanglaNumber(access.graceDaysLeft ?? 0)} দিন সব কাজ চলবে — এর মধ্যে নবায়ন করুন।`
                   : 'সাবস্ক্রিপশনের মেয়াদ শেষ। আপনার সব হিসাব দেখা ও ব্যাকআপ নেওয়া যাবে, কিন্তু নতুন কিছু লেখা যাবে না।'}
               </div>

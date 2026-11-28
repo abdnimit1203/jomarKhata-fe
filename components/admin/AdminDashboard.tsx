@@ -64,8 +64,8 @@ export function UsersTable({ users, empty = 'কাউকে পাওয়া 
         <thead>
           <tr>
             <th className={TH}>{tr("আইডি")}</th>
-            <th className={TH}>{tr("দোকান / নাম")}</th>
-            <th className={TH}>{tr("ইমেইল · ফোন")}</th>
+            <th className={TH}>{tr("দোকানি · মোবাইল")}</th>
+            <th className={TH}>{tr("দোকান · ইমেইল")}</th>
             <th className={TH}>{tr("অবস্থা")}</th>
             <th className={TH}>{tr("মেয়াদ")}</th>
             <th className={TH}>{tr("যোগ দিয়েছেন")}</th>
@@ -75,14 +75,22 @@ export function UsersTable({ users, empty = 'কাউকে পাওয়া 
           {users.map((u) => (
             <tr key={u.accountId} onClick={() => router.push(`/admin/users/${u.accountId}`)} className="cursor-pointer hover:bg-canvas">
               <td className={`${TD} font-mono text-xs font-bold`}>{u.accountId}</td>
+              {/* owner: the shopkeeper's name and number matter most; the shop name is secondary */}
               <td className={TD}>
-                <span className="font-semibold">{u.shopName || u.displayName || '—'}</span>
+                <span className="font-semibold">{u.ownerName || u.displayName || '—'}</span>
                 {u.status === 'blocked' && <span className="ml-1 text-xs font-bold text-danger">{tr("(বন্ধ)")}</span>}
                 {u.role === 'super_admin' && <span className="ml-1 text-xs font-bold text-primary-ink">{tr("(অ্যাডমিন)")}</span>}
+                {u.phone ? (
+                  <a href={`tel:${u.phone}`} onClick={(e) => e.stopPropagation()} className="block font-mono text-sm font-bold text-primary-ink hover:underline">
+                    {u.phone}
+                  </a>
+                ) : (
+                  <span className="block text-xs text-danger">{tr("নম্বর নেই")}</span>
+                )}
               </td>
               <td className={`${TD} text-xs text-ink-muted`}>
+                <span className="block text-sm text-ink">{u.shopName || '—'}</span>
                 {u.email} <LoginBadge provider={u.signInProvider} />
-                {u.phone && <div>{u.phone}</div>}
               </td>
               <td className={TD}>
                 <Pill status={u.subscription.status} />

@@ -101,7 +101,7 @@ export async function currentIdToken(): Promise<string | null> {
  * offline, not signed in to Firebase on this device, or the server can't be reached — the cached
  * session keeps working (offline-first).
  */
-export async function refreshSession(): Promise<AuthState | null> {
+export async function refreshSession(): Promise<AuthState | 'blocked' | null> {
   if (!loginConfigured || typeof navigator === 'undefined' || !navigator.onLine) return null;
   try {
     const { auth, authMod } = await firebaseAuth();
@@ -114,7 +114,9 @@ export async function refreshSession(): Promise<AuthState | null> {
     if (!user) return null;
     const res = await apiFetch<{ user: AuthUser; serverTime: string }>('/me', { token: await user.getIdToken() });
     return authFromSession({ ...res.user, serverTime: res.serverTime });
-  } catch {
+  } catch (err) {
+    // blocked by the owner (admin panel): tell the app, so it stops new entries
+    if ((err as { status?: number; code?: string }).status === 403 && (err as { code?: string }).code === 'blocked') return 'blocked';
     return null;
   }
 }
