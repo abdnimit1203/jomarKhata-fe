@@ -69,7 +69,7 @@ export function LedgerView() {
   }, [data, filter, channelFilter, showVoided, search, pf.range]);
 
   // S13: page the flat list (100 at a time), then group only what is shown.
-  const page = usePaged(filtered, `${filter}|${channelFilter}|${showVoided}|${search}|${pf.period}|${pf.picked.year}-${pf.picked.month}`);
+  const page = usePaged(filtered, `${filter}|${channelFilter}|${showVoided}|${search}|${pf.period}|${pf.picked.year}-${pf.picked.month}|${pf.pickMode}|${pf.from}|${pf.to}`);
   const grouped = useMemo(() => {
     const groups: Array<{ label: string; items: UnifiedLedgerItem[] }> = [];
     const map = new Map<string, UnifiedLedgerItem[]>();

@@ -39,7 +39,9 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
     e.preventDefault();
     setError(null);
     if (!shopName.trim()) return setError('দোকানের নাম লিখুন।');
-    if (!isValidBdMobile(phone)) return setError('সঠিক মোবাইল নম্বর লিখুন (যেমন 01712345678)।');
+    // the owner needs the shopkeeper's number (admin, support): required, 11 digits
+    if (!phone.trim()) return setError('দোকানির মোবাইল নম্বর দিন।');
+    if (!isValidBdMobile(phone)) return setError('সঠিক মোবাইল নম্বর লিখুন — ১১ সংখ্যা, ০১ দিয়ে শুরু।');
     setSaving(true);
     try {
       await actions.createShop({
@@ -113,7 +115,7 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
             </div>
             <div>
               <label htmlFor="setup-phone" className="mb-1.5 block text-sm font-semibold text-ink">
-                মোবাইল নম্বর
+                দোকানির মোবাইল নম্বর <ReqStar />
               </label>
               <PhoneInput id="setup-phone" value={phone} onChange={setPhone} />
             </div>

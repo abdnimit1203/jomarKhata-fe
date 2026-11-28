@@ -16,7 +16,7 @@ export function ReportsView() {
   const { data, currentBalances, showToast } = useJomarkhata();
   const saleDates = useMemo(() => (data?.sales ?? []).map((s) => s.date), [data?.sales]);
   const pf = usePeriodFilter(saleDates);
-  const { period, picked, range } = pf;
+  const { period, picked, range, pickMode, from, to } = pf;
   const [activeBarIdx, setActiveBarIdx] = useState<number>(6);
 
 
@@ -93,7 +93,7 @@ export function ReportsView() {
       ],
     ];
     const csv = '\uFEFF' + rows.map((r) => r.join(',')).join('\n');
-    downloadTextFile(`jomarkhata-report-${period === 'pick' ? `${picked.year}-${String(picked.month + 1).padStart(2, '0')}` : period}.csv`, csv, 'text/csv;charset=utf-8;');
+    downloadTextFile(`jomarkhata-report-${period !== 'pick' ? period : pickMode === 'days' ? `${from}_${to}` : `${picked.year}-${String(picked.month + 1).padStart(2, '0')}`}.csv`, csv, 'text/csv;charset=utf-8;');
     showToast('রিপোর্ট ফাইল নামানো হয়েছে (Excel-এ খোলা যাবে)।');
   };
 
@@ -117,7 +117,7 @@ export function ReportsView() {
       </div>
 
       {/* Period Segmented Tabs (Reference Image 1 Style) */}
-      <PeriodFilter state={pf} presets={['today', 'month', 'pick', 'all']} />
+      <PeriodFilter state={pf} />
 
       {/* 1. Strictly Separated Period Flows */}
       <section className="rounded-3xl bg-white p-5 shadow-card">

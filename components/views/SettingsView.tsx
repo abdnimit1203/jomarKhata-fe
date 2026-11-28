@@ -43,7 +43,8 @@ import { NumericInput } from "@/components/ui/NumericInput";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatBanglaNumber, parseNumericInput } from "@/lib/format";
 import type { BusinessProfile } from "@/types/domain";
-import { PhoneInput } from '@/components/ui/PhoneInput';
+import { PhoneInput } from "@/components/ui/PhoneInput";
+import { ReqStar } from "@/components/ui/RequiredHint";
 
 function SettingsProfileForm({ profile }: { profile: BusinessProfile }) {
   const { actions, showToast } = useJomarkhata();
@@ -126,7 +127,7 @@ function SettingsProfileForm({ profile }: { profile: BusinessProfile }) {
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-ink-muted">
-              মোবাইল নম্বর
+              দোকানির মোবাইল নম্বর <ReqStar />
             </label>
             <PhoneInput value={phone} onChange={setPhone} aria-label="মোবাইল নম্বর" />
           </div>
@@ -255,7 +256,7 @@ export function SettingsView() {
   // Owner (2026-11-25): shop settings open; everything else folded, one tap to open. Logout and
   // "খাতা খালি করুন" stay at the very bottom.
   return (
-    <div className="mx-auto max-w-3xl space-y-3 pb-6">
+    <div className="mx-auto max-w-3xl space-y-2 pb-6">
       <section className="flex items-center gap-4 rounded-3xl bg-white p-4 shadow-card">
         <ProfilePhoto name={shopName} />
         <div className="min-w-0">
@@ -280,7 +281,6 @@ export function SettingsView() {
         hint="নাম, মোবাইল, ঠিকানা, শুরুর ক্যাশ"
         icon={<Store className="h-5 w-5" />}
         tone="blue"
-        defaultOpen
       >
         <SettingsProfileForm
           key={data.businessProfile.updatedAt}

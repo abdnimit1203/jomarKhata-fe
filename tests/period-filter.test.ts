@@ -22,7 +22,7 @@ describe('period filter with month/year choice', () => {
 
   it('"অন্য সময়" offers month-wise (picker) and date-wise (থেকে–পর্যন্ত) choice', () => {
     const src = read('components/ui/PeriodFilter.tsx');
-    expect(src).toMatch(/pick: 'অন্য সময়'/);
+    expect(src).toMatch(/pick: 'তারিখ বাছুন'/);
     expect(src).toMatch(/<MonthYearPicker/);
     expect(src).toMatch(/তারিখ অনুযায়ী/);
     expect(src).toMatch(/<DateInput/);

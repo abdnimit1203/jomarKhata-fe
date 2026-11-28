@@ -20,7 +20,7 @@ export const PERIOD_LABELS: Partial<Record<PeriodChoice, string>> = {
   today: 'আজ',
   week: 'সপ্তাহ',
   month: 'এই মাস',
-  pick: 'অন্য সময়',
+  pick: 'তারিখ বাছুন',
   all: 'সব',
 };
 
@@ -35,7 +35,7 @@ function daysRange(from: string, to: string): { start: Date; end: Date } {
   return { start: new Date(y1, m1 - 1, d1, 0, 0, 0, 0), end: new Date(y2, m2 - 1, d2, 23, 59, 59, 999) };
 }
 
-export function usePeriodFilter(dates: Array<string | undefined>, initial: PeriodChoice = 'month') {
+export function usePeriodFilter(dates: Array<string | undefined>, initial: PeriodChoice = 'pick') {
   const [period, setPeriod] = useState<PeriodChoice>(initial);
   const [picked, setPicked] = useState<MonthValue>(() => currentMonth());
   const [pickMode, setPickMode] = useState<'month' | 'days'>('month');
@@ -53,7 +53,7 @@ export type PeriodFilterState = ReturnType<typeof usePeriodFilter>;
 
 export function PeriodFilter({
   state,
-  presets = ['today', 'week', 'month', 'pick', 'all'],
+  presets = ['today', 'pick', 'all'],
   className = '',
 }: {
   state: PeriodFilterState;

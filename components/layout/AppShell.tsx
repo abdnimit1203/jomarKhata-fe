@@ -159,12 +159,12 @@ export function AppShell() {
       </>
     );
   }
-  // Locked: no login and guest mode not chosen (e.g. right after logout) → only the login screen.
-  // Nothing of the khata is visible until the person signs in or picks guest / test mode.
+  // Locked: not signed in → only the login screen. Guest / test mode was removed (owner, 29/11/2026):
+  // every shop runs on an account. A khata already on this phone stays; signing in unlocks it.
   if (!authReady && authProvider.available) return <StartSplash />;
-  if (!isLoading && !error && phase !== 'welcome' && authProvider.available && auth.status === 'local' && !guestMode) {
-    // Same welcome page as the first visit (banner + "শুরু করুন" → sign in / guest). The khata already
-    // exists, so signing in or choosing guest simply unlocks it (no shop setup again).
+  if (!isLoading && !error && phase !== 'welcome' && authProvider.available && auth.status === 'local') {
+    // Same welcome page as the first visit (banner + "শুরু করুন" → sign in). The khata already
+    // exists, so signing in simply unlocks it (no shop setup again).
     return (
       <>
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />

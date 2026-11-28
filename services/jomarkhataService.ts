@@ -325,7 +325,7 @@ export const jomarkhataService = {
     const db = getRealDb();
     const shopName = input.shopName.trim();
     if (!shopName) throw new Error('দোকানের নাম লিখুন।');
-    if (!validPhone(input.phone)) throw new Error(PHONE_ERROR);
+    if (!normalizeBdMobile(input.phone).length || !validPhone(input.phone)) throw new Error(PHONE_ERROR);
     const now = new Date().toISOString();
     const profile: BusinessProfile = {
       id: 'default',
@@ -750,7 +750,7 @@ export const jomarkhataService = {
     if (!updates.shopName.trim()) {
       throw new Error('দোকানের নাম লিখুন।');
     }
-    if (!validPhone(updates.phone)) throw new Error(PHONE_ERROR);
+    if (!normalizeBdMobile(updates.phone).length || !validPhone(updates.phone)) throw new Error(PHONE_ERROR);
 
     let updated!: BusinessProfile;
     await db.transaction('rw', [db.businessProfile, db.auditLogs, db.syncQueue], async () => {

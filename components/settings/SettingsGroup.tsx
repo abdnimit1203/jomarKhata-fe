@@ -40,16 +40,16 @@ export function SettingsGroup({
   const id = useId();
   const t = TONE[tone];
   return (
-    <section className={`rounded-3xl shadow-card ${t.card}`}>
+    <section className={`rounded-2xl shadow-card ${t.card}`}>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-16 w-full items-center gap-3 rounded-3xl px-4 py-3 text-left"
+        className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left"
       >
         <span
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${t.chip}`}
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${t.chip}`}
         >
           {icon}
         </span>
