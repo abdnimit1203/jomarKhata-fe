@@ -8,6 +8,7 @@ import { balanceText, partyMatches } from '@/lib/dues';
 export { balanceText, partyMatches } from '@/lib/dues';
 import type { Party, PartyRole } from '@/types/domain';
 import { SegmentedControl } from './segmented';
+import { LabelWithStar } from '@/components/ui/RequiredHint';
 
 const MAX_SHOWN = 30; // keeps typing fast with thousands of parties (plan 4.4 / Phase 8)
 const ROLE_LABEL: Record<PartyRole, string> = { customer: 'কাস্টমার', supplier: 'সাপ্লায়ার' };
@@ -80,7 +81,7 @@ export function PartyPicker({ value, onChange, label, role, emptyLabel, disabled
 
   return (
     <div className="space-y-2">
-      <span className="block text-sm font-semibold text-ink-muted">{label}</span>
+      <span className="block text-sm font-semibold text-ink-muted"><LabelWithStar text={label} /></span>
 
       {!searching ? (
         <div

@@ -14,6 +14,7 @@ import {
 import type { Party, PartyRole, Product } from '@/types/domain';
 import { SimpleSelect } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented';
+import { ReqStar } from '@/components/ui/RequiredHint';
 
 export function ProductFormSheet({
   open,
@@ -111,7 +112,7 @@ export function ProductFormSheet({
         )}
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-ink-muted">পণ্যের নাম *</label>
+          <label className="mb-1 block text-xs font-semibold text-ink-muted">পণ্যের নাম <ReqStar /></label>
           <input
             type="text"
             value={name}
@@ -238,7 +239,7 @@ export function StockAdjustSheet({
         />
 
         <div>
-          <label className="mb-1.5 block text-xs font-semibold text-ink-muted">পরিমাণ *</label>
+          <label className="mb-1.5 block text-xs font-semibold text-ink-muted">পরিমাণ <ReqStar /></label>
           <NumericInput value={qtyRaw} onChange={(raw) => setQtyRaw(raw)} suffix={product.unit} inputSize="lg" autoFocus />
         </div>
 
@@ -348,7 +349,7 @@ export function PartyFormSheet({
         )}
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-ink-muted">নাম *</label>
+          <label className="mb-1 block text-xs font-semibold text-ink-muted">নাম <ReqStar /></label>
           <input
             type="text"
             value={name}

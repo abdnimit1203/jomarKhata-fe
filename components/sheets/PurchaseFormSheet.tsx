@@ -11,6 +11,7 @@ import { DateInput } from '@/components/ui/DateInput';
 import type { EntryMode, PaymentChannel, PurchaseLineItem, PurchaseRecord } from '@/types/domain';
 import { PartyPicker } from '@/components/ui/PartyPicker';
 import { SegmentedControl } from '@/components/ui/segmented';
+import { ReqStar, RequiredHint } from '@/components/ui/RequiredHint';
 
 interface PurchaseFormSheetProps {
   open: boolean;
@@ -204,6 +205,7 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
       }
     >
       <form id="purchase-form" onSubmit={handleSubmit} className="space-y-4">
+        <RequiredHint />
         <SegmentedControl
           aria-label="কেনার ধরন"
           variant="track"
@@ -226,7 +228,7 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
         {mode === 'quick' ? (
           <div className="space-y-3 rounded-2xl bg-canvas p-4">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-ink-muted">মোট কেনার টাকা *</label>
+              <label className="mb-1.5 block text-xs font-semibold text-ink-muted">মোট কেনার টাকা <ReqStar /></label>
               <NumericInput
                 value={quickAmount}
                 onChange={(raw) => setQuickAmount(raw)}

@@ -9,6 +9,7 @@ import { useJomarkhata } from '@/context/JomarkhataContext';
 import { EXPENSE_CATEGORIES, dateInputToIso, parseNumericInput, toDateInputValue } from '@/lib/format';
 import { DateInput } from '@/components/ui/DateInput';
 import type { ExpenseRecord, PaymentChannel } from '@/types/domain';
+import { ReqStar, RequiredHint } from '@/components/ui/RequiredHint';
 
 interface ExpenseFormSheetProps {
   open: boolean;
@@ -81,6 +82,7 @@ export function ExpenseFormSheet({ open, editExpense, onClose }: ExpenseFormShee
       }
     >
       <form id="expense-form" onSubmit={handleSubmit} className="space-y-4">
+        <RequiredHint />
         {formError && (
           <div className="flex items-start gap-2 rounded-2xl bg-danger-soft p-3 text-xs font-medium text-danger">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -89,7 +91,7 @@ export function ExpenseFormSheet({ open, editExpense, onClose }: ExpenseFormShee
         )}
 
         <div>
-          <label className="mb-1.5 block text-xs font-semibold text-ink-muted">খরচের টাকা *</label>
+          <label className="mb-1.5 block text-xs font-semibold text-ink-muted">খরচের টাকা <ReqStar /></label>
           <NumericInput
             value={amountRaw}
             onChange={(raw) => setAmountRaw(raw)}

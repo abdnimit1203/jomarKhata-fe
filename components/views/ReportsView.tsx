@@ -133,7 +133,7 @@ export function ReportsView() {
               <p className="text-sm font-bold text-tile-green-fg">বাকি আদায় (কাস্টমারদের থেকে তোলা)</p>
               <p className="text-xs text-ink-muted">এই সময়ে বাকির কত টাকা হাতে এসেছে</p>
             </div>
-            <p className="text-2xl font-extrabold tabular-nums text-tile-green-fg">{formatTaka(flows.customerDueCollected)}</p>
+            <p className="shrink-0 text-2xl font-extrabold whitespace-nowrap tabular-nums text-tile-green-fg">{formatTaka(flows.customerDueCollected)}</p>
           </div>
 
           <div className="rounded-2xl bg-canvas p-3.5">

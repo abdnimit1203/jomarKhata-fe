@@ -11,6 +11,7 @@ import { DateInput } from '@/components/ui/DateInput';
 import type { EntryMode, PaymentChannel, SaleLineItem, SaleRecord } from '@/types/domain';
 import { PartyPicker } from '@/components/ui/PartyPicker';
 import { SegmentedControl } from '@/components/ui/segmented';
+import { ReqStar, RequiredHint } from '@/components/ui/RequiredHint';
 
 interface SaleFormSheetProps {
   open: boolean;
@@ -267,6 +268,7 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
       }
     >
       <form id="sale-form" onSubmit={handleSubmit} className="space-y-4">
+        <RequiredHint />
         <SegmentedControl
           aria-label="বিক্রির ধরন"
           variant="track"
@@ -290,7 +292,7 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
           <div className="space-y-3.5 rounded-2xl bg-canvas p-4">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-ink-muted">
-                {useQuickItemBreakdown ? 'বিবরণ ও দর অনুযায়ী হিসাব' : 'মোট বিক্রির টাকা *'}
+                {useQuickItemBreakdown ? 'বিবরণ ও দর অনুযায়ী হিসাব' : <>মোট বিক্রির টাকা <ReqStar /></>}
               </label>
               <button
                 type="button"

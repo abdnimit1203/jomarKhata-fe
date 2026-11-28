@@ -9,6 +9,7 @@ import { SimpleSelect } from '@/components/ui/select';
 import { parseNumericInput } from '@/lib/format';
 import { isValidBdMobile } from '@/services/jomarkhataService';
 import { CloudRestoreOffer } from './CloudRestoreOffer';
+import { ReqStar } from '@/components/ui/RequiredHint';
 
 const BUSINESS_TYPES = ['মুদি দোকান', 'সাধারণ খুচরা', 'পাইকারি', 'অন্যান্য'];
 
@@ -86,7 +87,7 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
           <section className="space-y-4 rounded-3xl bg-white p-5 shadow-card">
             <div>
               <label htmlFor="setup-shop" className="mb-1.5 block text-sm font-semibold text-ink">
-                দোকানের নাম *
+                দোকানের নাম <ReqStar />
               </label>
               <input
                 id="setup-shop"
