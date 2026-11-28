@@ -19,7 +19,9 @@ export type MoneySourceType =
   | 'purchase_payment'
   | 'customer_collection'
   | 'supplier_payment'
-  | 'expense';
+  | 'expense'
+  /** owner counted the drawer and it differed from the app: balances only, not a sale or expense */
+  | 'cash_adjustment';
 
 export type DueDirection = 'given' | 'received';
 
@@ -95,6 +97,8 @@ export interface Party {
    */
   balance: number;
   dueReminderDate?: string | null;
+  /** Soft delete: hidden from lists and pickers, kept so old entries still show the name. */
+  deletedAt?: string | null;
   lastTransactionAt?: string | null;
   createdAt: string;
   updatedAt: string;

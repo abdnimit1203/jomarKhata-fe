@@ -35,7 +35,7 @@ interface PartyPickerProps {
  */
 export function PartyPicker({ value, onChange, label, role, emptyLabel, disabled, invalid }: PartyPickerProps) {
   const { data, actions, showToast } = useJomarkhata();
-  const parties = useMemo(() => data?.parties ?? [], [data?.parties]);
+  const parties = useMemo(() => (data?.parties ?? []).filter((p) => !p.deletedAt), [data?.parties]);
   const selected = parties.find((p) => p.id === value) ?? null;
 
   const [searching, setSearching] = useState(!value && !emptyLabel);

@@ -16,7 +16,7 @@ import { JOMARKHATA_DB_VERSION } from '@/db/jomarkhataDb';
 import { timed } from '@/lib/perf';
 import type { AuthUser } from '@/lib/auth';
 import type { CachedSubscription } from '@/lib/access-policy';
-import { computePartyRunningTimeline } from '@/services/financeCalculator';
+import { computePartyRunningTimeline, openingBalancesAt } from '@/services/financeCalculator';
 import { formatTaka, generateId } from '@/lib/format';
 import type {
   AuditAction,
@@ -798,6 +798,8 @@ export const jomarkhataService = {
     address?: string;
     role: PartyRole;
     openingDue?: number;
+    /** Old balance carried over: you will GET it (receivable) or you will GIVE it (payable). Default by role. */
+    openingDirection?: 'receivable' | 'payable';
   }): Promise<Party> {
     const db = getJomarkhataDb();
     const name = input.name.trim();
@@ -825,7 +827,8 @@ export const jomarkhataService = {
       await db.parties.add(created);
 
       if (openingDue > 0) {
-        const direction: DueDirection = input.role === 'customer' ? 'given' : 'received';
+        const side = input.openingDirection ?? (input.role === 'customer' ? 'receivable' : 'payable');
+        const direction: DueDirection = side === 'receivable' ? 'given' : 'received';
         const dueId = generateId();
         const dueTxn: DueTransaction = {
           id: dueId,
@@ -893,6 +896,30 @@ export const jomarkhataService = {
         entityId: partyId,
         action: 'edit',
         summary: `পার্টির তথ্য আপডেট হয়েছে: ${next.name}`,
+        beforeSnapshot: existing,
+        afterSnapshot: next,
+      });
+      await enqueueSyncMutation(db, 'party', partyId, 'upsert', next);
+    });
+  },
+
+  /** Rule (owner): only a party with zero balance can be removed; it is hidden, not erased. */
+  async deleteParty(partyId: string): Promise<void> {
+    const db = getJomarkhataDb();
+    await db.transaction('rw', [db.parties, db.auditLogs, db.syncQueue], async () => {
+      const existing = await db.parties.get(partyId);
+      if (!existing || existing.deletedAt) throw new Error('পার্টি খুঁজে পাওয়া যায়নি।');
+      if (Math.round(existing.balance) !== 0) {
+        throw new Error(`${existing.name}-এর সাথে এখনো বাকি আছে। আগে টাকা আদায় বা শোধ লিখুন, তারপর মুছুন।`);
+      }
+      const now = new Date().toISOString();
+      const next: Party = { ...existing, deletedAt: now, updatedAt: now };
+      await db.parties.put(next);
+      await appendAuditLog(db, {
+        entityType: 'party',
+        entityId: partyId,
+        action: 'edit',
+        summary: `${existing.role === 'customer' ? 'কাস্টমার' : 'সাপ্লায়ার'} মুছে ফেলা হয়েছে: ${existing.name}`,
         beforeSnapshot: existing,
         afterSnapshot: next,
       });
@@ -2224,6 +2251,43 @@ export const jomarkhataService = {
   // =========================================================================
   // Direct-Amount Expenses — Atomic Create, Edit & Void
   // =========================================================================
+
+  /**
+   * Owner counted today's starting cash (or bKash/Nagad/bank) and it differs from the app.
+   * Writes one movement for the difference, dated just before today, so from today the app starts
+   * from the counted amount. Sales/expense figures are untouched.
+   */
+  async adjustOpeningBalance(channel: PaymentChannel, actual: number, note?: string): Promise<number> {
+    const db = getJomarkhataDb();
+    const counted = Math.round(actual);
+    if (!Number.isFinite(counted) || counted < 0) throw new Error('সঠিক টাকার অংক লিখুন।');
+    let delta = 0;
+    await db.transaction('rw', [db.businessProfile, db.moneyMovements, db.syncQueue], async () => {
+      const [profile, mms] = await Promise.all([db.businessProfile.get('default'), db.moneyMovements.toArray()]);
+      const now = new Date();
+      const appSays = openingBalancesAt(profile ?? null, mms, now)[channel];
+      delta = counted - appSays;
+      if (delta === 0) return;
+      const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const id = generateId();
+      const mm: MoneyMovement = {
+        id,
+        direction: delta > 0 ? 'in' : 'out',
+        channel,
+        sourceType: 'cash_adjustment',
+        sourceId: id,
+        amount: Math.abs(delta),
+        note: `শুরুর হিসাব মেলানো: অ্যাপে ছিল ${appSays}, গুনে পাওয়া ${counted}` + (note?.trim() ? ` (${note.trim()})` : ''),
+        status: 'active',
+        date: new Date(dayStart - 1).toISOString(),
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      };
+      await db.moneyMovements.add(mm);
+      await enqueueSyncMutation(db, 'money_movement', id, 'upsert', mm);
+    });
+    return delta;
+  },
 
   async createExpense(input: CreateExpenseInput): Promise<ExpenseRecord> {
     const db = getJomarkhataDb();

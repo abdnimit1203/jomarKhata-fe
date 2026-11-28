@@ -92,3 +92,39 @@ describe('labels and তাগাদা', () => {
     expect(m).toContain('১,৫০০');
   });
 });
+
+describe('opening due side + removing a party (owner rules)', () => {
+  it('a new customer can start with "আমি দেবো" (negative balance)', async () => {
+    const app = await bootEmptyShop();
+    const p = await app.service.createParty({ name: 'আগাম', phone: '', role: 'customer', openingDue: 500, openingDirection: 'payable' });
+    const fresh = (await app.service.loadAllData()).parties.find((x) => x.id === p.id)!;
+    expect(fresh.balance).toBe(-500);
+  });
+
+  it('cannot delete while a balance is left; can after it is settled, and it is only hidden', async () => {
+    const app = await bootEmptyShop();
+    const p = await app.service.createParty({ name: 'রহিম', phone: '', role: 'customer', openingDue: 1200 });
+    await expect(app.service.deleteParty(p.id)).rejects.toThrow(/বাকি আছে/);
+    await app.service.recordDueEntry({ partyId: p.id, entryType: 'customer_collection', amount: 1200, paymentMethod: 'cash' });
+    await app.service.deleteParty(p.id);
+    const kept = (await app.service.loadAllData()).parties.find((x) => x.id === p.id)!;
+    expect(kept.deletedAt).toBeTruthy();
+    expect(kept.name).toBe('রহিম');
+  });
+});
+
+describe('start-of-day cash matching', () => {
+  it('records the difference so today starts from the counted amount; sales flows untouched', async () => {
+    const { openingBalancesAt, computePeriodFlows } = await import('@/services/financeCalculator');
+    const app = await bootEmptyShop();
+    let d = await app.service.loadAllData();
+    const before = openingBalancesAt(d.businessProfile, d.moneyMovements, new Date()).cash;
+    const delta = await app.service.adjustOpeningBalance('cash', before + 250, 'ভুলে গেছি');
+    expect(delta).toBe(250);
+    d = await app.service.loadAllData();
+    expect(openingBalancesAt(d.businessProfile, d.moneyMovements, new Date()).cash).toBe(before + 250);
+    const flows = computePeriodFlows({ start: null, end: null }, d.sales, d.purchases, d.moneyMovements, d.expenses, d.dueTransactions);
+    expect(flows.cashInflow).toBe(0);
+    expect(await app.service.adjustOpeningBalance('cash', before + 250)).toBe(0);
+  });
+});

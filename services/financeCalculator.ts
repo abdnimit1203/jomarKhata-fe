@@ -172,6 +172,7 @@ export function computePeriodFlows(
 
   for (const mm of moneyMovements) {
     if (mm.status !== 'active' || !isWithinRange(mm.date, range)) continue;
+    if (mm.sourceType === 'cash_adjustment') continue; // a count correction is not a day's flow
     if (mm.direction === 'in') {
       if (mm.sourceType === 'sale_payment') salePaymentCollected += mm.amount;
       if (mm.sourceType === 'customer_collection') customerDueCollected += mm.amount;
@@ -530,10 +531,26 @@ export function computeDailyBarSeries(
   }
 
   for (const m of moneyMovements) {
-    if (m.status !== 'active' || m.direction !== 'in') continue;
+    if (m.status !== 'active' || m.direction !== 'in' || m.sourceType === 'cash_adjustment') continue;
     const pt = map.get(getLocalDateKey(m.date));
     if (pt) pt.collected += m.amount;
   }
 
   return points;
+}
+
+/** Balance of each channel at the very start of `day` (local midnight): opening + every movement before it. */
+export function openingBalancesAt(
+  profile: BusinessProfile | null,
+  moneyMovements: MoneyMovement[],
+  day: Date
+): Record<PaymentChannel, number> {
+  const o = profile?.openingBalances ?? { cash: 0, bkash: 0, nagad: 0, bank: 0 };
+  const out: Record<PaymentChannel, number> = { cash: o.cash, bkash: o.bkash, nagad: o.nagad, bank: o.bank };
+  const start = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  for (const mm of moneyMovements) {
+    if (mm.status !== 'active' || Date.parse(mm.date) >= start) continue;
+    out[mm.channel] += mm.direction === 'in' ? mm.amount : -mm.amount;
+  }
+  return out;
 }

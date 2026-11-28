@@ -276,6 +276,8 @@ export function PartyFormSheet({
   const [phone, setPhone] = useState(() => editParty?.phone ?? '');
   const [address, setAddress] = useState(() => editParty?.address ?? '');
   const [openingDue, setOpeningDue] = useState('');
+  // null = the usual side for this role (customer → নেবো, supplier → দেবো)
+  const [openingDir, setOpeningDir] = useState<'receivable' | 'payable' | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -301,6 +303,7 @@ export function PartyFormSheet({
           address: address.trim(),
           role,
           openingDue: parseNumericInput(openingDue),
+          openingDirection: openingDir ?? (role === 'customer' ? 'receivable' : 'payable'),
         });
       }
       onClose();
@@ -379,9 +382,26 @@ export function PartyFormSheet({
 
         {!editParty && (
           <div>
-            <label className="mb-1 block text-xs text-ink-muted">
-              {role === 'customer' ? 'আগের বাকি, আপনি পাবেন (ঐচ্ছিক)' : 'আগের বাকি, আপনি দেবেন (ঐচ্ছিক)'}
-            </label>
+            <label className="mb-1.5 block text-sm font-semibold text-ink-muted">আগের বাকি (ঐচ্ছিক)</label>
+            {/* demo feedback: which side was fixed by role — now a clear choice, no minus sign needed */}
+            <div className="mb-2 grid grid-cols-2 gap-2">
+              {(['receivable', 'payable'] as const).map((d) => {
+                const on = (openingDir ?? (role === 'customer' ? 'receivable' : 'payable')) === d;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setOpeningDir(d)}
+                    className={`h-11 rounded-xl border-2 text-sm font-bold ${
+                      on ? (d === 'receivable' ? 'border-success bg-success-soft text-success' : 'border-danger bg-danger-soft text-danger') : 'border-border bg-white text-ink-muted'
+                    }`}
+                  >
+                    {d === 'receivable' ? 'আমি নেবো' : 'আমি দেবো'}
+                  </button>
+                );
+              })}
+            </div>
             <NumericInput value={openingDue} onChange={(raw) => setOpeningDue(raw)} placeholder="০" />
           </div>
         )}

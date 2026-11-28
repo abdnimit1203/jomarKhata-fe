@@ -11,6 +11,7 @@ import {
 } from '@/services/financeCalculator';
 import { downloadTextFile, formatBanglaNumber, formatTaka } from '@/lib/format';
 import { PeriodFilter, usePeriodFilter } from '@/components/ui/PeriodFilter';
+import { OpeningCashCard } from '@/components/reports/OpeningCashCard';
 
 export function ReportsView() {
   const { data, currentBalances, showToast } = useJomarkhata();
@@ -41,6 +42,13 @@ export function ReportsView() {
     if (!data) return [];
     return computeDailyBarSeries(7, data.sales, data.expenses, data.moneyMovements);
   }, [data]);
+
+  // start-of-day cash: today, or the first day of a past period
+  const openingDay = useMemo(() => {
+    const now = new Date();
+    if (range.start && range.end && range.end.getTime() < now.getTime()) return range.start;
+    return now;
+  }, [range]);
 
   const expenseBreakdown = useMemo(() => {
     if (!data) return [];
@@ -369,6 +377,8 @@ export function ReportsView() {
               </div>
             )}
           </div>
+
+          <OpeningCashCard day={openingDay} />
 
           <div className="rounded-3xl bg-white p-5 shadow-card">
             <h2 className="text-sm font-semibold text-ink">বর্তমান ব্যালেন্স (সব সময়ের)</h2>
