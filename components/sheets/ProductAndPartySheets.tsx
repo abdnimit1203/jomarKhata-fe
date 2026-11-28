@@ -15,6 +15,7 @@ import type { Party, PartyRole, Product } from '@/types/domain';
 import { SimpleSelect } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { ReqStar } from '@/components/ui/RequiredHint';
+import { PhoneInput } from '@/components/ui/PhoneInput';
 
 export function ProductFormSheet({
   open,
@@ -362,13 +363,7 @@ export function PartyFormSheet({
 
         <div>
           <label className="mb-1 block text-xs text-ink-muted">মোবাইল নম্বর (ঐচ্ছিক)</label>
-          <input
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="017XXXXXXXX"
-            className="h-12 w-full rounded-xl border border-border-strong bg-surface px-3.5 text-sm text-ink focus:border-primary-ink focus:bg-white focus:outline-none"
-          />
+          <PhoneInput value={phone} onChange={setPhone} aria-label="মোবাইল নম্বর" />
         </div>
 
         <div>

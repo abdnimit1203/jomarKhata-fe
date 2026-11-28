@@ -7,6 +7,7 @@ import {
   setActiveDbMode,
   type JomarkhataDB,
 } from '@/db/jomarkhataDb';
+import { normalizeBdMobile, isValidBdMobile as validPhone } from '@/lib/phone';
 import { buildSeedDataset } from '@/db/seedData';
 import { takeChanges } from '@/db/changeTracker';
 import { mergeRows } from '@/lib/snapshot-merge';
@@ -91,11 +92,9 @@ export interface NewShopInput {
   openingBalances: ChannelOpeningBalances;
 }
 
-/** Bangladesh mobile: 01[3-9] + 8 digits (Bengali digits accepted). Empty is allowed. */
-export function isValidBdMobile(phone: string): boolean {
-  const ascii = phone.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/[\s-]/g, '');
-  return ascii === '' || /^(\+?88)?01[3-9]\d{8}$/.test(ascii);
-}
+/** Bangladesh mobile check lives in lib/phone (one rule everywhere); re-exported for older imports. */
+export { isValidBdMobile } from '@/lib/phone';
+const PHONE_ERROR = 'সঠিক মোবাইল নম্বর লিখুন — ১১ সংখ্যা, ০১ দিয়ে শুরু (যেমন ০১৭১২৩৪৫৬৭৮)।';
 
 /** Every table that holds shop records (everything except appMeta). */
 function shopTables(db: JomarkhataDB) {
@@ -326,13 +325,13 @@ export const jomarkhataService = {
     const db = getRealDb();
     const shopName = input.shopName.trim();
     if (!shopName) throw new Error('দোকানের নাম লিখুন।');
-    if (!isValidBdMobile(input.phone)) throw new Error('সঠিক মোবাইল নম্বর লিখুন (যেমন 01712345678)।');
+    if (!validPhone(input.phone)) throw new Error(PHONE_ERROR);
     const now = new Date().toISOString();
     const profile: BusinessProfile = {
       id: 'default',
       shopName,
       ownerName: input.ownerName.trim(),
-      phone: input.phone.trim(),
+      phone: normalizeBdMobile(input.phone),
       address: (input.address ?? '').trim(),
       businessType: input.businessType.trim() || 'সাধারণ খুচরা',
       openingBalances: {
@@ -751,6 +750,7 @@ export const jomarkhataService = {
     if (!updates.shopName.trim()) {
       throw new Error('দোকানের নাম লিখুন।');
     }
+    if (!validPhone(updates.phone)) throw new Error(PHONE_ERROR);
 
     let updated!: BusinessProfile;
     await db.transaction('rw', [db.businessProfile, db.auditLogs, db.syncQueue], async () => {
@@ -761,7 +761,7 @@ export const jomarkhataService = {
         ...existing,
         shopName: updates.shopName.trim(),
         ownerName: updates.ownerName.trim(),
-        phone: updates.phone.trim(),
+        phone: normalizeBdMobile(updates.phone),
         address: updates.address.trim(),
         businessType: updates.businessType.trim(),
         openingBalances: {
@@ -802,6 +802,7 @@ export const jomarkhataService = {
     const db = getJomarkhataDb();
     const name = input.name.trim();
     if (!name) throw new Error('নাম লেখা বাধ্যতামূলক।');
+    if (!validPhone(input.phone)) throw new Error(PHONE_ERROR);
 
     const now = new Date().toISOString();
     const partyId = generateId();
@@ -812,7 +813,7 @@ export const jomarkhataService = {
       created = {
         id: partyId,
         name,
-        phone: input.phone.trim(),
+        phone: normalizeBdMobile(input.phone),
         address: input.address?.trim() || '',
         role: input.role,
         balance: 0,
@@ -871,6 +872,7 @@ export const jomarkhataService = {
   ): Promise<void> {
     const db = getJomarkhataDb();
     if (!updates.name.trim()) throw new Error('নাম লেখা বাধ্যতামূলক।');
+    if (!validPhone(updates.phone)) throw new Error(PHONE_ERROR);
 
     await db.transaction('rw', [db.parties, db.auditLogs, db.syncQueue], async () => {
       const existing = await db.parties.get(partyId);
@@ -879,7 +881,7 @@ export const jomarkhataService = {
       const next: Party = {
         ...existing,
         name: updates.name.trim(),
-        phone: updates.phone.trim(),
+        phone: normalizeBdMobile(updates.phone),
         address: updates.address?.trim() ?? existing.address,
         dueReminderDate:
           updates.dueReminderDate !== undefined ? updates.dueReminderDate : existing.dueReminderDate,

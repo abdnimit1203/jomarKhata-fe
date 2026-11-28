@@ -9,6 +9,7 @@ export { balanceText, partyMatches } from '@/lib/dues';
 import type { Party, PartyRole } from '@/types/domain';
 import { SegmentedControl } from './segmented';
 import { LabelWithStar } from '@/components/ui/RequiredHint';
+import { PhoneInput } from '@/components/ui/PhoneInput';
 
 const MAX_SHOWN = 30; // keeps typing fast with thousands of parties (plan 4.4 / Phase 8)
 const ROLE_LABEL: Record<PartyRole, string> = { customer: 'কাস্টমার', supplier: 'সাপ্লায়ার' };
@@ -111,7 +112,7 @@ export function PartyPicker({ value, onChange, label, role, emptyLabel, disabled
               onClick={() => setSearching(true)}
               className="shrink-0 rounded-xl bg-secondary px-3 py-2 text-sm font-bold text-primary-ink"
             >
-              {selected ? 'বদলান' : `${role ? ROLE_LABEL[role] : 'পার্টি'} বাছুন`}
+              {selected ? 'বদলান' : `${role ? ROLE_LABEL[role] : 'পার্টি'} বাছুন / যোগ করুন`}
             </button>
           )}
         </div>
@@ -130,6 +131,9 @@ export function PartyPicker({ value, onChange, label, role, emptyLabel, disabled
             />
           </div>
 
+          <p className="mt-1.5 px-1 text-xs text-ink-muted">
+            নাম লিখে খুঁজুন। তালিকায় না থাকলে নিচের নীল বাটনে <b>নতুন {role ? ROLE_LABEL[role] : 'পার্টি'}</b> যোগ করুন।
+          </p>
           <div role="listbox" aria-label={label} className="mt-2 max-h-64 overflow-y-auto">
             {emptyLabel && !query && (
               <button
@@ -171,7 +175,11 @@ export function PartyPicker({ value, onChange, label, role, emptyLabel, disabled
             {matches.length > MAX_SHOWN && (
               <p className="px-2.5 py-2 text-xs text-ink-muted">আরও {matches.length - MAX_SHOWN} জন আছে — নাম লিখে খুঁজুন।</p>
             )}
-            {matches.length === 0 && <p className="px-2.5 py-3 text-sm text-ink-muted">কাউকে পাওয়া যায়নি।</p>}
+            {matches.length === 0 && (
+              <p className="px-2.5 py-3 text-sm text-ink-muted">
+                {query.trim() ? `“${query.trim()}” নামে কেউ নেই — নিচে নতুন যোগ করুন।` : 'এখনও কেউ যোগ হয়নি — নিচে নতুন যোগ করুন।'}
+              </p>
+            )}
           </div>
 
           {!adding ? (
@@ -183,9 +191,14 @@ export function PartyPicker({ value, onChange, label, role, emptyLabel, disabled
                   setNewName(/\d|[০-৯]/.test(query) ? '' : query);
                   setNewPhone(/\d|[০-৯]/.test(query) ? query : '');
                 }}
-                className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-secondary text-sm font-bold text-primary-ink"
+                className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary-gradient px-2 text-base font-bold text-on-primary shadow-sm"
               >
-                <UserPlus className="h-4 w-4" /> নতুন {role ? ROLE_LABEL[role] : 'পার্টি'} যোগ করুন
+                <UserPlus className="h-5 w-5 shrink-0" />
+                <span className="truncate">
+                  {query.trim() && !/\d|[০-৯]/.test(query) && matches.length === 0
+                    ? `“${query.trim()}” কে নতুন ${role ? ROLE_LABEL[role] : 'পার্টি'} হিসেবে যোগ করুন`
+                    : `নতুন ${role ? ROLE_LABEL[role] : 'পার্টি'} যোগ করুন`}
+                </span>
               </button>
               {(selected || emptyLabel) && (
                 <button
@@ -221,14 +234,7 @@ export function PartyPicker({ value, onChange, label, role, emptyLabel, disabled
                 aria-label="নতুন পার্টির নাম"
                 className={inputClass}
               />
-              <input
-                value={newPhone}
-                onChange={(e) => setNewPhone(e.target.value)}
-                placeholder="মোবাইল (ঐচ্ছিক)"
-                aria-label="নতুন পার্টির মোবাইল"
-                inputMode="tel"
-                className={inputClass}
-              />
+              <PhoneInput value={newPhone} onChange={setNewPhone} aria-label="নতুন পার্টির মোবাইল (ঐচ্ছিক)" />
               <div className="flex gap-2">
                 <button
                   type="button"

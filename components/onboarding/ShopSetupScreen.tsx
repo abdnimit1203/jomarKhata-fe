@@ -10,6 +10,7 @@ import { parseNumericInput } from '@/lib/format';
 import { isValidBdMobile } from '@/services/jomarkhataService';
 import { CloudRestoreOffer } from './CloudRestoreOffer';
 import { ReqStar } from '@/components/ui/RequiredHint';
+import { PhoneInput } from '@/components/ui/PhoneInput';
 
 const BUSINESS_TYPES = ['মুদি দোকান', 'সাধারণ খুচরা', 'পাইকারি', 'অন্যান্য'];
 
@@ -114,15 +115,7 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
               <label htmlFor="setup-phone" className="mb-1.5 block text-sm font-semibold text-ink">
                 মোবাইল নম্বর
               </label>
-              <input
-                id="setup-phone"
-                className={inputClass}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                inputMode="tel"
-                placeholder="01XXXXXXXXX"
-                autoComplete="tel"
-              />
+              <PhoneInput id="setup-phone" value={phone} onChange={setPhone} />
             </div>
             <div>
               <span className="mb-1.5 block text-sm font-semibold text-ink">ব্যবসার ধরন</span>

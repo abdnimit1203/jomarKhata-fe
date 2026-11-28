@@ -43,6 +43,7 @@ import { NumericInput } from "@/components/ui/NumericInput";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatBanglaNumber, parseNumericInput } from "@/lib/format";
 import type { BusinessProfile } from "@/types/domain";
+import { PhoneInput } from '@/components/ui/PhoneInput';
 
 function SettingsProfileForm({ profile }: { profile: BusinessProfile }) {
   const { actions, showToast } = useJomarkhata();
@@ -127,12 +128,7 @@ function SettingsProfileForm({ profile }: { profile: BusinessProfile }) {
             <label className="mb-1 block text-xs font-medium text-ink-muted">
               মোবাইল নম্বর
             </label>
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="h-12 w-full rounded-xl border border-border-strong bg-surface px-3.5 text-sm text-ink focus:border-primary-ink focus:bg-white focus:outline-none"
-            />
+            <PhoneInput value={phone} onChange={setPhone} aria-label="মোবাইল নম্বর" />
           </div>
         </div>
 
