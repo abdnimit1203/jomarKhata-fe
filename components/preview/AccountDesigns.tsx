@@ -46,12 +46,12 @@ export function LogoutGuardPreview({ pending = 12 }: { pending?: number }) {
         <div>
           <h2 className="text-lg font-bold text-ink">এখনই লগআউট করবেন না</h2>
           <p className="text-sm text-ink-muted">
-            {pending}টি লেনদেন এখনও ক্লাউডে যায়নি। লগআউট করলে এই ফোনের হিসাব মুছবে না, কিন্তু আগে নিরাপদে রাখুন।
+            {pending}টি লেনদেন এখনও অনলাইনে যায়নি। লগআউট করলে এই ফোনের হিসাব মুছবে না, কিন্তু আগে নিরাপদে রাখুন।
           </p>
         </div>
       </div>
       <Button fullWidth disabled>
-        <CloudUpload className="h-5 w-5" /> এখনই ক্লাউডে পাঠান
+        <CloudUpload className="h-5 w-5" /> এখনই অনলাইনে পাঠান
       </Button>
       <Button variant="secondary" fullWidth disabled>
         <Download className="h-5 w-5" /> ব্যাকআপ ফাইল ডাউনলোড

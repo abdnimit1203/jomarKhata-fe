@@ -43,8 +43,8 @@ describe('top bar', () => {
     expect(read('hooks/use-online.ts')).toMatch(/navigator\.onLine/);
     // Since S9 the pill opens the সিঙ্ক অবস্থা sheet, which carries the honest wording.
     const sheet = read('components/layout/SyncStatusSheet.tsx');
-    expect(sheet).toMatch(/ক্লাউড ব্যাকআপ এখনও চালু হয়নি/);
-    expect(shell).not.toMatch(/ক্লাউডে সংরক্ষিত/);
+    expect(sheet).toMatch(/অনলাইন কপি এখনও চালু হয়নি/);
+    expect(shell).not.toMatch(/অনলাইনে সংরক্ষিত/);
   });
 });
 

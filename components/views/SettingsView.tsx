@@ -4,14 +4,12 @@ import React, { useState } from "react";
 import {
   Bug,
   DatabaseBackup,
-  FlaskConical,
   Hand,
   LifeBuoy,
   LogOut,
   PlayCircle,
   Mail,
   MessageCircle,
-  RotateCcw,
   Save,
   Smartphone,
   Smile,
@@ -222,7 +220,6 @@ export function SettingsView() {
     data,
     actions,
     showToast,
-    mode,
     auth,
     navigate,
     completeSignIn,
@@ -233,8 +230,6 @@ export function SettingsView() {
   // the guide points at the home screen and bottom bar
   const goHome = () => navigate("dashboard");
   const greetingKey = useGreetingKey();
-  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const server = useServerConfig(); // re-render when the helpline arrives from the server
 
@@ -243,15 +238,6 @@ export function SettingsView() {
   const whatsapp = server.supportWhatsApp ? supportLink(shopName) : null;
   const email = server.supportEmail ? supportEmailLink(shopName) : null;
 
-  const handleResetDemo = async () => {
-    setIsResetting(true);
-    try {
-      await actions.resetDemoData();
-      setConfirmResetOpen(false);
-    } finally {
-      setIsResetting(false);
-    }
-  };
 
   // Owner (2026-11-25): shop settings open; everything else folded, one tap to open. Logout and
   // "খাতা খালি করুন" stay at the very bottom.
@@ -303,7 +289,7 @@ export function SettingsView() {
 
       <SettingsGroup
         title="ব্যাকআপ"
-        hint="ক্লাউড ও ফাইল ব্যাকআপ, ফেরত আনা"
+        hint="অনলাইনে রাখা, ফাইল নামানো, ফেরত আনা"
         icon={<DatabaseBackup className="h-5 w-5" />}
         tone="green"
       >
@@ -392,25 +378,6 @@ export function SettingsView() {
             <Hand className="h-4 w-4" />
             <span>অ্যাপ চালানো শিখুন</span>
           </button>
-          {mode === "demo" ? (
-            <button
-              type="button"
-              onClick={() => setConfirmResetOpen(true)}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-danger-soft text-xs font-semibold text-danger"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>ডেমো খাতা রিসেট করুন</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void actions.enterDemo()}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white text-xs font-semibold text-ink"
-            >
-              <FlaskConical className="h-4 w-4" />
-              <span>ডেমো খাতা দেখুন (আসল খাতা অক্ষত থাকবে)</span>
-            </button>
-          )}
           {server.tutorialVideos.length > 0 && (
             <button
               type="button"
@@ -465,16 +432,6 @@ export function SettingsView() {
         <BackupSection part="danger" />
       </section>
 
-      <ConfirmDialog
-        open={confirmResetOpen}
-        title="ডেমো খাতা রিসেট করবেন?"
-        description="শুধু ডেমো খাতার হিসাব আবার শুরুর অবস্থায় ফিরবে। আপনার আসল খাতায় কোনো পরিবর্তন হবে না।"
-        confirmLabel="হ্যাঁ, রিসেট করুন"
-        tone="danger"
-        isSubmitting={isResetting}
-        onCancel={() => setConfirmResetOpen(false)}
-        onConfirm={handleResetDemo}
-      />
     </div>
   );
 }

@@ -193,8 +193,8 @@ describe('first-run UI wiring (static)', () => {
     expect(shell).not.toMatch(/preview=welcome|preview'\) === 'welcome'/);
   });
 
-  it('settings offers demo reset only inside demo mode', () => {
+  it('settings no longer offers a demo khata (owner, 29/11: the real khata starts empty)', () => {
     const settings = read('components/views/SettingsView.tsx');
-    expect(settings).toMatch(/mode === ['"]demo['"] \?[\s\S]*ডেমো খাতা রিসেট করুন[\s\S]*:[\s\S]*ডেমো খাতা দেখুন/);
+    expect(settings).not.toMatch(/ডেমো খাতা দেখুন|ডেমো খাতা রিসেট/);
   });
 });

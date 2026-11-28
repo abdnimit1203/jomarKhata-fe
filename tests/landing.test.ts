@@ -40,7 +40,7 @@ describe('honest claims only (plan §7.2, AGENTS rule 14)', () => {
   it('no claims of features that do not exist yet', () => {
     // Cloud backup exists now (a copy of the khata, signed-in users) — but no encryption / live sync claims.
     expect(landing).not.toMatch(/এনক্রিপ্ট|অটো সিঙ্ক|অটো-সিঙ্ক|ব্যাংক-গ্রেড|encrypted|auto-sync/i);
-    expect(landing).toMatch(/লগইন করা থাকলে নেট পেলেই খাতার একটা কপি ক্লাউডে/);
+    expect(landing).toMatch(/লগইন করা থাকলে নেট পেলেই খাতার একটা কপি অনলাইনে/);
   });
 
   it('no hardcoded prices, ratings, user counts or testimonials', () => {

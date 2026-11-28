@@ -25,7 +25,7 @@ const LAST_KEY = 'jk_cloud_last';
 
 async function token(): Promise<string> {
   const t = await currentIdToken();
-  if (!t) throw new Error('ক্লাউড ব্যাকআপের জন্য লগইন করুন।');
+  if (!t) throw new Error('অনলাইন কপিের জন্য লগইন করুন।');
   return t;
 }
 

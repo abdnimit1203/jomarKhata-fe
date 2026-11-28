@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { DatabaseBackup, Download, HardDrive, Trash2 } from "lucide-react";
+import { DatabaseBackup, Download, RotateCcw, Trash2 } from "lucide-react";
 import { useJomarkhata } from "@/context/JomarkhataContext";
 import { Button } from "@/components/ui/Button";
 import { ModalSheet } from "@/components/ui/ModalSheet";
@@ -49,6 +49,7 @@ export function BackupSection({
   const [clearOpen, setClearOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
+  const [restoreOpen, setRestoreOpen] = useState(false);
 
   useEffect(() => {
     void actions.getLastBackupAt().then(setLastBackupAt);
@@ -158,14 +159,13 @@ export function BackupSection({
     <section
       className={
         bare
-          ? "space-y-4"
-          : "space-y-4 rounded-3xl bg-tile-green-bg p-5 shadow-card"
+          ? "space-y-3"
+          : "space-y-3 rounded-3xl bg-tile-green-bg p-4 shadow-card"
       }
     >
       {bare ? (
         <p className="text-sm text-ink-muted">
-          হিসাব এই ফোনে থাকে। লগইন থাকলে ক্লাউডেও একটা কপি থাকে; ফাইল ব্যাকআপও
-          রাখতে পারেন।
+          হিসাব এই ফোনে থাকে, লগইন থাকলে অনলাইনেও একটা কপি থাকে।
         </p>
       ) : (
         <div className="flex items-start gap-3">
@@ -175,77 +175,70 @@ export function BackupSection({
           <div>
             <h2 className="text-base font-bold text-ink">ব্যাকআপ ও নিরাপত্তা</h2>
             <p className="text-sm text-ink-muted">
-              হিসাব এই ফোনে থাকে। লগইন থাকলে ক্লাউডেও একটা কপি থাকে; ফাইল
-              ব্যাকআপও রাখতে পারেন।
+              হিসাব এই ফোনে থাকে, লগইন থাকলে অনলাইনেও একটা কপি থাকে।
             </p>
           </div>
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 text-sm">
-        <div className="rounded-2xl bg-canvas p-3">
-          <p className="text-xs text-ink-muted">শেষ ব্যাকআপ</p>
-          <p className="font-bold text-ink">
-            {lastBackupAt
-              ? formatBanglaDateTime(lastBackupAt)
-              : "এখনও নেওয়া হয়নি"}
-          </p>
-        </div>
-        <div className="rounded-2xl bg-canvas p-3">
-          <p className="flex items-center gap-1 text-xs text-ink-muted">
-            <HardDrive className="h-3.5 w-3.5" /> ফোনে স্থায়ী সংরক্ষণ
-          </p>
-          <p
-            className={`font-bold ${storagePersisted ? "text-success" : "text-warning-ink"}`}
-          >
-            {storagePersisted === null
-              ? "জানা যায়নি"
-              : storagePersisted
-                ? "চালু"
-                : "চালু হয়নি"}
-          </p>
-        </div>
-      </div>
-
       <CloudBackupBox onLogin={onLogin} />
 
-      {/* Backup */}
-      <div className="space-y-2.5 rounded-2xl border border-border p-3.5">
-        <label className="flex items-center gap-2.5 text-sm font-semibold text-ink">
-          <input
-            type="checkbox"
-            checked={usePassword}
-            onChange={(e) => setUsePassword(e.target.checked)}
-            className="h-5 w-5 accent-primary"
-          />
-          পাসওয়ার্ড দিয়ে সুরক্ষিত করুন (ঐচ্ছিক)
-        </label>
-        {usePassword && (
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="পাসওয়ার্ড (মনে রাখবেন, ভুললে ফাইল খোলা যাবে না)"
-            aria-label="ব্যাকআপ পাসওয়ার্ড"
-            className="h-12 w-full rounded-2xl border border-border-strong bg-white px-4 text-base text-ink focus:border-primary-ink focus:outline-none"
-          />
+      {/* owner (29/11): small side-by-side buttons, each its own colour; extras folded */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={download}
+          className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border-strong bg-white text-sm font-bold text-ink"
+        >
+          <Download className="h-4 w-4" /> ফোনে নামান
+        </button>
+        {mode === "real" && (
+          <button
+            type="button"
+            onClick={() => setRestoreOpen((v) => !v)}
+            aria-expanded={restoreOpen}
+            className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-tile-sky-bg text-sm font-bold text-tile-sky-fg"
+          >
+            <RotateCcw className="h-4 w-4" /> ফেরত আনুন
+          </button>
         )}
-        <Button fullWidth onClick={download}>
-          <Download className="h-5 w-5" /> ব্যাকআপ ডাউনলোড করুন
-        </Button>
-        <p className="text-xs text-ink-muted">
-          ফাইলে আপনার দোকানের সব হিসাব থাকে — কাউকে পাঠানোর আগে ভাবুন, সম্ভব হলে
-          পাসওয়ার্ড দিন।
-        </p>
       </div>
+      <p className="text-xs text-ink-muted">
+        শেষ ফাইল নামানো: {lastBackupAt ? formatBanglaDateTime(lastBackupAt) : "এখনও হয়নি"}
+        {storagePersisted === false && " · ফোনে স্থায়ী সংরক্ষণ চালু হয়নি"}
+      </p>
 
-      {/* Restore (real khata only) */}
-      {mode === "real" && (
-        <div className="space-y-2 rounded-2xl border border-border p-3.5">
-          <h3 className="text-sm font-bold text-ink">ব্যাকআপ থেকে ফিরিয়ে আনুন</h3>
+      {restoreOpen && mode === "real" && (
+        <div className="rounded-2xl border border-border bg-white p-3">
           <RestoreFlow currentShopName={shopName} />
         </div>
       )}
+
+      <details className="rounded-2xl bg-white/60 px-3 py-2 text-sm">
+        <summary className="cursor-pointer font-semibold text-ink-muted">আরও অপশন (পাসওয়ার্ড দিয়ে ফাইল)</summary>
+        <div className="mt-2 space-y-2">
+          <label className="flex items-center gap-2.5 text-sm font-semibold text-ink">
+            <input
+              type="checkbox"
+              checked={usePassword}
+              onChange={(e) => setUsePassword(e.target.checked)}
+              className="h-5 w-5 accent-primary"
+            />
+            পাসওয়ার্ড দিয়ে সুরক্ষিত করুন
+          </label>
+          {usePassword && (
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="পাসওয়ার্ড (ভুললে ফাইল খোলা যাবে না)"
+              aria-label="ব্যাকআপ পাসওয়ার্ড"
+              className="h-11 w-full rounded-xl border border-border-strong bg-white px-3 text-base text-ink focus:border-primary-ink focus:outline-none"
+            />
+          )}
+          <p className="text-xs text-ink-muted">ফাইলে দোকানের সব হিসাব থাকে, কাউকে পাঠানোর আগে ভাবুন।</p>
+        </div>
+      </details>
 
       {safety && (
         <div className="flex items-center justify-between gap-2 rounded-2xl bg-canvas p-3 text-sm">

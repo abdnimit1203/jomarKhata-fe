@@ -128,3 +128,21 @@ describe('start-of-day cash matching', () => {
     expect(await app.service.adjustOpeningBalance('cash', before + 250)).toBe(0);
   });
 });
+
+describe('daily PDF report rows', () => {
+  it('one row per day with sale, collection and running cash; html has a total row', async () => {
+    const { buildDailyRows, dailyReportHtml } = await import('@/lib/dailyReport');
+    const app = await bootEmptyShop();
+    const p = await app.service.createParty({ name: 'রহিম', phone: '', role: 'customer', openingDue: 500 });
+    await app.service.recordDueEntry({ partyId: p.id, entryType: 'customer_collection', amount: 200, paymentMethod: 'cash' });
+    const d = await app.service.loadAllData();
+    const start = new Date();
+    start.setDate(start.getDate() - 2);
+    const rows = buildDailyRows(d, { start, end: new Date() });
+    expect(rows).toHaveLength(3);
+    const today = rows[2];
+    expect(today.collected).toBe(200);
+    expect(today.closeCash - today.openCash).toBe(200);
+    expect(dailyReportHtml('দোকান', 'আজ', rows)).toContain('মোট');
+  });
+});

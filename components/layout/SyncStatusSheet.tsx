@@ -24,7 +24,7 @@ const STATUS_LABEL: Record<string, string> = {
   syncing: 'পাঠানো হচ্ছে',
   failed: 'পাঠানো যায়নি',
   needs_review: 'যাচাই দরকার',
-  synced: 'ক্লাউডে সংরক্ষিত',
+  synced: 'অনলাইনে সংরক্ষিত',
 };
 
 /**
@@ -55,9 +55,9 @@ export function SyncStatusSheet({ onClose }: { onClose: () => void }) {
         <div className="flex items-start gap-3 rounded-2xl bg-surface-muted p-4">
           <CloudOff className="mt-0.5 h-5 w-5 shrink-0 text-ink-muted" />
           <div>
-            <p className="text-base font-bold text-ink">ক্লাউড ব্যাকআপ এখনও চালু হয়নি</p>
+            <p className="text-base font-bold text-ink">অনলাইন কপি এখনও চালু হয়নি</p>
             <p className="text-sm text-ink-muted">
-              {formatBanglaNumber(waiting)}টি পরিবর্তন ক্লাউডে পাঠানোর জন্য অপেক্ষায় আছে। অ্যাকাউন্ট ও ক্লাউড চালু হলে নিজে থেকেই যাবে। ততদিন
+              {formatBanglaNumber(waiting)}টি পরিবর্তন অনলাইনে পাঠানোর জন্য অপেক্ষায় আছে। অ্যাকাউন্ট ও অনলাইন চালু হলে নিজে থেকেই যাবে। ততদিন
               সেটিংস থেকে ব্যাকআপ ফাইল রাখুন।
             </p>
           </div>
