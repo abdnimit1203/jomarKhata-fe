@@ -419,12 +419,13 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
         </div>
 
         <div>
-          <label className="mb-1 block text-xs text-ink-muted">নোট (ঐচ্ছিক)</label>
+          <label htmlFor="purchase-note" className="mb-1 block text-sm font-semibold text-ink-muted">নোট</label>
           <input
             type="text"
+            id="purchase-note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="সংক্ষিপ্ত মন্তব্য"
+            placeholder="যেমন: মাল কাল আসবে"
             className="h-11 w-full rounded-xl border border-border-strong bg-surface px-3.5 text-sm text-ink focus:border-primary-ink focus:bg-white focus:outline-none"
           />
         </div>

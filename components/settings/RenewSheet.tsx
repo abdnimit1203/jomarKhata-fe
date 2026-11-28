@@ -9,7 +9,8 @@
  * Online only (says so at the top); the khata keeps working offline.
  */
 import React, { useEffect, useState } from "react";
-import { Check, Copy, WifiOff, Wifi } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Check, Copy, Download, Maximize2, WifiOff, Wifi, X } from "lucide-react";
 import { ModalSheet } from "@/components/ui/ModalSheet";
 import { SegmentedControl } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/Button";
@@ -108,6 +109,44 @@ function PlanCard({ p, selected, onPick }: { p: Plan; selected: boolean; onPick:
         </span>
       )}
     </button>
+  );
+}
+
+/**
+ * QR you can tap to see full screen (demo users couldn't scan the small one) and save to the phone,
+ * e.g. to scan it from the bKash app's "Scan QR → gallery". ImageKit's ik-attachment=true makes
+ * the link download instead of opening.
+ */
+function QrImage({ src, label }: { src: string; label: string }) {
+  const [big, setBig] = useState(false);
+  const save = `${src}${src.includes("?") ? "&" : "?"}ik-attachment=true`;
+  return (
+    <>
+      <button type="button" onClick={() => setBig(true)} className="relative mx-auto block" aria-label={`${label} QR বড় করে দেখুন`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={`${label} QR`} className="h-56 w-56 rounded-xl border border-border bg-white object-contain p-1" />
+        <span className="absolute right-2 bottom-2 flex items-center gap-1 rounded-full bg-ink/75 px-2.5 py-1 text-xs font-bold text-on-primary">
+          <Maximize2 className="h-3.5 w-3.5" /> বড় করুন
+        </span>
+      </button>
+      {big &&
+        createPortal(
+          <div role="dialog" aria-modal="true" aria-label={`${label} QR`} className="fixed inset-0 z-[90] flex flex-col items-center justify-center gap-5 bg-ink/90 p-5" onClick={() => setBig(false)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt={`${label} QR`} className="w-full max-w-md rounded-2xl bg-white object-contain p-3" onClick={(e) => e.stopPropagation()} />
+            <div className="flex w-full max-w-md gap-3" onClick={(e) => e.stopPropagation()}>
+              <a href={save} download className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-white text-base font-bold text-ink">
+                <Download className="h-5 w-5" /> ছবি সেভ করুন
+              </a>
+              <button type="button" onClick={() => setBig(false)} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-on-primary">
+                <X className="h-5 w-5" /> বন্ধ করুন
+              </button>
+            </div>
+            <p className="text-center text-sm text-on-primary/80">সেভ করে {label} অ্যাপের “Scan QR” থেকে গ্যালারির ছবিটা বাছতে পারেন।</p>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 
@@ -245,10 +284,7 @@ export function RenewSheet({ open, onClose }: { open: boolean; onClose: () => vo
                         {METHOD[method]}-এ পাঠান <b className="block text-3xl font-extrabold text-primary-ink">{formatTaka(chosen.price)}</b>
                       </p>
                     )}
-                    {qrImg && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={qrImg} alt={`${METHOD[method]} QR`} className="mx-auto h-48 w-48 rounded-xl border border-border bg-white object-contain p-1" />
-                    )}
+                    {qrImg && <QrImage src={qrImg} label={METHOD[method]} />}
                     <div className="flex items-center gap-2 rounded-xl bg-surface-muted p-2 pl-3">
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs text-ink-muted">{METHOD[method]} নম্বর</span>

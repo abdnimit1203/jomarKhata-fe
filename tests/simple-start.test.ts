@@ -60,10 +60,11 @@ describe('first-run guide', () => {
 });
 
 describe('shorter forms and plain words', () => {
-  it('sale form: discount, description, cost and note are folded behind one "আরও তথ্য" button', () => {
+  it('sale form: discount, description and cost folded behind "আরও তথ্য"; the note is always visible (demo feedback)', () => {
     const sale = read('components/sheets/SaleFormSheet.tsx');
     expect(sale).toMatch(/showMore \? \(/);
-    expect(sale).toContain('+ আরও তথ্য (ছাড়, বিবরণ, নোট — ঐচ্ছিক)');
+    expect(sale).toContain('+ আরও তথ্য (ছাড়, বিবরণ — ঐচ্ছিক)');
+    expect(sale.indexOf('id="sale-note"')).toBeLessThan(sale.indexOf('showMore ? ('));
   });
   it('shop setup asks only for cash first', () => {
     expect(read('components/onboarding/ShopSetupScreen.tsx')).toContain('+ বিকাশ, নগদ বা ব্যাংকে টাকা আছে?');

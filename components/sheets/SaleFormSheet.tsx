@@ -65,7 +65,7 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
   const [editReason, setEditReason] = useState('');
   // optional details start folded; open when an edited sale already has any of them
   const [showMore, setShowMore] = useState(
-    () => !!editSale && (editSale.discount > 0 || !!editSale.note || (editSale.mode === 'quick' && !!editSale.description))
+    () => !!editSale && (editSale.discount > 0 || (editSale.mode === 'quick' && !!editSale.description))
   );
 
 
@@ -450,7 +450,20 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
           </div>
         )}
 
-        {/* Optional details stay folded so the form is short (owner: simple for shopkeepers). */}
+        {/* Note is always visible (demo shopkeepers missed it inside the fold); it shows in লেনদেন too. */}
+        <div>
+          <label htmlFor="sale-note" className="mb-1 block text-sm font-semibold text-ink-muted">নোট</label>
+          <input
+            id="sale-note"
+            type="text"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="যেমন: কাল বাকি দেবে, ভাঙতি ফেরত"
+            className="h-12 w-full rounded-xl border border-border-strong bg-white px-3.5 text-base text-ink placeholder:text-ink-subtle focus:border-primary-ink focus:outline-none"
+          />
+        </div>
+
+        {/* Other optional details stay folded so the form is short (owner: simple for shopkeepers). */}
         {showMore ? (
           <div className="space-y-3 rounded-2xl border border-border bg-white p-4">
             <div>
@@ -486,16 +499,6 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
               </div>
               </>
             )}
-            <div>
-              <label className="mb-1 block text-xs text-ink-muted">নোট / মন্তব্য (ঐচ্ছিক)</label>
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="সংক্ষিপ্ত নোট লিখুন"
-                className="h-11 w-full rounded-xl border border-border-strong bg-surface px-3.5 text-sm text-ink placeholder:text-ink-subtle focus:border-primary-ink focus:bg-white focus:outline-none"
-              />
-            </div>
           </div>
         ) : (
           <button
@@ -503,7 +506,7 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
             onClick={() => setShowMore(true)}
             className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border-strong bg-white text-sm font-bold text-primary-ink"
           >
-            + আরও তথ্য (ছাড়, বিবরণ, নোট — ঐচ্ছিক)
+            + আরও তথ্য (ছাড়, বিবরণ — ঐচ্ছিক)
           </button>
         )}
 

@@ -127,6 +127,15 @@ export function ReportsView() {
         </p>
 
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {/* demo users asked: "কত বাকি তোলা হলো" must be obvious */}
+          <div className="col-span-2 flex items-center justify-between gap-3 rounded-2xl bg-tile-green-bg p-4 sm:col-span-4">
+            <div>
+              <p className="text-sm font-bold text-tile-green-fg">বাকি আদায় (কাস্টমারদের থেকে তোলা)</p>
+              <p className="text-xs text-ink-muted">এই সময়ে বাকির কত টাকা হাতে এসেছে</p>
+            </div>
+            <p className="text-2xl font-extrabold tabular-nums text-tile-green-fg">{formatTaka(flows.customerDueCollected)}</p>
+          </div>
+
           <div className="rounded-2xl bg-canvas p-3.5">
             <p className="text-xs text-ink-muted">মোট বিক্রি</p>
             <p className="mt-1 text-lg font-bold tabular-nums text-ink">
