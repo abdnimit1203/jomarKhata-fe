@@ -56,7 +56,8 @@ export function SegmentedControl<T extends string>({
       aria-label={ariaLabel}
       className={cn(
         'flex items-center',
-        variant === 'chips' ? 'gap-2 overflow-x-auto pb-1 [scrollbar-width:none]' : 'gap-1 rounded-full bg-surface-muted p-1',
+        // overflow-x-auto clips vertically too, so pad all sides for the chip's ring/shadow
+        variant === 'chips' ? 'gap-2 overflow-x-auto px-0.5 pt-1 pb-1.5 [scrollbar-width:none]' : 'gap-1 rounded-full bg-surface-muted p-1',
         fullWidth && 'w-full',
         className
       )}

@@ -219,14 +219,26 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
             <input className={input} placeholder="নোট" value={pay.note} onChange={(e) => setPay({ ...pay, note: e.target.value })} />
           </div>
           <div className="flex flex-wrap gap-2">
-            {[30, 180, 365].map((n) => (
-              <button key={n} type="button" disabled={busy} onClick={() => askExtend(n)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary disabled:opacity-50">
+            {(
+              [
+                [30, 'jk-neo-blue'],
+                [180, 'jk-neo-purple'],
+                [365, 'jk-neo-green'],
+              ] as const
+            ).map(([n, tone]) => (
+              <button key={n} type="button" disabled={busy} onClick={() => askExtend(n)} className={`jk-neo ${tone}`}>
                 +{num(n)} দিন
               </button>
             ))}
-            <span className="flex items-center gap-1">
-              <input className={`${input} w-20`} inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} aria-label={tr("দিন")} />
-              <button type="button" disabled={busy || !(Number(days) > 0)} onClick={() => askExtend(Number(days))} className="rounded-lg border border-border-strong px-3 py-2 text-xs font-bold disabled:opacity-50">
+            <span className="flex items-center gap-1.5">
+              <input
+                className="h-9 w-16 rounded-xl border border-border-strong bg-white px-2 text-center text-sm font-bold focus:border-primary-ink focus:outline-none"
+                inputMode="numeric"
+                value={days}
+                onChange={(e) => setDays(e.target.value)}
+                aria-label={tr("দিন")}
+              />
+              <button type="button" disabled={busy || !(Number(days) > 0)} onClick={() => askExtend(Number(days))} className="jk-neo jk-neo-green">
                 {tr("দিন বাড়ান")}
               </button>
             </span>
@@ -242,12 +254,12 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
                   title: tr('মেয়াদের তারিখ বদলাবেন?'),
                   text: `${who}-এর মেয়াদ ${fd(date)} পর্যন্ত করা হবে।`,
                 })
-              } className="rounded-lg border border-border-strong px-3 py-2 text-xs font-bold disabled:opacity-50">
+              } className="jk-neo jk-neo-ghost">
               {tr("এই তারিখ পর্যন্ত")}
             </button>
             <button type="button" disabled={busy} onClick={() =>
                 setAsk({ body: { action: 'expire' }, done: 'মেয়াদ শেষ করা হয়েছে।', title: tr('মেয়াদ এখনই শেষ করবেন?'), text: `${who}-এর সাবস্ক্রিপশন এখনই বন্ধ হবে।`, danger: true })
-              } className="ml-auto rounded-lg border border-danger-border px-3 py-2 text-xs font-bold text-danger disabled:opacity-50">
+              } className="jk-neo jk-neo-red ml-auto">
               {tr("এখনই মেয়াদ শেষ")}
             </button>
           </div>

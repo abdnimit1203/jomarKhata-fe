@@ -8,7 +8,9 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useFmtDate, useNum, useTr } from './i18n';
-import { SegmentedControl } from '@/components/ui/segmented';
+import { SimpleSelect } from '@/components/ui/select';
+import { DownloadButton } from './DownloadButton';
+import { csvDate, downloadCsv, fetchAllPages, fileDate } from './download';
 import { formatBanglaNumber, formatTaka } from '@/lib/format';
 import { adminFetch, adminPeek } from './adminApi';
 import { Pill, TABLE, TD, TH } from './AdminShell';
@@ -105,9 +107,8 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
           </button>
         </form>
         {!fixed && (
-          <SegmentedControl
+          <SimpleSelect
             aria-label={tr("কোন রিকোয়েস্ট")}
-            variant="chips"
             value={status}
             onValueChange={(v) => setStatus(v as Status)}
             options={[
@@ -116,8 +117,30 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
               { value: 'rejected', label: tr("বাতিল") },
               { value: 'all', label: tr("সব") },
             ]}
+            size="sm"
+            className="w-full sm:w-60"
           />
         )}
+        <DownloadButton
+          label={tr('Excel (CSV)')}
+          run={async () => {
+            const rows = await fetchAllPages<PaymentRow>('/admin/payments', { status, q: query }, 'requests');
+            downloadCsv(`jomarkhata-payments-${status}-${fileDate()}.csv`, rows, [
+              ['Date', (r) => csvDate(r.createdAt)],
+              ['Status', (r) => r.status],
+              ['User ID', (r) => r.accountId],
+              ['Shop', (r) => r.shopName],
+              ['Email', (r) => r.email],
+              ['Plan', (r) => r.planLabel || r.plan],
+              ['Days', (r) => r.days],
+              ['Amount (৳)', (r) => r.amount],
+              ['Method', (r) => r.method],
+              ['Paid from', (r) => r.payerNumber],
+              ['TrxID', (r) => r.trxId],
+              ['Reason', (r) => r.reason],
+            ]);
+          }}
+        />
       </div>
       <ConfirmDialog
         open={approving !== null}

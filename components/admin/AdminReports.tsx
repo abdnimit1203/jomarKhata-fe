@@ -7,7 +7,9 @@
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { SegmentedControl } from '@/components/ui/segmented';
+import { SimpleSelect } from '@/components/ui/select';
+import { DownloadButton } from './DownloadButton';
+import { downloadJson, fetchAllPages, fileDate } from './download';
 import { adminFetch, adminPeek } from './adminApi';
 import { Pill } from './AdminShell';
 import { useFmtDate, useNum, useTr } from './i18n';
@@ -98,9 +100,8 @@ export function AdminReports() {
             {tr('খুঁজুন')}
           </button>
         </form>
-        <SegmentedControl
+        <SimpleSelect
           aria-label={tr('কোন রিপোর্ট')}
-          variant="chips"
           value={status}
           onValueChange={(v) => setStatus(v as Status)}
           options={[
@@ -108,6 +109,21 @@ export function AdminReports() {
             { value: 'resolved', label: tr('সমাধান হয়েছে') },
             { value: 'all', label: tr('সব') },
           ]}
+          size="sm"
+          className="w-full sm:w-60"
+        />
+        {/* JSON (owner, 01/12/2026): the filtered reports in one file to hand to the developer */}
+        <DownloadButton
+          label={tr('ডাউনলোড (JSON)')}
+          run={async () => {
+            const reports = await fetchAllPages<ReportRow>('/admin/reports', { status, q: query }, 'reports');
+            downloadJson(`jomarkhata-reports-${status}-${fileDate()}.json`, {
+              exportedAt: new Date().toISOString(),
+              filter: { status, search: query },
+              count: reports.length,
+              reports: reports.map((r) => ({ ...r, device: device(r.userAgent) })),
+            });
+          }}
         />
       </div>
       {err && <p className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{err}</p>}
