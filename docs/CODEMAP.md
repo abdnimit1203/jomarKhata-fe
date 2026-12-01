@@ -57,7 +57,8 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
 | `components/ui/*` | Shared primitives: Button, Card, `select.tsx` (Radix), `segmented.tsx` (Radix ToggleGroup), DateInput, AppIcon, FeatureIcon, ModalSheet, ConfirmDialog… |
 | `components/landing/*` | Landing page |
 | `components/onboarding/*` | Welcome screen + illustration |
-| `lib/dues.ts` | Due Book helpers: দিচ্ছি/নিচ্ছি × টাকা/বাকি → entryType, search normalisation, WhatsApp number, reminder text |
+| `lib/dues.ts` | Due Book helpers: দিচ্ছি/নিচ্ছি × টাকা/বাকি → entryType, `mainChoices(role)` (the 2 buttons the due form shows) / `otherChoices`, search normalisation, WhatsApp number, reminder text |
+| `lib/instantDue.ts` | ইনস্ট্যান্ট বাকি: fixed-id built-in customer (`INSTANT_PARTY_ID`), `listableParties()` hides it from lists/pickers. Service: `recordInstantDue` (gave = quick sale on due, got = collection), `ensureInstantParty`. UI: card on DuesView + `components/sheets/InstantDueSheet.tsx` |
 | `components/ui/PartyPicker.tsx` | Shared searchable party picker with inline add (due, sale and purchase forms) |
 | `lib/backup.ts` | Backup file v2 (build/encrypt/parse/validate/integrity). The service does the DB side: `exportBackupJson`, `inspectBackup`, `restoreBackup`, `clearKhata` |
 | `lib/errors.ts` | Plain-Bangla storage errors; every context action is wrapped with `toFriendlyError` |

@@ -104,6 +104,7 @@ export function LedgerView() {
       <SegmentedControl
         aria-label="লেনদেনের ধরন"
         variant="chips"
+        emphasis="soft"
         value={filter}
         onValueChange={(v) => setFilter(v as LedgerFilter)}
         options={[

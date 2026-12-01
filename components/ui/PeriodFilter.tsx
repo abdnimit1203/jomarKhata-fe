@@ -77,6 +77,7 @@ export function PeriodFilter({
           <SegmentedControl
             aria-label="কীভাবে বাছবেন"
             variant="chips"
+            emphasis="soft"
             size="sm"
             value={state.pickMode}
             onValueChange={(v) => state.setPickMode(v as 'month' | 'days')}

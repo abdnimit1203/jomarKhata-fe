@@ -18,6 +18,9 @@ import type { AuthUser } from '@/lib/auth';
 import type { CachedSubscription } from '@/lib/access-policy';
 import { computePartyRunningTimeline, openingBalancesAt } from '@/services/financeCalculator';
 import { formatTaka, generateId } from '@/lib/format';
+import { INSTANT_PARTY_ID, INSTANT_PARTY_NAME, isInstantParty } from '@/lib/instantDue';
+
+const INSTANT_LOCKED = `${INSTANT_PARTY_NAME} মোছা বা বদলানো যায় না।`;
 import type {
   AuditAction,
   AuditEntityType,
@@ -869,11 +872,66 @@ export const jomarkhataService = {
     return created;
   },
 
+  /**
+   * ইনস্ট্যান্ট বাকি (see lib/instantDue.ts). 'gave' = a quick sale fully on due to the built-in
+   * customer; 'got' = a cash collection from it. Both reuse the normal paths, so every ledger rule holds.
+   */
+  async recordInstantDue(input: { kind: 'gave' | 'got'; amount: number; note?: string; date?: string }): Promise<void> {
+    const amount = Math.round(input.amount);
+    if (!(amount > 0)) throw new Error('টাকার পরিমাণ লিখুন।');
+    await this.ensureInstantParty();
+    const note = input.note?.trim() || undefined;
+    if (input.kind === 'gave') {
+      await this.createSale({
+        mode: 'quick',
+        partyId: INSTANT_PARTY_ID,
+        items: [{ productId: null, name: note || INSTANT_PARTY_NAME, qty: 1, unitPrice: amount, unitCostSnapshot: null, lineTotal: amount }],
+        paidAmount: 0,
+        paymentMethod: 'cash',
+        note,
+        date: input.date,
+      });
+    } else {
+      await this.recordDueEntry({ partyId: INSTANT_PARTY_ID, entryType: 'customer_collection', amount, paymentMethod: 'cash', note, date: input.date });
+    }
+  },
+
+  /** Creates the built-in ইনস্ট্যান্ট বাকি customer once (fixed id, no phone). Safe to call any time. */
+  async ensureInstantParty(): Promise<void> {
+    const db = getJomarkhataDb();
+    await db.transaction('rw', [db.parties, db.auditLogs, db.syncQueue], async () => {
+      if (await db.parties.get(INSTANT_PARTY_ID)) return;
+      const now = new Date().toISOString();
+      const created: Party = {
+        id: INSTANT_PARTY_ID,
+        name: INSTANT_PARTY_NAME,
+        phone: '',
+        address: '',
+        role: 'customer',
+        balance: 0,
+        dueReminderDate: null,
+        lastTransactionAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await db.parties.add(created);
+      await appendAuditLog(db, {
+        entityType: 'party',
+        entityId: INSTANT_PARTY_ID,
+        action: 'create',
+        summary: `${INSTANT_PARTY_NAME} চালু হয়েছে`,
+        afterSnapshot: created,
+      });
+      await enqueueSyncMutation(db, 'party', INSTANT_PARTY_ID, 'upsert', created);
+    });
+  },
+
   async updateParty(
     partyId: string,
     updates: { name: string; phone: string; address?: string; dueReminderDate?: string | null }
   ): Promise<void> {
     const db = getJomarkhataDb();
+    if (isInstantParty(partyId)) throw new Error(INSTANT_LOCKED);
     if (!updates.name.trim()) throw new Error('নাম লেখা বাধ্যতামূলক।');
     if (!validPhone(updates.phone)) throw new Error(PHONE_ERROR);
 
@@ -906,6 +964,7 @@ export const jomarkhataService = {
   /** Rule (owner): only a party with zero balance can be removed; it is hidden, not erased. */
   async deleteParty(partyId: string): Promise<void> {
     const db = getJomarkhataDb();
+    if (isInstantParty(partyId)) throw new Error(INSTANT_LOCKED);
     await db.transaction('rw', [db.parties, db.auditLogs, db.syncQueue], async () => {
       const existing = await db.parties.get(partyId);
       if (!existing || existing.deletedAt) throw new Error('পার্টি খুঁজে পাওয়া যায়নি।');

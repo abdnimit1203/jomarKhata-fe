@@ -18,7 +18,10 @@ import {
   SlidersHorizontal,
   UserPlus,
   Users,
+  Zap,
 } from 'lucide-react';
+import { InstantDueSheet } from '@/components/sheets/InstantDueSheet';
+import { INSTANT_PARTY_ID, INSTANT_PARTY_NAME, isInstantParty, listableParties } from '@/lib/instantDue';
 import { ShowMore, usePaged } from '@/components/ui/ShowMore';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { greetingText } from '@/lib/greeting';
@@ -72,7 +75,11 @@ export function DuesView() {
   const [panel, setPanel] = useState<'none' | 'remind' | 'day'>('none');
 
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [instantKind, setInstantKind] = useState<'gave' | 'got' | null>(null);
   const parties = useMemo(() => (data?.parties ?? []).filter((p) => !p.deletedAt), [data?.parties]);
+  // the built-in ইনস্ট্যান্ট বাকি customer has its own card, never a row in the list
+  const listed = useMemo(() => listableParties(parties), [parties]);
+  const instantParty = parties.find((p) => p.id === INSTANT_PARTY_ID) ?? null;
   const selectedParty = useMemo(
     () => (selectedPartyId ? parties.find((p) => p.id === selectedPartyId) ?? null : null),
     [parties, selectedPartyId]
@@ -80,7 +87,7 @@ export function DuesView() {
 
   const filteredParties = useMemo(
     () =>
-      parties
+      listed
         .filter(
           (p) =>
             (view === 'all' || (view === 'receivable' ? p.balance > 0 : p.balance < 0)) &&
@@ -92,7 +99,7 @@ export function DuesView() {
           if (sortBy === 'name') return a.name.localeCompare(b.name, 'bn');
           return (b.lastTransactionAt ? Date.parse(b.lastTransactionAt) : 0) - (a.lastTransactionAt ? Date.parse(a.lastTransactionAt) : 0);
         }),
-    [parties, view, role, sortBy, search]
+    [listed, view, role, sortBy, search]
   );
 
   const partyRows = useMemo(() => {
@@ -108,11 +115,32 @@ export function DuesView() {
 
   if (!data) return null;
 
+  /** The two ইনস্ট্যান্ট বাকি buttons: orange = বাকি বাড়ল, green = টাকা এলো. */
+  const instantButtons = () => (
+    <div className="grid grid-cols-2 gap-2.5">
+      <button
+        type="button"
+        onClick={() => setInstantKind('gave')}
+        className="flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-tile-orange-fg text-base font-bold text-white shadow-sm active:scale-[0.98]"
+      >
+        <Plus className="h-5 w-5" /> বাকি দিলাম
+      </button>
+      <button
+        type="button"
+        onClick={() => setInstantKind('got')}
+        className="flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-success text-base font-bold text-white shadow-sm active:scale-[0.98]"
+      >
+        <ArrowDownLeft className="h-5 w-5" /> টাকা পেলাম
+      </button>
+    </div>
+  );
+
   // ======================================================================= one party
   if (selectedParty) {
     const msg = reminderMessage(selectedParty, data.businessProfile.shopName, greetingText());
     const wa = selectedParty.phone ? toWhatsAppNumber(selectedParty.phone) : null;
     const b = selectedParty.balance;
+    const instant = isInstantParty(selectedParty);
     const cardTone = b > 0 ? 'bg-tile-green-bg' : b < 0 ? 'bg-danger-soft' : 'bg-surface-muted';
     const opened = (app: string) => {
       showToast(`${app} খোলা হয়েছে — বার্তা পাঠানো হলো কিনা সেখানে দেখে নিন।`, 'info');
@@ -159,12 +187,13 @@ export function DuesView() {
       <div className="mx-auto max-w-4xl space-y-4 pb-36 lg:pb-8">
         <section className={`rounded-3xl p-4 ${cardTone}`}>
           <p className="text-xs font-semibold text-ink-muted">
-            {selectedParty.role === 'customer' ? 'কাস্টমার' : 'সাপ্লায়ার'}
+            {instant ? 'নাম ছাড়া ছোট ছোট বাকি' : selectedParty.role === 'customer' ? 'কাস্টমার' : 'সাপ্লায়ার'}
             {selectedParty.phone ? ` · ${selectedParty.phone}` : ''}
           </p>
           <p className={`mt-1 text-3xl font-extrabold tabular-nums ${balanceTone(b)}`}>{balanceText(b)}</p>
           <p className="mt-0.5 text-sm font-semibold text-ink">{balanceSentence(selectedParty.name, b)}</p>
 
+          {!instant && (
           <div className="mt-4 grid grid-cols-4 gap-2">
             {selectedParty.phone
               ? action('কল', Phone, () => window.open(`tel:${selectedParty.phone}`, '_self'))
@@ -173,6 +202,7 @@ export function DuesView() {
             {action(T.collectionDay, CalendarClock, () => setPanel(panel === 'day' ? 'none' : 'day'))}
             {action('এডিট', Pencil, () => openSheet({ type: 'party', editParty: selectedParty }))}
           </div>
+          )}
 
           {panel === 'remind' && (
             <div className="mt-3 space-y-2 rounded-2xl bg-white p-3">
@@ -296,7 +326,8 @@ export function DuesView() {
           </div>
         )}
 
-        {/* remove: blocked while any balance is left (owner rule) */}
+        {/* remove: blocked while any balance is left (owner rule); the built-in instant party never */}
+        {!instant && (
         <button
           type="button"
           onClick={() => (b === 0 ? setConfirmDelete(true) : showToast(`${selectedParty.name}-এর সাথে ${balanceText(b)} বাকি আছে। আগে টাকা আদায় বা শোধ লিখুন, তারপর মুছুন।`, 'error'))}
@@ -304,6 +335,7 @@ export function DuesView() {
         >
           <Trash2 className="h-4 w-4" /> {selectedParty.role === 'customer' ? 'কাস্টমার' : 'সাপ্লায়ার'} মুছুন
         </button>
+        )}
         <ConfirmDialog
           open={confirmDelete}
           title={`${selectedParty.name}-কে মুছবেন?`}
@@ -323,6 +355,9 @@ export function DuesView() {
         {/* One clear action instead of two split buttons */}
         <div className="fixed right-0 bottom-16 left-0 z-30 border-t border-border bg-white/95 px-4 py-3 backdrop-blur-md lg:static lg:border-0 lg:bg-transparent lg:p-0">
           <div className="mx-auto max-w-4xl">
+            {instant ? (
+              instantButtons()
+            ) : (
             <button
               type="button"
               onClick={() => openSheet({ type: 'due', partyId: selectedParty.id })}
@@ -330,15 +365,17 @@ export function DuesView() {
             >
               <Plus className="h-5 w-5" /> {T.newDueEntry}
             </button>
+            )}
           </div>
         </div>
+        <InstantDueSheet kind={instantKind} onClose={() => setInstantKind(null)} />
       </div>
     );
   }
 
   // ======================================================================= list
-  const withReceivable = parties.filter((p) => p.balance > 0).length;
-  const withPayable = parties.filter((p) => p.balance < 0).length;
+  const withReceivable = listed.filter((p) => p.balance > 0).length;
+  const withPayable = listed.filter((p) => p.balance < 0).length;
   const filtersActive = role !== 'all' || sortBy !== 'amount';
 
   return (
@@ -352,6 +389,28 @@ export function DuesView() {
           <p className="text-xs font-semibold text-ink-muted">মোট {T.payable}</p>
           <p className="text-xl font-bold tabular-nums text-danger">{formatTaka(currentBalances.totalPayables)}</p>
         </button>
+      </section>
+
+      {/* ইনস্ট্যান্ট বাকি: tiny nameless dues, one card with two buttons */}
+      <section className="rounded-2xl bg-tile-orange-bg p-3">
+        <button
+          type="button"
+          onClick={() => instantParty && setSelectedPartyId(INSTANT_PARTY_ID)}
+          className="flex w-full items-center gap-2.5 text-left"
+        >
+          <FeatureIcon tone="orange" size="sm">
+            <Zap />
+          </FeatureIcon>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold text-ink">{INSTANT_PARTY_NAME}</span>
+            <span className="block text-xs text-ink-muted">ছোট বাকি — নাম লাগবে না</span>
+          </span>
+          <span className="flex shrink-0 flex-col items-end">
+            <span className="text-lg font-extrabold tabular-nums text-tile-orange-fg">{formatTaka(Math.max(0, instantParty?.balance ?? 0))}</span>
+            {instantParty && <span className="text-xs font-bold text-tile-orange-fg underline underline-offset-2">তালিকা দেখুন ›</span>}
+          </span>
+        </button>
+        <div className="mt-2.5">{instantButtons()}</div>
       </section>
 
       <div className="relative">
@@ -375,7 +434,7 @@ export function DuesView() {
             value={view}
             onValueChange={setView}
             options={[
-              { value: 'all', label: `সবাই ${formatBanglaNumber(parties.length)}` },
+              { value: 'all', label: `সবাই ${formatBanglaNumber(listed.length)}` },
               { value: 'receivable', label: `${T.receivable} ${formatBanglaNumber(withReceivable)}` },
               { value: 'payable', label: `${T.payable} ${formatBanglaNumber(withPayable)}` },
             ]}
@@ -419,6 +478,7 @@ export function DuesView() {
           <SegmentedControl
             aria-label="সাজানোর ক্রম"
             variant="chips"
+            emphasis="soft"
             size="sm"
             value={sortBy}
             onValueChange={setSortBy}
@@ -483,6 +543,7 @@ export function DuesView() {
           <Plus className="h-5 w-5" /> {T.newDueEntry}
         </button>
       </div>
+      <InstantDueSheet kind={instantKind} onClose={() => setInstantKind(null)} />
     </div>
   );
 }

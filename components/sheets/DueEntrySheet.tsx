@@ -12,10 +12,12 @@ import { useJomarkhata } from '@/context/JomarkhataContext';
 import { dateInputToIso, formatTaka, parseNumericInput, toDateInputValue } from '@/lib/format';
 import type { DueTransaction, PaymentChannel, PartyRole } from '@/types/domain';
 import type { RecordDueEntryInput } from '@/services/jomarkhataService';
-import { DUE_CHOICES, choiceOf, entryOf, type DueChoice } from '@/lib/dues';
+import { DUE_CHOICES, choiceOf, entryOf, mainChoices, otherChoices, type DueChoice } from '@/lib/dues';
 import { ReqStar, RequiredHint } from '@/components/ui/RequiredHint';
 
 type EntryType = RecordDueEntryInput['entryType'];
+
+const CHOICES = Object.fromEntries(DUE_CHOICES.map((c) => [c.key, c])) as Record<DueChoice, (typeof DUE_CHOICES)[number]>;
 
 const CHOICE_ICON: Record<DueChoice, React.ComponentType<{ className?: string }>> = {
   got: ArrowDownLeft,
@@ -66,7 +68,12 @@ export function DueEntrySheet({ open, initialPartyId, defaultEntryType, editDue,
   const preferredRole: PartyRole | undefined =
     defaultEntryType === 'supplier_payment' ? 'supplier' : defaultEntryType === 'customer_collection' ? 'customer' : undefined;
 
-  const picked = DUE_CHOICES.find((c) => c.key === choice)!;
+  const main = mainChoices(party?.role);
+  const other = otherChoices(party?.role);
+  // Rare cases stay hidden unless this entry already is one (opened with that type).
+  const [showOther, setShowOther] = useState(false);
+  const showOtherNow = showOther || (!main.includes(choice) && !!party);
+  const picked = CHOICES[choice];
   const entryType = entryOf(choice);
   const withMoney = picked.withMoney;
   const amount = Math.round(Math.max(0, parseNumericInput(amountRaw)));
@@ -147,31 +154,45 @@ export function DueEntrySheet({ open, initialPartyId, defaultEntryType, editDue,
         )}
 
         {partyId && !editDue && (
-          <div role="radiogroup" aria-label="কী হলো?" className="grid grid-cols-2 gap-2.5">
-            {DUE_CHOICES.map((c) => {
-              const Icon = CHOICE_ICON[c.key];
-              const active = c.key === choice;
-              return (
-                <button
-                  key={c.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setChoice(c.key)}
-                  className={`flex items-center gap-2.5 rounded-2xl border-2 bg-white p-2.5 text-left transition-colors ${
-                    active ? 'border-primary-ink shadow-card' : 'border-border'
-                  }`}
-                >
-                  <FeatureIcon tone={c.tone} size="sm">
-                    <Icon />
-                  </FeatureIcon>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-bold text-ink">{c.label}</span>
-                    <span className="block text-xs leading-snug text-ink-muted">{c.hint}</span>
-                  </span>
-                </button>
-              );
-            })}
+          <div>
+            <div role="radiogroup" aria-label="কী হলো?" className="grid grid-cols-2 gap-2.5">
+              {(showOtherNow ? [...main, ...other] : main).map((key, i) => {
+                const c = CHOICES[key];
+                const Icon = CHOICE_ICON[key];
+                const active = key === choice;
+                // The two everyday buttons: orange = বাকি বাড়ল, green = টাকা দিয়ে মিটল.
+                const tone = i === 0 ? 'orange' : i === 1 ? 'green' : c.tone;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setChoice(key)}
+                    className={`flex items-center gap-2.5 rounded-2xl border-2 bg-white p-3 text-left transition-colors ${
+                      active ? 'border-primary-ink shadow-card' : 'border-border'
+                    }`}
+                  >
+                    <FeatureIcon tone={tone} size="sm">
+                      <Icon />
+                    </FeatureIcon>
+                    <span className="min-w-0">
+                      <span className="block text-base font-bold text-ink">{c.label}</span>
+                      <span className="block text-xs leading-snug text-ink-muted">{c.hint}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {!showOtherNow && (
+              <button
+                type="button"
+                onClick={() => setShowOther(true)}
+                className="mt-2 text-sm font-semibold text-ink-muted underline underline-offset-2"
+              >
+                অন্য রকম লেনদেন?
+              </button>
+            )}
           </div>
         )}
         {editDue && (

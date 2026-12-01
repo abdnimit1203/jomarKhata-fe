@@ -167,6 +167,7 @@ interface JomarkhataContextValue {
     editPurchase: (purchaseId: string, input: CreatePurchaseInput, reason?: string) => Promise<PurchaseRecord>;
     voidPurchase: (purchaseId: string, reason?: string) => Promise<void>;
     recordDueEntry: (input: RecordDueEntryInput) => Promise<DueTransaction>;
+    recordInstantDue: (input: { kind: 'gave' | 'got'; amount: number; note?: string }) => Promise<void>;
     editDueEntry: (
       dueId: string,
       updates: { amount: number; paymentMethod?: RecordDueEntryInput['paymentMethod']; note?: string; date?: string },
@@ -606,6 +607,11 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
         await jomarkhataService.voidPurchase(purchaseId, reason);
         await refresh();
         showToast('ক্রয় বাতিল করা হয়েছে এবং হিসাব সমন্বয় হয়েছে।', 'info');
+      },
+      recordInstantDue: async (input: { kind: 'gave' | 'got'; amount: number; note?: string }) => {
+        await jomarkhataService.recordInstantDue(input);
+        await refresh();
+        showToast(input.kind === 'gave' ? 'ইনস্ট্যান্ট বাকি লেখা হয়েছে।' : 'টাকা পাওয়া লেখা হয়েছে।');
       },
       recordDueEntry: async (input: RecordDueEntryInput) => {
         const created = await jomarkhataService.recordDueEntry(input);
