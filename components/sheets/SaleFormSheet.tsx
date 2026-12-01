@@ -6,6 +6,7 @@ import { ModalSheet } from '@/components/ui/ModalSheet';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { PaymentChannelPicker } from '@/components/ui/PaymentChannelPicker';
 import { useJomarkhata } from '@/context/JomarkhataContext';
+import { computeEntryTotals } from '@/services/financeCalculator';
 import { dateInputToIso, formatBanglaNumber, formatTaka, parseNumericInput, toDateInputValue } from '@/lib/format';
 import { DateInput } from '@/components/ui/DateInput';
 import type { EntryMode, PaymentChannel, SaleLineItem, SaleRecord } from '@/types/domain';
@@ -93,12 +94,12 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
     return Math.round(selectedItems.reduce((sum, item) => sum + item.lineTotal, 0));
   }, [mode, useQuickItemBreakdown, quickQty, quickUnitPrice, quickDirectAmount, selectedItems]);
 
-  const discount = Math.min(subtotal, Math.max(0, Math.round(parseNumericInput(discountRaw))));
-  const total = Math.max(0, subtotal - discount);
-  const paidAmount = isFullyPaid
-    ? total
-    : Math.min(total, Math.max(0, Math.round(parseNumericInput(paidRaw))));
-  const dueAmount = Math.max(0, total - paidAmount);
+  // Same math the service saves with (services/financeCalculator.ts → computeEntryTotals).
+  const { discount, total, paidAmount, dueAmount } = computeEntryTotals({
+    lineTotals: [subtotal],
+    discount: parseNumericInput(discountRaw),
+    paid: isFullyPaid ? Number.MAX_SAFE_INTEGER : parseNumericInput(paidRaw),
+  });
 
   const handleToggleProduct = (productId: string, delta: number) => {
     setRawEdits((r) => {

@@ -38,7 +38,9 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
 ## Data flow (the one rule)
 **UI → `useJomarkhata()` (`context/JomarkhataContext.tsx`) → `jomarkhataService` (`services/jomarkhataService.ts`) → Dexie (`db/jomarkhataDb.ts`).**
 - **UI never writes to Dexie directly.**
-- **Each service mutation is one Dexie transaction.** It writes the record, its linked rows (money movement, due transaction, stock movement), an `auditLogs` row and a `syncQueue` row.
+- **Each service mutation is one `ledgerTransaction(db, tables, body)` (`db/ledgerOutbox.ts`).** The body writes the record, its linked rows (money movement, due transaction, stock movement, product, party) and an `auditLogs` row. The outbox (`syncQueue`) is NOT written by hand: a DBCore middleware sees every ledger row written in that transaction and, at the end, queues each one once with its final state. Never call `db.transaction` for a ledger mutation; restore/clear/seed deliberately bypass it. Guarded by `tests/outbox-coverage.test.ts`.
+- **Money math lives in `services/financeCalculator.ts`.** A sale/purchase total is `computeEntryTotals` (form preview and service save); view totals use `sumActive`, `expenseBreakdown`, `groupDueRowsByMonth`. A view or form must not add up money by itself.
+- **Context actions (`context/JomarkhataContext.tsx`):** a save is `save(run, message)` = service call → `refresh()` → toast, marked as a write. Other writes use `writes(fn)`. `guardActions` (`lib/actions.ts`) blocks marked writes while read-only and makes every error friendly. Never decide "is this a write?" from an action's name. Pinned by `tests/action-runner.test.ts`.
 - **After each action, the context refreshes and shows a toast.** The refresh is `loadChanges` (AP-8): it re-reads only the rows written since the last load and merges them in the same order a full read gives. It falls back to `loadAllData` after a range delete or clear, a khata switch, or a first load.
   - `db/changeTracker.ts`: a DBCore middleware that records written keys and never reads anything.
   - `lib/snapshot-merge.ts`: the merge.

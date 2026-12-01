@@ -40,11 +40,13 @@ describe('access policy (D4)', () => {
   });
 
   it('read-only blocks every write action but never view/export (context guard)', () => {
+    // Writes are declared with save()/writes() (lib/actions.ts); tests/action-runner.test.ts pins the full set.
     const ctx = read('context/JomarkhataContext.tsx');
-    const re = new RegExp(/WRITE_ACTION = \/(.*)\//.exec(ctx)![1]);
-    for (const w of ['createSale', 'editSale', 'voidSale', 'recordDueEntry', 'updateParty', 'adjustProductStock', 'restoreBackup', 'clearKhata']) expect(re.test(w), w).toBe(true);
-    for (const r of ['exportBackupJson', 'inspectBackup', 'getSyncStatus', 'getLastBackupAt', 'enterDemo', 'exitDemo']) expect(re.test(r), r).toBe(false);
-    expect(ctx).toMatch(/if \(!accessRef\.current\.canWrite && WRITE_ACTION\.test\(k\)\) throw new Error\(READ_ONLY_MESSAGE\)/);
+    const declared = (name: string) => new RegExp(`^ {6}${name}: (save|writes)\\(`, 'm').test(ctx);
+    for (const w of ['createSale', 'editSale', 'voidSale', 'recordDueEntry', 'updateParty', 'adjustProductStock', 'restoreBackup', 'clearKhata']) expect(declared(w), w).toBe(true);
+    for (const r of ['exportBackupJson', 'inspectBackup', 'getSyncStatus', 'getLastBackupAt', 'enterDemo', 'exitDemo']) expect(declared(r), r).toBe(false);
+    expect(ctx).toMatch(/canWrite: \(\) => accessRef\.current\.canWrite/);
+    expect(ctx).toMatch(/readOnlyMessage: READ_ONLY_MESSAGE/);
   });
 
   it('the dev override exists only in development builds', () => {

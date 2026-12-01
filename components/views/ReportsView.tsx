@@ -7,6 +7,7 @@ import {
   computeDailyBarSeries,
   computeHonestProfit,
   computePeriodFlows,
+  expenseBreakdown as expenseBreakdownOf,
   isWithinRange,
 } from '@/services/financeCalculator';
 import { downloadTextFile, formatBanglaNumber, formatTaka } from '@/lib/format';
@@ -51,23 +52,7 @@ export function ReportsView() {
     return now;
   }, [range]);
 
-  const expenseBreakdown = useMemo(() => {
-    if (!data) return [];
-    const map = new Map<string, number>();
-    let total = 0;
-    for (const e of data.expenses) {
-      if (e.status !== 'active' || !isWithinRange(e.date, range)) continue;
-      map.set(e.category, (map.get(e.category) || 0) + e.amount);
-      total += e.amount;
-    }
-    return Array.from(map.entries())
-      .map(([category, amount]) => ({
-        category,
-        amount,
-        percent: total > 0 ? Math.round((amount / total) * 100) : 0,
-      }))
-      .sort((a, b) => b.amount - a.amount);
-  }, [data, range]);
+  const expenseBreakdown = useMemo(() => (data ? expenseBreakdownOf(data.expenses, range) : []), [data, range]);
 
   if (!data || !flows || !profit) return null;
 

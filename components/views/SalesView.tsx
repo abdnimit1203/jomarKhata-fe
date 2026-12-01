@@ -5,7 +5,7 @@ import { Plus, Search, ShoppingBag } from 'lucide-react';
 import { ShowMore, usePaged } from '@/components/ui/ShowMore';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { EmptyState } from '@/components/ui/StateBlocks';
-import { isWithinRange } from '@/services/financeCalculator';
+import { isWithinRange, sumActive } from '@/services/financeCalculator';
 import {
   formatBanglaDateTime,
   formatBanglaNumber,
@@ -51,16 +51,8 @@ export function SalesView() {
   const page = usePaged(filteredSales, JSON.stringify(filteredSales.length));
 
   const summary = useMemo(() => {
-    let total = 0;
-    let paid = 0;
-    let due = 0;
-    for (const s of filteredSales) {
-      if (s.status !== 'active') continue;
-      total += s.total;
-      paid += s.paidAmount;
-      due += s.dueAmount;
-    }
-    return { total, paid, due };
+    const t = sumActive(filteredSales, ['total', 'paidAmount', 'dueAmount']);
+    return { total: t.total, paid: t.paidAmount, due: t.dueAmount };
   }, [filteredSales]);
 
   if (!data) return null;

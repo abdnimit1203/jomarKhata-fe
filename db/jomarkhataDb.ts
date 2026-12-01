@@ -1,4 +1,5 @@
 import { trackChanges } from './changeTracker';
+import { installLedgerOutbox } from './ledgerOutbox';
 import Dexie, { type Table } from 'dexie';
 import type {
   AppMetaRecord,
@@ -78,6 +79,8 @@ export class JomarkhataDB extends Dexie {
 
     // AP-8: remember written keys so a save re-reads only what changed.
     trackChanges(this);
+    // Review 2026-12-01: every ledger write inside ledgerTransaction() reaches the outbox.
+    installLedgerOutbox(this);
   }
 }
 

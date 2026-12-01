@@ -5,7 +5,7 @@ import { Banknote, Building2, Plus, Receipt, Smartphone, Wallet } from 'lucide-r
 import { ShowMore, usePaged } from '@/components/ui/ShowMore';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { EmptyState } from '@/components/ui/StateBlocks';
-import { computePeriodFlows, getPeriodBounds, isWithinRange } from '@/services/financeCalculator';
+import { computePeriodFlows, getPeriodBounds, isWithinRange, sumActive } from '@/services/financeCalculator';
 import {
   EXPENSE_CATEGORIES,
   formatBanglaDateTime,
@@ -47,7 +47,7 @@ export function CashExpenseView() {
   const page = usePaged(filteredExpenses, JSON.stringify(filteredExpenses.length));
 
   const periodExpenseTotal = useMemo(
-    () => filteredExpenses.filter((e) => e.status === 'active').reduce((s, e) => s + e.amount, 0),
+    () => sumActive(filteredExpenses, ['amount']).amount,
     [filteredExpenses]
   );
 

@@ -92,4 +92,4 @@ Dexie's query cache is disabled (`cache: 'disabled'`). The app doesn't use liveQ
 - **Font:** Noto Sans Bengali via `next/font` (CSS variable `--font-noto-sans-bengali`).
 - **Packaged controls** follow the shadcn/ui pattern: component code lives in `components/ui/`, built on Radix primitives (`@radix-ui/react-select`, `@radix-ui/react-toggle-group`). They're bundled locally, so there's no runtime CDN and they work offline. Use `SimpleSelect` instead of a native `<select>`, and `SegmentedControl` for any horizontal option bar.
 - **Multicolour feature tiles:** `FeatureIcon` with `--color-tile-*` tokens.
-- **Specs:** `Instructions/DESIGN_SYSTEM.md` and `UI_GUIDELINES.md` (outside this repo).
+- **Specs:** `docs/DESIGN_SYSTEM.md (workspace root)` and `UI_GUIDELINES.md` (outside this repo).

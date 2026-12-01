@@ -33,7 +33,8 @@ describe('friendly storage errors (forms stay open with a plain message)', () =>
     expect(toFriendlyError(new Error('দোকানের নাম লিখুন।')).message).toBe('দোকানের নাম লিখুন।');
   });
   it('every context action is wrapped with toFriendlyError', () => {
-    expect(read('context/JomarkhataContext.tsx')).toMatch(/throw toFriendlyError\(err\)/);
+    expect(read('lib/actions.ts')).toMatch(/throw opts\.toError\(err\)/);
+    expect(read('context/JomarkhataContext.tsx')).toMatch(/toError: toFriendlyError/);
     expect(read('context/JomarkhataContext.tsx')).toMatch(/actions: safeActions/);
   });
 });

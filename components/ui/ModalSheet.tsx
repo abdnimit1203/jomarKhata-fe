@@ -74,7 +74,7 @@ export function ModalSheet({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl lg:max-h-[88dvh] lg:rounded-3xl ${maxWidthClass}`}
+            className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-canvas shadow-2xl lg:max-h-[88dvh] lg:rounded-3xl ${maxWidthClass}`}
           >
             {/* Mobile drag handle */}
             <div className="flex justify-center pt-2.5 pb-1 lg:hidden">
@@ -82,7 +82,7 @@ export function ModalSheet({
             </div>
 
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-white px-5 py-3.5">
               <div className="min-w-0">
                 <h2 className="truncate text-lg font-semibold text-ink">{title}</h2>
                 {subtitle && <p className="truncate text-xs text-ink-muted">{subtitle}</p>}
@@ -98,7 +98,7 @@ export function ModalSheet({
             </div>
 
             {/* Body */}
-            <div ref={bodyRef} className="flex-1 overflow-y-auto px-5 py-4">
+            <div ref={bodyRef} className="jk-sheet-body flex-1 overflow-y-auto px-5 py-4">
               {children}
             </div>
 
