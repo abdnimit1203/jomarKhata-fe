@@ -10,6 +10,7 @@ import {
 import { normalizeBdMobile, isValidBdMobile as validPhone } from '@/lib/phone';
 import { buildSeedDataset } from '@/db/seedData';
 import { takeChanges } from '@/db/changeTracker';
+import { ledgerTransaction } from '@/db/ledgerOutbox';
 import { mergeRows } from '@/lib/snapshot-merge';
 import { BACKUP_TABLES, buildBackupFile, parseBackup, type BackupData, type BackupPreview } from '@/lib/backup';
 import { JOMARKHATA_DB_VERSION } from '@/db/jomarkhataDb';
@@ -197,72 +198,6 @@ async function appendAuditLog(
   await db.auditLogs.add(entry);
 }
 
-async function enqueueSyncMutation(
-  db: JomarkhataDB,
-  entityType: SyncQueueItem['entityType'],
-  entityId: string,
-  operation: 'upsert' | 'void',
-  payload: unknown
-): Promise<void> {
-  const id = generateId();
-  const rev = (payload as { revision?: unknown } | null)?.revision;
-  await db.syncQueue.add({
-    id,
-    entityType,
-    entityId,
-    operation,
-    payload: JSON.stringify(payload),
-    queuedAt: new Date().toISOString(),
-    syncStatus: 'pending',
-    opId: id,
-    tenantId: null,
-    baseRevision: typeof rev === 'number' ? rev : null,
-    status: 'pending',
-    retryCount: 0,
-    lastAttemptAt: null,
-    lastError: null,
-  });
-}
-
-/**
- * AP-4: a void also changes linked rows (money movement, due, stock reversal, product, party).
- * Each of those gets its own outbox op, so the server can replay the void exactly.
- */
-async function queueLinkedVoidChanges(
-  db: JomarkhataDB,
-  link: {
-    moneyMovementId?: string | null;
-    dueTransactionId?: string | null;
-    partyId?: string | null;
-    sourceId: string;
-    at: string;
-    /** Only sales/purchases reverse stock (and their transactions include the stock tables). */
-    stock?: boolean;
-  }
-): Promise<void> {
-  if (link.moneyMovementId) {
-    const mm = await db.moneyMovements.get(link.moneyMovementId);
-    if (mm) await enqueueSyncMutation(db, 'money_movement', mm.id, 'void', mm);
-  }
-  if (link.dueTransactionId) {
-    const due = await db.dueTransactions.get(link.dueTransactionId);
-    if (due) await enqueueSyncMutation(db, 'due_transaction', due.id, 'void', due);
-  }
-  if (link.partyId) {
-    const party = await db.parties.get(link.partyId);
-    if (party) await enqueueSyncMutation(db, 'party', party.id, 'upsert', party);
-  }
-  if (!link.stock) return;
-  const reversals = (await db.stockMovements.where('sourceId').equals(link.sourceId).toArray()).filter(
-    (m) => m.reason === 'void_reversal' && m.createdAt === link.at
-  );
-  for (const sm of reversals) {
-    await enqueueSyncMutation(db, 'stock_movement', sm.id, 'upsert', sm);
-    const prod = await db.products.get(sm.productId);
-    if (prod) await enqueueSyncMutation(db, 'product', prod.id, 'upsert', prod);
-  }
-}
-
 /**
  * Deterministically recomputes all running balances and current cumulative balance
  * for a given party inside an active Dexie transaction.
@@ -274,15 +209,21 @@ async function recomputePartyBalanceTx(db: JomarkhataDB, partyId: string): Promi
   const partyTxns = await db.dueTransactions.where('partyId').equals(partyId).toArray();
   const { updatedTxns, finalBalance, lastTransactionAt } = computePartyRunningTimeline(partyTxns);
 
-  if (updatedTxns.length > 0) {
-    await db.dueTransactions.bulkPut(updatedTxns);
+  // Write back only rows whose running balance really changed: appending one entry then touches
+  // one row, not the party's whole history (and the outbox stays small).
+  const before = new Map(partyTxns.map((t) => [t.id, t.runningBalance]));
+  const changed = updatedTxns.filter((t) => before.get(t.id) !== t.runningBalance);
+  if (changed.length > 0) {
+    await db.dueTransactions.bulkPut(changed);
   }
 
-  await db.parties.update(partyId, {
-    balance: finalBalance,
-    lastTransactionAt,
-    updatedAt: new Date().toISOString(),
-  });
+  if (party.balance !== finalBalance || party.lastTransactionAt !== lastTransactionAt) {
+    await db.parties.update(partyId, {
+      balance: finalBalance,
+      lastTransactionAt,
+      updatedAt: new Date().toISOString(),
+    });
+  }
 }
 
 async function nextInvoiceNumber(db: JomarkhataDB, prefix: 'INV' | 'BILL'): Promise<string> {
@@ -347,7 +288,7 @@ export const jomarkhataService = {
       createdAt: now,
       updatedAt: now,
     };
-    await db.transaction('rw', [db.businessProfile, db.appMeta, db.auditLogs, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.businessProfile, db.appMeta, db.auditLogs, db.syncQueue], async () => {
       if (await db.businessProfile.get('default')) throw new Error('এই ফোনে আগেই একটি দোকানের খাতা আছে।');
       await db.businessProfile.put(profile);
       const workspace: WorkspaceMeta = { workspaceId: generateId(), createdAt: now, origin: 'setup' };
@@ -361,7 +302,6 @@ export const jomarkhataService = {
         beforeSnapshot: null,
         afterSnapshot: profile,
       });
-      await enqueueSyncMutation(db, 'business_profile', 'default', 'upsert', profile);
     });
     setActiveDbMode('real');
     return this.loadAllData();
@@ -756,7 +696,7 @@ export const jomarkhataService = {
     if (!normalizeBdMobile(updates.phone).length || !validPhone(updates.phone)) throw new Error(PHONE_ERROR);
 
     let updated!: BusinessProfile;
-    await db.transaction('rw', [db.businessProfile, db.auditLogs, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.businessProfile, db.auditLogs, db.syncQueue], async () => {
       const existing = await db.businessProfile.get('default');
       if (!existing) throw new Error('প্রোফাইল পাওয়া যায়নি।');
 
@@ -786,7 +726,6 @@ export const jomarkhataService = {
         beforeSnapshot: existing,
         afterSnapshot: updated,
       });
-      await enqueueSyncMutation(db, 'business_profile', 'default', 'upsert', updated);
     });
     return updated;
   },
@@ -814,7 +753,7 @@ export const jomarkhataService = {
     const openingDue = Math.max(0, Math.round(input.openingDue || 0));
 
     let created!: Party;
-    await db.transaction('rw', [db.parties, db.dueTransactions, db.auditLogs, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.parties, db.dueTransactions, db.auditLogs, db.syncQueue], async () => {
       created = {
         id: partyId,
         name,
@@ -853,7 +792,6 @@ export const jomarkhataService = {
         };
         await db.dueTransactions.add(dueTxn);
         await recomputePartyBalanceTx(db, partyId);
-        await enqueueSyncMutation(db, 'due_transaction', dueId, 'upsert', dueTxn);
       }
 
       const fresh = await db.parties.get(partyId);
@@ -866,7 +804,6 @@ export const jomarkhataService = {
         summary: `নতুন ${input.role === 'customer' ? 'কাস্টমার' : 'সাপ্লায়ার'} যোগ হয়েছে: ${name}`,
         afterSnapshot: created,
       });
-      await enqueueSyncMutation(db, 'party', partyId, 'upsert', created);
     });
 
     return created;
@@ -899,7 +836,7 @@ export const jomarkhataService = {
   /** Creates the built-in ইনস্ট্যান্ট বাকি customer once (fixed id, no phone). Safe to call any time. */
   async ensureInstantParty(): Promise<void> {
     const db = getJomarkhataDb();
-    await db.transaction('rw', [db.parties, db.auditLogs, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.parties, db.auditLogs, db.syncQueue], async () => {
       if (await db.parties.get(INSTANT_PARTY_ID)) return;
       const now = new Date().toISOString();
       const created: Party = {
@@ -922,7 +859,6 @@ export const jomarkhataService = {
         summary: `${INSTANT_PARTY_NAME} চালু হয়েছে`,
         afterSnapshot: created,
       });
-      await enqueueSyncMutation(db, 'party', INSTANT_PARTY_ID, 'upsert', created);
     });
   },
 
@@ -935,7 +871,7 @@ export const jomarkhataService = {
     if (!updates.name.trim()) throw new Error('নাম লেখা বাধ্যতামূলক।');
     if (!validPhone(updates.phone)) throw new Error(PHONE_ERROR);
 
-    await db.transaction('rw', [db.parties, db.auditLogs, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.parties, db.auditLogs, db.syncQueue], async () => {
       const existing = await db.parties.get(partyId);
       if (!existing) throw new Error('পার্টি খুঁজে পাওয়া যায়নি।');
 
@@ -957,7 +893,6 @@ export const jomarkhataService = {
         beforeSnapshot: existing,
         afterSnapshot: next,
       });
-      await enqueueSyncMutation(db, 'party', partyId, 'upsert', next);
     });
   },
 
@@ -965,7 +900,7 @@ export const jomarkhataService = {
   async deleteParty(partyId: string): Promise<void> {
     const db = getJomarkhataDb();
     if (isInstantParty(partyId)) throw new Error(INSTANT_LOCKED);
-    await db.transaction('rw', [db.parties, db.auditLogs, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.parties, db.auditLogs, db.syncQueue], async () => {
       const existing = await db.parties.get(partyId);
       if (!existing || existing.deletedAt) throw new Error('পার্টি খুঁজে পাওয়া যায়নি।');
       if (Math.round(existing.balance) !== 0) {
@@ -982,18 +917,16 @@ export const jomarkhataService = {
         beforeSnapshot: existing,
         afterSnapshot: next,
       });
-      await enqueueSyncMutation(db, 'party', partyId, 'upsert', next);
     });
   },
 
   async setPartyDueReminder(partyId: string, dueReminderDate: string | null): Promise<void> {
     const db = getJomarkhataDb();
-    await db.transaction('rw', [db.parties, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.parties, db.syncQueue], async () => {
       const existing = await db.parties.get(partyId);
       if (!existing) return;
       const next = { ...existing, dueReminderDate, updatedAt: new Date().toISOString() };
       await db.parties.put(next);
-      await enqueueSyncMutation(db, 'party', partyId, 'upsert', next);
     });
   },
 
@@ -1033,7 +966,7 @@ export const jomarkhataService = {
       updatedAt: now,
     };
 
-    await db.transaction('rw', [db.products, db.stockMovements, db.auditLogs, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.products, db.stockMovements, db.auditLogs, db.syncQueue], async () => {
       await db.products.add(product);
       if (product.stockQty > 0) {
         const sm: StockMovement = {
@@ -1056,7 +989,6 @@ export const jomarkhataService = {
         summary: `নতুন পণ্য যোগ হয়েছে: ${name} (স্টক ${product.stockQty} ${product.unit})`,
         afterSnapshot: product,
       });
-      await enqueueSyncMutation(db, 'product', id, 'upsert', product);
     });
 
     return product;
@@ -1076,7 +1008,7 @@ export const jomarkhataService = {
     const db = getJomarkhataDb();
     if (!updates.name.trim()) throw new Error('পণ্যের নাম লিখুন।');
 
-    await db.transaction('rw', [db.products, db.auditLogs, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.products, db.auditLogs, db.syncQueue], async () => {
       const existing = await db.products.get(productId);
       if (!existing) throw new Error('পণ্যটি খুঁজে পাওয়া যায়নি।');
       const next: Product = {
@@ -1098,7 +1030,6 @@ export const jomarkhataService = {
         beforeSnapshot: existing,
         afterSnapshot: next,
       });
-      await enqueueSyncMutation(db, 'product', productId, 'upsert', next);
     });
   },
 
@@ -1109,7 +1040,7 @@ export const jomarkhataService = {
     }
 
     const now = new Date().toISOString();
-    await db.transaction('rw', [db.products, db.stockMovements, db.auditLogs, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.products, db.stockMovements, db.auditLogs, db.syncQueue], async () => {
       const prod = await db.products.get(productId);
       if (!prod) throw new Error('পণ্যটি খুঁজে পাওয়া যায়নি।');
 
@@ -1139,8 +1070,6 @@ export const jomarkhataService = {
         afterSnapshot: { stockQty: nextQty },
         reason: note?.trim() || null,
       });
-      await enqueueSyncMutation(db, 'product', productId, 'upsert', updated);
-      await enqueueSyncMutation(db, 'stock_movement', sm.id, 'upsert', sm);
     });
   },
 
@@ -1175,9 +1104,7 @@ export const jomarkhataService = {
 
     let createdSale!: SaleRecord;
 
-    await db.transaction(
-      'rw',
-      [
+    await ledgerTransaction(db, [
         db.sales,
         db.products,
         db.parties,
@@ -1217,7 +1144,6 @@ export const jomarkhataService = {
             updatedAt: now,
           };
           await db.moneyMovements.add(mm);
-          await enqueueSyncMutation(db, 'money_movement', mm.id, 'upsert', mm);
         }
 
         // 2. Credit DueTransaction ONLY if unpaid balance > 0 (moneyMovementId is null!)
@@ -1243,7 +1169,6 @@ export const jomarkhataService = {
             updatedAt: now,
           };
           await db.dueTransactions.add(dueTxn);
-          await enqueueSyncMutation(db, 'due_transaction', dueTxn.id, 'upsert', dueTxn);
         }
 
         // 3. Deduct stock ONLY for product-linked items
@@ -1267,7 +1192,6 @@ export const jomarkhataService = {
                 createdAt: now,
               };
               await db.stockMovements.add(sm);
-              await enqueueSyncMutation(db, 'stock_movement', sm.id, 'upsert', sm);
             }
           }
         }
@@ -1309,7 +1233,6 @@ export const jomarkhataService = {
           summary: `বিক্রি ${invoiceNo} (${partyName}) — মোট ${formatTaka(total)}, জমা ${formatTaka(paidAmount)}${dueAmount > 0 ? `, বাকি ${formatTaka(dueAmount)}` : ''}`,
           afterSnapshot: createdSale,
         });
-        await enqueueSyncMutation(db, 'sale', saleId, 'upsert', createdSale);
       }
     );
 
@@ -1334,9 +1257,7 @@ export const jomarkhataService = {
     const now = new Date().toISOString();
     let updatedSale!: SaleRecord;
 
-    await db.transaction(
-      'rw',
-      [
+    await ledgerTransaction(db, [
         db.sales,
         db.products,
         db.parties,
@@ -1524,7 +1445,6 @@ export const jomarkhataService = {
           afterSnapshot: updatedSale,
           reason: reason?.trim() || null,
         });
-        await enqueueSyncMutation(db, 'sale', saleId, 'upsert', updatedSale);
       }
     );
 
@@ -1536,9 +1456,7 @@ export const jomarkhataService = {
     const now = new Date().toISOString();
     const cleanReason = reason?.trim() || 'ব্যবহারকারী কর্তৃক বাতিল';
 
-    await db.transaction(
-      'rw',
-      [
+    await ledgerTransaction(db, [
         db.sales,
         db.products,
         db.parties,
@@ -1618,8 +1536,6 @@ export const jomarkhataService = {
           afterSnapshot: voided,
           reason: cleanReason,
         });
-        await queueLinkedVoidChanges(db, { moneyMovementId: existing.moneyMovementId, dueTransactionId: existing.dueTransactionId, partyId: existing.partyId, sourceId: saleId, at: now, stock: true });
-        await enqueueSyncMutation(db, 'sale', saleId, 'void', voided);
       }
     );
   },
@@ -1647,9 +1563,7 @@ export const jomarkhataService = {
     const purchaseId = generateId();
     let createdPurchase!: PurchaseRecord;
 
-    await db.transaction(
-      'rw',
-      [
+    await ledgerTransaction(db, [
         db.purchases,
         db.products,
         db.parties,
@@ -1688,7 +1602,6 @@ export const jomarkhataService = {
             updatedAt: now,
           };
           await db.moneyMovements.add(mm);
-          await enqueueSyncMutation(db, 'money_movement', mm.id, 'upsert', mm);
         }
 
         let dueTransactionId: string | null = null;
@@ -1713,7 +1626,6 @@ export const jomarkhataService = {
             updatedAt: now,
           };
           await db.dueTransactions.add(dueTxn);
-          await enqueueSyncMutation(db, 'due_transaction', dueTxn.id, 'upsert', dueTxn);
         }
 
         for (const item of input.items) {
@@ -1776,7 +1688,6 @@ export const jomarkhataService = {
           summary: `ক্রয় ${billNo} (${partyName}) — মোট ${formatTaka(total)}, পরিশোধ ${formatTaka(paidAmount)}`,
           afterSnapshot: createdPurchase,
         });
-        await enqueueSyncMutation(db, 'purchase', purchaseId, 'upsert', createdPurchase);
       }
     );
 
@@ -1798,9 +1709,7 @@ export const jomarkhataService = {
     const now = new Date().toISOString();
     let updatedPurchase!: PurchaseRecord;
 
-    await db.transaction(
-      'rw',
-      [
+    await ledgerTransaction(db, [
         db.purchases,
         db.products,
         db.parties,
@@ -1980,7 +1889,6 @@ export const jomarkhataService = {
           afterSnapshot: updatedPurchase,
           reason: reason?.trim() || null,
         });
-        await enqueueSyncMutation(db, 'purchase', purchaseId, 'upsert', updatedPurchase);
       }
     );
 
@@ -1992,9 +1900,7 @@ export const jomarkhataService = {
     const now = new Date().toISOString();
     const cleanReason = reason?.trim() || 'ব্যবহারকারী কর্তৃক বাতিল';
 
-    await db.transaction(
-      'rw',
-      [
+    await ledgerTransaction(db, [
         db.purchases,
         db.products,
         db.parties,
@@ -2068,8 +1974,6 @@ export const jomarkhataService = {
           afterSnapshot: voided,
           reason: cleanReason,
         });
-        await queueLinkedVoidChanges(db, { moneyMovementId: existing.moneyMovementId, dueTransactionId: existing.dueTransactionId, partyId: existing.partyId, sourceId: purchaseId, at: now, stock: true });
-        await enqueueSyncMutation(db, 'purchase', purchaseId, 'void', voided);
       }
     );
   },
@@ -2091,9 +1995,7 @@ export const jomarkhataService = {
 
     let created!: DueTransaction;
 
-    await db.transaction(
-      'rw',
-      [db.parties, db.dueTransactions, db.moneyMovements, db.auditLogs, db.syncQueue],
+    await ledgerTransaction(db, [db.parties, db.dueTransactions, db.moneyMovements, db.auditLogs, db.syncQueue],
       async () => {
         const party = await db.parties.get(input.partyId);
         if (!party) throw new Error('পার্টি খুঁজে পাওয়া যায়নি।');
@@ -2126,7 +2028,6 @@ export const jomarkhataService = {
             updatedAt: now,
           };
           await db.moneyMovements.add(mm);
-          await enqueueSyncMutation(db, 'money_movement', mm.id, 'upsert', mm);
         } else if (input.entryType === 'supplier_payment') {
           direction = 'given';
           source = 'supplier_payment';
@@ -2149,7 +2050,6 @@ export const jomarkhataService = {
             updatedAt: now,
           };
           await db.moneyMovements.add(mm);
-          await enqueueSyncMutation(db, 'money_movement', mm.id, 'upsert', mm);
         } else if (input.entryType === 'manual_due_given') {
           direction = 'given';
           source = 'manual_due';
@@ -2192,7 +2092,6 @@ export const jomarkhataService = {
           summary: `${party.name} — ${defaultNote} ${formatTaka(amount)}`,
           afterSnapshot: created,
         });
-        await enqueueSyncMutation(db, 'due_transaction', dueId, 'upsert', created);
       }
     );
 
@@ -2209,9 +2108,7 @@ export const jomarkhataService = {
     if (amount <= 0) throw new Error('টাকার পরিমাণ শূন্যের বেশি হতে হবে।');
 
     const now = new Date().toISOString();
-    await db.transaction(
-      'rw',
-      [db.parties, db.dueTransactions, db.moneyMovements, db.auditLogs, db.syncQueue],
+    await ledgerTransaction(db, [db.parties, db.dueTransactions, db.moneyMovements, db.auditLogs, db.syncQueue],
       async () => {
         const existing = await db.dueTransactions.get(dueId);
         if (!existing) throw new Error('বাকির এন্ট্রি পাওয়া যায়নি।');
@@ -2254,7 +2151,6 @@ export const jomarkhataService = {
           afterSnapshot: next,
           reason: reason?.trim() || null,
         });
-        await enqueueSyncMutation(db, 'due_transaction', dueId, 'upsert', next);
       }
     );
   },
@@ -2264,9 +2160,7 @@ export const jomarkhataService = {
     const now = new Date().toISOString();
     const cleanReason = reason?.trim() || 'ব্যবহারকারী কর্তৃক বাতিল';
 
-    await db.transaction(
-      'rw',
-      [db.parties, db.dueTransactions, db.moneyMovements, db.auditLogs, db.syncQueue],
+    await ledgerTransaction(db, [db.parties, db.dueTransactions, db.moneyMovements, db.auditLogs, db.syncQueue],
       async () => {
         const existing = await db.dueTransactions.get(dueId);
         if (!existing || existing.status === 'voided') return;
@@ -2301,8 +2195,6 @@ export const jomarkhataService = {
           afterSnapshot: voided,
           reason: cleanReason,
         });
-        await queueLinkedVoidChanges(db, { moneyMovementId: existing.moneyMovementId, partyId: existing.partyId, sourceId: dueId, at: now });
-        await enqueueSyncMutation(db, 'due_transaction', dueId, 'void', voided);
       }
     );
   },
@@ -2321,7 +2213,7 @@ export const jomarkhataService = {
     const counted = Math.round(actual);
     if (!Number.isFinite(counted) || counted < 0) throw new Error('সঠিক টাকার অংক লিখুন।');
     let delta = 0;
-    await db.transaction('rw', [db.businessProfile, db.moneyMovements, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.businessProfile, db.moneyMovements, db.syncQueue], async () => {
       const [profile, mms] = await Promise.all([db.businessProfile.get('default'), db.moneyMovements.toArray()]);
       const now = new Date();
       const appSays = openingBalancesAt(profile ?? null, mms, now)[channel];
@@ -2343,7 +2235,6 @@ export const jomarkhataService = {
         updatedAt: now.toISOString(),
       };
       await db.moneyMovements.add(mm);
-      await enqueueSyncMutation(db, 'money_movement', id, 'upsert', mm);
     });
     return delta;
   },
@@ -2362,7 +2253,7 @@ export const jomarkhataService = {
 
     let created!: ExpenseRecord;
 
-    await db.transaction('rw', [db.expenses, db.moneyMovements, db.auditLogs, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.expenses, db.moneyMovements, db.auditLogs, db.syncQueue], async () => {
       const mm: MoneyMovement = {
         id: mmId,
         direction: 'out',
@@ -2401,8 +2292,6 @@ export const jomarkhataService = {
         summary: `খরচ যোগ হয়েছে: ${title} (${formatTaka(amount)})`,
         afterSnapshot: created,
       });
-      await enqueueSyncMutation(db, 'expense', expId, 'upsert', created);
-      await enqueueSyncMutation(db, 'money_movement', mmId, 'upsert', mm);
     });
 
     return created;
@@ -2414,7 +2303,7 @@ export const jomarkhataService = {
     if (amount <= 0) throw new Error('খরচের পরিমাণ শূন্যের বেশি হতে হবে।');
 
     const now = new Date().toISOString();
-    await db.transaction('rw', [db.expenses, db.moneyMovements, db.auditLogs, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.expenses, db.moneyMovements, db.auditLogs, db.syncQueue], async () => {
       const existing = await db.expenses.get(expenseId);
       if (!existing) throw new Error('খরচটি পাওয়া যায়নি।');
       if (existing.status === 'voided') throw new Error('বাতিলকৃত খরচ সংশোধন করা যাবে না।');
@@ -2453,7 +2342,6 @@ export const jomarkhataService = {
         afterSnapshot: next,
         reason: reason?.trim() || null,
       });
-      await enqueueSyncMutation(db, 'expense', expenseId, 'upsert', next);
     });
   },
 
@@ -2462,7 +2350,7 @@ export const jomarkhataService = {
     const now = new Date().toISOString();
     const cleanReason = reason?.trim() || 'ব্যবহারকারী কর্তৃক বাতিল';
 
-    await db.transaction('rw', [db.expenses, db.moneyMovements, db.auditLogs, db.syncQueue], async () => {
+    await ledgerTransaction(db, [db.expenses, db.moneyMovements, db.auditLogs, db.syncQueue], async () => {
       const existing = await db.expenses.get(expenseId);
       if (!existing || existing.status === 'voided') return;
 
@@ -2489,8 +2377,6 @@ export const jomarkhataService = {
         afterSnapshot: voided,
         reason: cleanReason,
       });
-      await queueLinkedVoidChanges(db, { moneyMovementId: existing.moneyMovementId, sourceId: expenseId, at: now });
-      await enqueueSyncMutation(db, 'expense', expenseId, 'void', voided);
     });
   },
 };

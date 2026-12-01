@@ -4,6 +4,12 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## [Unreleased]
 
+### Architecture: ledger write module, 2026-12-01 (no change for the shopkeeper)
+- **Outbox follows every write:** new `db/ledgerOutbox.ts` — `ledgerTransaction()` wraps all 23 ledger mutations; a DBCore middleware queues every ledger row written in the transaction, once, with its final state. Fixes latent gaps found in review: edits (sale, purchase, due, expense) did not queue their linked money/due/stock/product/party rows, purchases did not queue stock movements, and some items carried a pre-recompute copy. Sync engine is not running yet, so no user data was affected.
+- **Removed:** 42 hand-written `enqueueSyncMutation` calls, `enqueueSyncMutation` and `queueLinkedVoidChanges`.
+- **Party recompute** now rewrites only due rows whose running balance changed (one row per new entry instead of the whole history).
+- Test: `tests/outbox-coverage.test.ts` (every action, create/edit/void).
+
 ### বাকি পাতা — দুই বাটন আর ইনস্ট্যান্ট বাকি, 2026-12-01
 - **Due form, 2 buttons:** the party's role picks the two everyday cases (customer: বাকিতে দিলাম / টাকা পেলাম; supplier: বাকিতে নিলাম / টাকা দিলাম), orange + green. The 2 rare reverse cases sit behind "অন্য রকম লেনদেন?". Same service entry types, so no data change (`lib/dues.ts` mainChoices/otherChoices).
 - **Two filter rows look different:** `SegmentedControl emphasis="soft"` — the second row's active chip is light blue (secondary bg, blue text, ring) under a solid-blue first row. Used on বাকি filters (সাজানো), PeriodFilter (মাস/দিন), লেনদেন type, বিক্রি status.
