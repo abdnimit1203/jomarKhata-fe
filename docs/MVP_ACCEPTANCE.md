@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-23 · **Branch:** `dev` · **Tests:** 211 passing (`npm test`), `tsc` clean, production build OK.
 
-**Scope:** the frontend MVP from `Instructions/FRONTEND_IMPROVEMENT_PLAN.md` (L1, S0–S13).
+**Scope:** the frontend MVP from `docs/plans/FRONTEND_IMPROVEMENT_PLAN.md (workspace root)` (L1, S0–S13).
 
 **Status:**
 - **Done:** every step except the owner's real-phone check.

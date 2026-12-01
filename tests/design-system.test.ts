@@ -1,5 +1,5 @@
 /**
- * S1 — Design-system guard (Instructions/DESIGN_SYSTEM.md, UI_GUIDELINES.md).
+ * S1 — Design-system guard (docs/DESIGN_SYSTEM.md (workspace root), UI_GUIDELINES.md).
  * Static checks over source files + contrast math on the tokens defined in app/globals.css.
  */
 import fs from 'node:fs';
