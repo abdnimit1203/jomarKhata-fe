@@ -9,6 +9,8 @@ export class ApiError extends Error {
     public status: number,
     public code: string,
     message: string,
+    /** The server's whole JSON reply (e.g. 409 cloud_newer carries the cloud copy's meta). */
+    public body?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -30,7 +32,7 @@ export async function apiFetch<T>(path: string, opts: { token?: string; method?:
   } catch {
     throw new ApiError(0, 'offline', 'ইন্টারনেট সংযোগ নেই। নেট চালু করে আবার চেষ্টা করুন।');
   }
-  const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'error', data.message ?? 'সার্ভারে সমস্যা হয়েছে।');
+  const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string } & Record<string, unknown>;
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'error', data.message ?? 'সার্ভারে সমস্যা হয়েছে।', data);
   return data as T;
 }

@@ -4,6 +4,15 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## [Unreleased]
 
+### Multi-phone guard for the online copy, 2026-12-01
+- Every online save goes through `saveOnline` (`lib/cloudBackup.ts`). It sends the cloud revision this phone last saw; the backend refuses a stale phone (409) instead of letting it overwrite a newer copy.
+- **Auto save** stops and shows a banner "অনলাইনে অন্য ফোন থেকে রাখা নতুন খাতা আছে" → settings.
+- **Settings → অনলাইনে রাখা:** on conflict, phone vs online side by side (`KhataCompare`) and a red "এই ফোনের খাতা দিয়ে বদলে দিন" (force; the online copy stays as `previous`). A failed save is shown instead of failing silently.
+- **Restore:** phone vs backup side by side; if this phone is newer a red warning and a confirm box are required.
+- **Logout** first puts the khata online; if that fails it says why and asks again.
+- Clearing the khata / opening a new shop / restoring a file resets the cloud base, so the next save asks before overwriting.
+- Tests: `tests/cloud-guard.test.ts`; backend `tests/api.test.ts` (multi-phone guard).
+
 ### Architecture: shared entry and view math, 2026-12-01 (no change for the shopkeeper)
 - `computeEntryTotals` in `services/financeCalculator.ts`: the sale/purchase forms (preview) and the service (save) use the same subtotal → discount → total → paid → due math. Before, only the form capped the discount.
 - `sumActive`, `expenseBreakdown`, `groupDueRowsByMonth` moved out of the Sales, CashExpense, Reports and Dues views into the calculator; the Dues month filter uses `isWithinRange`.

@@ -5,8 +5,10 @@ import React, { useEffect, useState } from 'react';
 import { Cloud, CloudUpload } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { useOnline } from '@/hooks/use-online';
-import { cloudAutoEnabled, getCloudMeta, setCloudAuto, uploadCloudBackup } from '@/lib/cloudBackup';
+import { CloudConflictError, cloudAutoEnabled, getCloudMeta, lastCloudError, saveOnline, setCloudAuto, type CloudMeta } from '@/lib/cloudBackup';
 import { formatBanglaDateTime } from '@/lib/format';
+import { khataStats } from '@/lib/khataStats';
+import { KhataCompare } from '@/components/settings/KhataCompare';
 
 export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
   const { auth, mode, data, actions, showToast } = useJomarkhata();
@@ -16,6 +18,8 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
   const [checked, setChecked] = useState(false);
   const [auto, setAuto] = useState(() => (typeof window === 'undefined' ? true : cloudAutoEnabled()));
   const [busy, setBusy] = useState(false);
+  const [conflict, setConflict] = useState<CloudMeta | null>(null);
+  const [failed, setFailed] = useState(() => (typeof window === 'undefined' ? null : lastCloudError()));
 
   useEffect(() => {
     if (!signedIn || !online) return;
@@ -46,13 +50,19 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
     );
   }
 
-  const now = async () => {
+  const now = async (force = false) => {
     setBusy(true);
     try {
-      setSavedAt(await uploadCloudBackup(await actions.buildCloudBackupJson(), data.businessProfile.shopName));
+      setSavedAt(await saveOnline(() => actions.buildCloudBackupJson(), data, { force }));
+      setConflict(null);
+      setFailed(null);
       showToast('খাতা অনলাইনে রাখা হয়েছে।');
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'অনলাইনে রাখা যায়নি।', 'error');
+      if (e instanceof CloudConflictError) setConflict(e.cloud);
+      else {
+        setFailed(lastCloudError());
+        showToast(e instanceof Error ? e.message : 'অনলাইনে রাখা যায়নি।', 'error');
+      }
     } finally {
       setBusy(false);
     }
@@ -72,12 +82,39 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
         <button
           type="button"
           disabled={busy || !online}
-          onClick={now}
+          onClick={() => now()}
           className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-success px-3 text-sm font-bold text-on-primary disabled:opacity-50"
         >
           <CloudUpload className="h-4 w-4" /> {busy ? 'রাখা হচ্ছে…' : 'অনলাইনে রাখুন'}
         </button>
       </div>
+      {failed && !conflict && (!savedAt || Date.parse(failed.at) > Date.parse(savedAt)) && (
+        <p className="rounded-xl bg-danger-soft px-3 py-2 text-xs font-semibold text-danger">
+          {formatBanglaDateTime(failed.at)}-এ অনলাইনে রাখা যায়নি: {failed.message}
+        </p>
+      )}
+      {conflict && (
+        <div className="space-y-2 rounded-xl bg-warning-soft p-3">
+          <p className="text-sm font-bold text-warning-ink">অনলাইনে অন্য ফোন থেকে রাখা নতুন খাতা আছে। কোনটা রাখবেন?</p>
+          <KhataCompare
+            phone={khataStats(data)}
+            other={{ entries: conflict.entries, dataAt: conflict.dataAt ?? conflict.savedAt }}
+            otherLabel="অনলাইনে"
+            warning="এই ফোনের খাতায় পরের এন্ট্রি আছে।"
+          />
+          <p className="text-xs text-warning-ink">
+            অনলাইনের খাতা রাখতে: নিচে “ব্যাকআপ ফিরিয়ে আনুন” → “অনলাইন থেকে আনুন”। এই ফোনের খাতা রাখতে নিচের লাল বাটন — অনলাইনের আগের কপিটা একটা পুরোনো কপি হিসেবে থেকে যাবে।
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => now(true)}
+            className="h-10 w-full rounded-xl bg-danger text-sm font-bold text-white disabled:opacity-50"
+          >
+            এই ফোনের খাতা দিয়ে অনলাইনের খাতা বদলে দিন
+          </button>
+        </div>
+      )}
       <label className="flex items-center gap-2 text-xs text-ink-muted">
         <input
           type="checkbox"
