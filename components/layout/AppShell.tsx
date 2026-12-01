@@ -205,7 +205,7 @@ export function AppShell() {
   };
 
   return (
-    <div className="khata-paper min-h-dvh bg-canvas text-ink">
+    <div className="min-h-dvh bg-canvas text-ink">
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       {/* first-run guide: real khata, home screen, once per phone */}
       <BugReport />
