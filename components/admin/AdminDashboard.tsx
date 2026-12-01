@@ -351,11 +351,11 @@ export function AdminDashboard() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href="/admin/users?filter=paid" className="jk-neo jk-neo-ghost h-10">
-              <BadgeCheck className="h-4 w-4 text-tile-green-fg" /> {num(s.paid)} {tr('জন পেইড')}
+            <Link href="/admin/users?filter=paid" className="jk-neo jk-neo-green h-10">
+              <BadgeCheck className="h-4 w-4" /> {num(s.paid)} {tr('জন পেইড')}
             </Link>
-            <Link href="/admin/payments" className="jk-neo jk-neo-ghost h-10">
-              <CreditCard className="h-4 w-4 text-tile-gold-fg" /> {num(pending ?? 0)} {tr('রিকোয়েস্ট')}
+            <Link href="/admin/payments" className="jk-neo jk-neo-amber h-10">
+              <CreditCard className="h-4 w-4" /> {num(pending ?? 0)} {tr('রিকোয়েস্ট')}
             </Link>
           </div>
         </div>

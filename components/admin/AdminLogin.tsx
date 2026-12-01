@@ -53,7 +53,7 @@ export function AdminLogin() {
     'h-11 w-full rounded-xl border border-slate-700 bg-slate-900 pl-10 pr-3 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none';
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-admin-login px-4">
+    <div className="jk-dark flex min-h-dvh items-center justify-center bg-admin-login px-4">
       <div className="w-full max-w-sm rounded-2xl border border-slate-800 bg-admin-card p-7 shadow-2xl">
         <div className="mb-6 flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400">
@@ -82,7 +82,7 @@ export function AdminLogin() {
             <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input type="password" autoComplete="current-password" aria-label={tr("পাসওয়ার্ড")} placeholder={tr("পাসওয়ার্ড")} value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
           </div>
-          <button type="submit" disabled={busy || !loginConfigured} className="h-11 w-full rounded-xl bg-sky-500 text-sm font-bold text-white hover:bg-sky-400 disabled:opacity-50">
+          <button type="submit" disabled={busy || !loginConfigured} className="jk-neo jk-neo-blue h-11 w-full text-sm">
             {busy ? 'যাচাই হচ্ছে…' : 'লগইন'}
           </button>
         </form>

@@ -123,11 +123,11 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
             </div>
             {u.role !== 'super_admin' &&
               (u.status === 'blocked' ? (
-                <button type="button" onClick={() => setStatus('active')} className="rounded-lg bg-success px-3 py-1.5 text-xs font-bold text-white">
+                <button type="button" onClick={() => setStatus('active')} className="jk-neo jk-neo-green h-8">
                   {tr("চালু করুন")}
                 </button>
               ) : (
-                <button type="button" onClick={() => setStatus('blocked')} className="rounded-lg border border-danger-border px-3 py-1.5 text-xs font-bold text-danger">
+                <button type="button" onClick={() => setStatus('blocked')} className="jk-neo jk-neo-red h-8">
                   {tr("বন্ধ করুন")}
                 </button>
               ))}
@@ -177,16 +177,16 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
           {/* one-tap contact */}
           <div className="flex flex-wrap gap-2 pt-2">
             {u.phone && (
-              <a href={`tel:${u.phone}`} className="rounded-lg bg-tile-sky-bg px-3 py-1.5 text-xs font-bold text-tile-sky-fg">
+              <a href={`tel:${u.phone}`} className="jk-neo jk-neo-blue h-8">
                 {tr('কল')}
               </a>
             )}
             {u.phone && toWhatsAppNumber(u.phone) && (
-              <a href={`https://wa.me/${toWhatsAppNumber(u.phone)}`} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-tile-green-bg px-3 py-1.5 text-xs font-bold text-tile-green-fg">
+              <a href={`https://wa.me/${toWhatsAppNumber(u.phone)}`} target="_blank" rel="noopener noreferrer" className="jk-neo jk-neo-green h-8">
                 WhatsApp
               </a>
             )}
-            <a href={`mailto:${u.email}`} className="rounded-lg bg-tile-slate-bg px-3 py-1.5 text-xs font-bold text-tile-slate-fg">
+            <a href={`mailto:${u.email}`} className="jk-neo jk-neo-indigo h-8">
               {tr('ইমেইল')}
             </a>
           </div>
@@ -232,7 +232,7 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
             ))}
             <span className="flex items-center gap-1.5">
               <input
-                className="h-9 w-16 rounded-xl border border-border-strong bg-white px-2 text-center text-sm font-bold focus:border-primary-ink focus:outline-none"
+                className="h-9 w-16 rounded-xl px-2 text-center text-sm font-bold focus:outline-none"
                 inputMode="numeric"
                 value={days}
                 onChange={(e) => setDays(e.target.value)}
@@ -254,7 +254,7 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
                   title: tr('মেয়াদের তারিখ বদলাবেন?'),
                   text: `${who}-এর মেয়াদ ${fd(date)} পর্যন্ত করা হবে।`,
                 })
-              } className="jk-neo jk-neo-ghost">
+              } className="jk-neo jk-neo-amber">
               {tr("এই তারিখ পর্যন্ত")}
             </button>
             <button type="button" disabled={busy} onClick={() =>

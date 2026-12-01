@@ -61,7 +61,7 @@ export function AdminUsers() {
             aria-label={tr("ইউজার খুঁজুন")}
             className="h-10 min-w-0 flex-1 rounded-xl border border-border-strong bg-white px-3.5 text-sm focus:border-primary-ink focus:outline-none"
           />
-          <button type="submit" className="h-10 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary">
+          <button type="submit" className="jk-neo jk-neo-blue h-10 px-4 text-sm">
             {tr("খুঁজুন")}
           </button>
         </form>
@@ -115,13 +115,13 @@ export function AdminUsers() {
       )}
       {pages > 1 && (
         <div className="flex items-center justify-center gap-3">
-          <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="rounded-xl border border-border-strong bg-white px-3 py-1.5 text-sm font-bold disabled:opacity-40">
+          <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="jk-neo jk-neo-indigo h-9 text-sm">
             {tr("আগের")}
           </button>
           <span className="text-sm">
             {num(page)} / {num(pages)}
           </span>
-          <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)} className="rounded-xl border border-border-strong bg-white px-3 py-1.5 text-sm font-bold disabled:opacity-40">
+          <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)} className="jk-neo jk-neo-indigo h-9 text-sm">
             {tr("পরের")}
           </button>
         </div>

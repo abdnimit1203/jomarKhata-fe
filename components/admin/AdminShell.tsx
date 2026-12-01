@@ -137,7 +137,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <Link
                 href={m.href}
                 onClick={() => setOpen(false)}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${active ? 'bg-primary text-on-primary' : 'hover:bg-white/10'}`}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${active ? 'jk-neo-blue text-white shadow-[0_8px_18px_-6px_rgba(70,100,224,.75),inset_0_1px_0_rgba(255,255,255,.3)]' : 'hover:bg-white/10'}`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span className="flex-1">{tr(m.label)}</span>

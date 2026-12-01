@@ -25,7 +25,7 @@ export function DownloadButton({ label, run }: { label: string; run: () => Promi
         }
       }}
       title={err ? tr('ডাউনলোড হয়নি, আবার চেষ্টা করুন') : undefined}
-      className={`jk-neo ${err ? 'jk-neo-red' : 'jk-neo-ghost'} h-10 shrink-0`}
+      className={`jk-neo ${err ? 'jk-neo-red' : 'jk-neo-teal'} h-10 shrink-0`}
     >
       {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
       {err ? tr('আবার চেষ্টা') : label}

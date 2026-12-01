@@ -10,6 +10,7 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 - **Downloads** (`components/admin/download.ts`, `DownloadButton`): the list as filtered, all pages. Reports → JSON (for the developer); users and payments → Excel CSV (BOM keeps Bangla readable).
 - Payments and reports filters are dropdowns too.
 - User detail: "+৩০/+১৮০/+৩৬৫ দিন", "দিন বাড়ান", "এই তারিখ পর্যন্ত", "এখনই শেষ" are slimmer colourful soft-3D buttons (`.jk-neo` in `globals.css`).
+- **Whole admin panel in the soft-3D style** (owner liked it): every button is a colourful `.jk-neo`, coloured by what it does — green give/approve/solved/turn on, red reject/delete/block/end, amber reopen/set date, orange undo (revoke), blue search/save, teal add/download, indigo pages/email. Cards are raised, inputs pressed-in, the active sidebar item glows. The dark login screen (`.jk-dark`) keeps its dark fields.
 - **Whole app:** buttons show the hand cursor (Tailwind v4 default was the arrow); filter chip rows no longer cut 1–2px off the top of the chips.
 - Tests: `tests/admin-tools.test.ts`; backend `tests/api.test.ts` (subscriber list).
 

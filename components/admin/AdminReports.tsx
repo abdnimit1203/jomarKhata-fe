@@ -96,7 +96,7 @@ export function AdminReports() {
             aria-label={tr('রিপোর্ট খুঁজুন')}
             className="h-10 min-w-0 flex-1 rounded-xl border border-border-strong bg-white px-3.5 text-sm focus:border-primary-ink focus:outline-none"
           />
-          <button type="submit" className="h-10 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary">
+          <button type="submit" className="jk-neo jk-neo-blue h-10 px-4 text-sm">
             {tr('খুঁজুন')}
           </button>
         </form>
@@ -175,13 +175,13 @@ export function AdminReports() {
               </p>
               <div className="flex items-center gap-2 pt-1">
                 {r.status === 'open' ? (
-                  <button type="button" disabled={busy === r._id} onClick={() => mark(r._id, 'resolved')} className="rounded-lg bg-success px-3 py-1.5 text-xs font-bold text-on-primary disabled:opacity-50">
+                  <button type="button" disabled={busy === r._id} onClick={() => mark(r._id, 'resolved')} className="jk-neo jk-neo-green h-8">
                     {tr('সমাধান হয়েছে')}
                   </button>
                 ) : (
                   <>
                     <span className="text-xs text-ink-muted">{r.resolvedBy}</span>
-                    <button type="button" disabled={busy === r._id} onClick={() => mark(r._id, 'open')} className="rounded-lg border border-border-strong px-3 py-1.5 text-xs font-bold disabled:opacity-50">
+                    <button type="button" disabled={busy === r._id} onClick={() => mark(r._id, 'open')} className="jk-neo jk-neo-amber h-8">
                       {tr('আবার খুলুন')}
                     </button>
                   </>
