@@ -8,6 +8,7 @@ import { APP_VERSION } from '@/lib/version';
 import { toBanglaDigits } from '@/lib/format';
 import { StandaloneRedirect } from './StandaloneRedirect';
 import { PwaInstallButton } from './PwaInstallButton';
+import { InAppBrowserBanner } from './InAppBrowserBanner';
 import { DEVELOPER, SITE_DESCRIPTION, siteUrl } from '@/lib/seo';
 
 /** schema.org SoftwareApplication with the developer as author (Google rich results). */
@@ -92,6 +93,7 @@ export function LandingPage() {
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <StandaloneRedirect />
+      <InAppBrowserBanner />
       {/* Structured data for search engines (our own constants only; "<" escaped). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd() }} />
 
@@ -261,6 +263,10 @@ export function LandingPage() {
         {/* Install */}
         <section id="install" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14">
           <h2 className="text-2xl font-extrabold md:text-3xl">ফোনে ইনস্টল করবেন যেভাবে</h2>
+          <p className="mt-3 rounded-2xl bg-secondary px-4 py-3 text-sm font-semibold text-primary-ink">
+            Android ফোনে <b>Google Chrome</b> দিয়ে খুলুন (Brave, Edge বা Samsung Internet-ও চলবে)। ফেসবুক বা মেসেঞ্জারের ভেতরে খুললে
+            ইনস্টল বাটন আসবে না।
+          </p>
           <div className="mt-6 grid gap-3 md:grid-cols-2">
             <div className="rounded-2xl bg-white p-5 shadow-card transition-all duration-200 hover:-translate-y-0.5">
               <h3 className="text-lg font-bold">Android (Chrome)</h3>

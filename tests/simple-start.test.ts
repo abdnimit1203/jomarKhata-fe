@@ -53,7 +53,9 @@ describe('first-run guide', () => {
     expect(ui).toContain('data-guide={tab.id}'); // dues, ledger, more tabs
   });
   it('shown once on the real khata home screen; replay from Settings', () => {
-    expect(read('components/layout/AppShell.tsx')).toMatch(/<FirstRunGuide enabled=\{[^}]*mode === 'real' && isHome\} \/>/);
+    const shell = read('components/layout/AppShell.tsx');
+    expect(shell).toMatch(/const appReady = [^;]*phase === 'ready' && mode === 'real';/);
+    expect(shell).toMatch(/<FirstRunGuide enabled=\{appReady && isHome && rulesDone\} \/>/);
     expect(read('components/views/SettingsView.tsx')).toMatch(/replayGuide\(\)/);
     expect(guide).toContain("localStorage.getItem(KEY) === 'done'");
   });

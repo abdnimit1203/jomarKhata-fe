@@ -4,6 +4,10 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## [Unreleased]
 
+### শুরু করার আগে + browser notes, 2026-12-01
+- `components/onboarding/WelcomeRules.tsx`: once per phone, before the button tour, a sheet with what to do and what NOT to do (one khata on two phones, Clear data, sharing the Gmail) + first tutorial video when online. "আবার দেখুন" in Settings replays it and the tour.
+- Landing install section names Google Chrome (Brave/Edge/Samsung Internet also fine) and warns about Facebook/Messenger; `InAppBrowserBanner` shows a top warning + copy-link inside those browsers.
+
 ### Multi-phone guard for the online copy, 2026-12-01
 - Every online save goes through `saveOnline` (`lib/cloudBackup.ts`). It sends the cloud revision this phone last saw; the backend refuses a stale phone (409) instead of letting it overwrite a newer copy.
 - **Auto save** stops and shows a banner "অনলাইনে অন্য ফোন থেকে রাখা নতুন খাতা আছে" → settings.
