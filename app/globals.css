@@ -204,3 +204,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* খাতার পাতা (owner trial, 2026-12-01): ruled-notebook background behind the app — faint blue
+   lines every 32px and a red margin line on the left, like a shop khata. To undo: delete this block
+   and the "khata-paper" class in components/layout/AppShell.tsx. */
+.khata-paper {
+  background-color: #FBFAF5;
+  background-image:
+    linear-gradient(to right, transparent 27px, rgba(217, 58, 71, 0.28) 27px, rgba(217, 58, 71, 0.28) 29px, transparent 29px),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(70, 100, 224, 0.13) 31px, rgba(70, 100, 224, 0.13) 32px);
+}
