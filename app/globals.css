@@ -209,7 +209,7 @@
    tone, faint blue lines every 28px and a thin red margin line on the left. Only big white cards
    (rounded-2xl/3xl + shadow-card); buttons and coloured tiles stay plain.
    To undo: delete this block. */
-.bg-white.shadow-card:is(.rounded-2xl, .rounded-3xl) {
+.bg-white.shadow-card:is(.rounded-2xl, .rounded-3xl):not(input, textarea, select, button, a) {
   background-color: #FFFDF7;
   background-image:
     linear-gradient(to right, transparent 10px, rgba(217, 58, 71, 0.30) 10px, rgba(217, 58, 71, 0.30) 12px, transparent 12px),
