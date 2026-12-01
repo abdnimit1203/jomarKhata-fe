@@ -4,6 +4,12 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## [Unreleased]
 
+### "▶ ভিডিও" on each page, 2026-12-01
+- A white "▶ ভিডিও" pill in the top bar of a page that has its own tutorial video (sale, purchase, cash, dues, one customer, reports, stock, settings). Opens YouTube directly; hidden offline or when no video is set; pulses gently the first 3 times per page. One video per page.
+- Video list ("ভিডিও দেখে শিখুন") is grouped: "প্রথমে এটা দেখুন" on top, then শুরু করুন / প্রতিদিনের কাজ / বাকি / হিসাব দেখা / আরও ভিডিও. The group comes from the page; the admin never picks one.
+- Admin settings → videos: "কোথায় দেখাবে" dropdown per video, red warning on a second video for the same page, ↑/↓ to reorder.
+- `lib/videoPlaces.ts`; backend `place` on each video (videos saved before get their page from the known link). Tests: `tests/video-help.test.ts`.
+
 ### Admin panel: subscribers, livelier dashboard, downloads; hand cursor + chips fix, 2026-12-01
 - **Dashboard:** big "এই মাসের আয়" card (vs last month %, orders this month), each count card says what a click opens ("সাবস্ক্রাইবার লিস্ট ›"), "মেয়াদ শেষ হবে" with 7 / 30-day switch and a one-tap WhatsApp reminder, "সাম্প্রতিক পেমেন্ট" (last 5).
 - **Users list:** filter is a dropdown with "পেইড (সাবস্ক্রাইবার)", "৭ / ৩০ দিনে মেয়াদ শেষ হবে"; subscribers ending soonest come first (backend); days left as a coloured chip (red ≤7, amber ≤30, green); "শেষ পেমেন্ট" column.
