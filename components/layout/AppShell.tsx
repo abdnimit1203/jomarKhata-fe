@@ -47,7 +47,8 @@ import { StockView } from '@/components/views/StockView';
 import { ReportsView } from '@/components/views/ReportsView';
 import { SettingsView } from '@/components/views/SettingsView';
 import { WelcomeScreen } from '@/components/onboarding/WelcomeScreen';
-import { FirstRunGuide } from '@/components/onboarding/FirstRunGuide';
+import { FirstRunGuide, REPLAY_EVENT } from '@/components/onboarding/FirstRunGuide';
+import { WelcomeRules, markRulesSeen, rulesSeen } from '@/components/onboarding/WelcomeRules';
 import { BugReport } from '@/components/support/BugReport';
 import { CloudBackupRunner } from '@/components/support/CloudBackupRunner';
 import { AuthScreen } from '@/components/onboarding/AuthScreen';
@@ -145,6 +146,14 @@ export function AppShell() {
   const [setupOpen, setSetupOpen] = useState(false);
   const pending = data?.pendingSyncCount ?? 0;
   const isHome = activeRoute === 'dashboard';
+  // "শুরু করার আগে" (do / don't) comes once, before the button tour; "আবার দেখুন" replays both.
+  const [rulesDone, setRulesDone] = useState(() => (typeof window === 'undefined' ? true : rulesSeen()));
+  useEffect(() => {
+    const replay = () => setRulesDone(false);
+    window.addEventListener(REPLAY_EVENT, replay);
+    return () => window.removeEventListener(REPLAY_EVENT, replay);
+  }, []);
+  const appReady = !isLoading && !error && phase === 'ready' && mode === 'real';
 
   // S3 first run: welcome → shop setup (empty khata), or the D15 choice for an older build's data.
   if (!isLoading && !error && phase === 'welcome') {
@@ -210,7 +219,14 @@ export function AppShell() {
       {/* first-run guide: real khata, home screen, once per phone */}
       <BugReport />
       <CloudBackupRunner />
-      <FirstRunGuide enabled={!isLoading && !error && phase === 'ready' && mode === 'real' && isHome} />
+      <WelcomeRules
+        open={appReady && !rulesDone}
+        onDone={() => {
+          markRulesSeen();
+          setRulesDone(true);
+        }}
+      />
+      <FirstRunGuide enabled={appReady && isHome && rulesDone} />
 
       <div className="flex min-h-dvh">
         {/* Desktop Left Sidebar (lg+) */}

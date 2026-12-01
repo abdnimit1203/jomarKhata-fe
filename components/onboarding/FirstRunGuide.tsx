@@ -14,7 +14,7 @@ import { Hand } from 'lucide-react';
 import { toBanglaDigits } from '@/lib/format';
 
 const KEY = 'jk_guide_v1';
-const REPLAY_EVENT = 'jk:guide-replay';
+export const REPLAY_EVENT = 'jk:guide-replay';
 
 const STEPS: Array<{ target: string; title: string; text: string }> = [
   { target: 'hero', title: 'আপনার হাতের টাকা', text: 'হাতে কত ক্যাশ আছে, আর কত বাকি পাবেন বা দেবেন, এখানে দেখবেন।' },
@@ -43,6 +43,7 @@ function markDone() {
 export function replayGuide() {
   try {
     localStorage.removeItem(KEY);
+    localStorage.removeItem('jk_rules_v1'); // "শুরু করার আগে" sheet comes first again (WelcomeRules)
   } catch {
     /* ignore */
   }
