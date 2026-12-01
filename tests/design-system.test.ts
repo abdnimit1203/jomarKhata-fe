@@ -60,7 +60,7 @@ describe('tokens only — no raw colours in components', () => {
   });
 
   it('owner-approved base palette is defined exactly (D24 blue theme)', () => {
-    expect(token('canvas')).toBe('#F5F7FE');
+    expect(token('canvas')).toBe('#EFF2FB'); // owner 2026-12-01: less white so white cards and fields stand out
     expect(token('primary')).toBe('#4664E0');
     expect(token('secondary')).toBe('#E8EDFF');
     expect(token('danger-soft')).toBe('#FCE7E5');
