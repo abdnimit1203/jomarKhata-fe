@@ -7,7 +7,9 @@
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { SegmentedControl } from '@/components/ui/segmented';
+import { SimpleSelect } from '@/components/ui/select';
+import { DownloadButton } from './DownloadButton';
+import { downloadJson, fetchAllPages, fileDate } from './download';
 import { adminFetch, adminPeek } from './adminApi';
 import { Pill } from './AdminShell';
 import { useFmtDate, useNum, useTr } from './i18n';
@@ -94,13 +96,12 @@ export function AdminReports() {
             aria-label={tr('রিপোর্ট খুঁজুন')}
             className="h-10 min-w-0 flex-1 rounded-xl border border-border-strong bg-white px-3.5 text-sm focus:border-primary-ink focus:outline-none"
           />
-          <button type="submit" className="h-10 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary">
+          <button type="submit" className="jk-neo jk-neo-blue h-10 px-4 text-sm">
             {tr('খুঁজুন')}
           </button>
         </form>
-        <SegmentedControl
+        <SimpleSelect
           aria-label={tr('কোন রিপোর্ট')}
-          variant="chips"
           value={status}
           onValueChange={(v) => setStatus(v as Status)}
           options={[
@@ -108,6 +109,21 @@ export function AdminReports() {
             { value: 'resolved', label: tr('সমাধান হয়েছে') },
             { value: 'all', label: tr('সব') },
           ]}
+          size="sm"
+          className="w-full sm:w-60"
+        />
+        {/* JSON (owner, 01/12/2026): the filtered reports in one file to hand to the developer */}
+        <DownloadButton
+          label={tr('ডাউনলোড (JSON)')}
+          run={async () => {
+            const reports = await fetchAllPages<ReportRow>('/admin/reports', { status, q: query }, 'reports');
+            downloadJson(`jomarkhata-reports-${status}-${fileDate()}.json`, {
+              exportedAt: new Date().toISOString(),
+              filter: { status, search: query },
+              count: reports.length,
+              reports: reports.map((r) => ({ ...r, device: device(r.userAgent) })),
+            });
+          }}
         />
       </div>
       {err && <p className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{err}</p>}
@@ -159,13 +175,13 @@ export function AdminReports() {
               </p>
               <div className="flex items-center gap-2 pt-1">
                 {r.status === 'open' ? (
-                  <button type="button" disabled={busy === r._id} onClick={() => mark(r._id, 'resolved')} className="rounded-lg bg-success px-3 py-1.5 text-xs font-bold text-on-primary disabled:opacity-50">
+                  <button type="button" disabled={busy === r._id} onClick={() => mark(r._id, 'resolved')} className="jk-neo jk-neo-green h-8">
                     {tr('সমাধান হয়েছে')}
                   </button>
                 ) : (
                   <>
                     <span className="text-xs text-ink-muted">{r.resolvedBy}</span>
-                    <button type="button" disabled={busy === r._id} onClick={() => mark(r._id, 'open')} className="rounded-lg border border-border-strong px-3 py-1.5 text-xs font-bold disabled:opacity-50">
+                    <button type="button" disabled={busy === r._id} onClick={() => mark(r._id, 'open')} className="jk-neo jk-neo-amber h-8">
                       {tr('আবার খুলুন')}
                     </button>
                   </>

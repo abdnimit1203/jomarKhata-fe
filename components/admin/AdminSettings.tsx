@@ -117,7 +117,7 @@ export function AdminSettings() {
         type="button"
         disabled={saving !== null}
         onClick={() => void save(box, body())}
-        className="h-9 rounded-xl bg-primary px-5 text-sm font-bold text-on-primary disabled:opacity-60"
+        className="jk-neo jk-neo-blue h-10 px-5 text-sm"
       >
         {saving === box ? tr('সংরক্ষণ হচ্ছে…') : tr('সংরক্ষণ করুন')}
       </button>
@@ -138,13 +138,13 @@ export function AdminSettings() {
               <input className={input} type="number" min={0} value={p.price} onChange={(e) => setPlan(i, { price: Number(e.target.value) })} aria-label={tr('দাম (টাকা)')} />
               <input className={input} type="number" min={0} value={p.listPrice ?? 0} onChange={(e) => setPlan(i, { listPrice: Number(e.target.value) || undefined })} aria-label={tr('কাটা দাম')} />
               <input className={input} value={p.badge ?? ''} onChange={(e) => setPlan(i, { badge: e.target.value || undefined })} aria-label={tr('ব্যাজ')} placeholder={tr('ব্যাজ (ঐচ্ছিক)')} />
-              <button type="button" aria-label={tr('মুছুন')} disabled={s.plans.length <= 1} onClick={() => setS({ ...s, plans: s.plans.filter((_, j) => j !== i) })} className="flex h-10 items-center justify-center rounded-xl text-danger disabled:opacity-30">
+              <button type="button" aria-label={tr('মুছুন')} disabled={s.plans.length <= 1} onClick={() => setS({ ...s, plans: s.plans.filter((_, j) => j !== i) })} className="jk-neo jk-neo-red h-10 w-10 px-0">
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
           ))}
           <p className="text-xs text-ink-muted">{tr('নাম · দিন · দাম · কাটা দাম · ব্যাজ। কাটা দাম ০ হলে দেখাবে না। ৬ মাস/১ বছরে মাসিক দাম × মাস দিলে সাশ্রয়টা সত্যি থাকে।')}</p>
-          <button type="button" onClick={() => setS({ ...s, plans: [...s.plans, { key: `p${Date.now().toString(36)}`, label: '', days: 30, price: 0 }] })} className="flex items-center gap-1 text-sm font-bold text-primary-ink">
+          <button type="button" onClick={() => setS({ ...s, plans: [...s.plans, { key: `p${Date.now().toString(36)}`, label: '', days: 30, price: 0 }] })} className="jk-neo jk-neo-teal h-9 text-sm">
             <Plus className="h-4 w-4" /> {tr('প্ল্যান যোগ করুন')}
           </button>
         </div>
@@ -217,13 +217,13 @@ export function AdminSettings() {
             <div key={i} className="grid grid-cols-[14rem_1fr_2.5rem] items-center gap-2">
               <input className={input} value={v.title} onChange={(e) => setS({ ...s, tutorialVideos: s.tutorialVideos.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} aria-label={tr('ভিডিওর নাম')} />
               <input className={input} value={v.url} onChange={(e) => setS({ ...s, tutorialVideos: s.tutorialVideos.map((x, j) => (j === i ? { ...x, url: e.target.value.trim() } : x)) })} aria-label={tr('লিংক')} placeholder="https://youtube.com/shorts/…" />
-              <button type="button" aria-label={tr('মুছুন')} onClick={() => setS({ ...s, tutorialVideos: s.tutorialVideos.filter((_, j) => j !== i) })} className="flex h-10 items-center justify-center rounded-xl text-danger">
+              <button type="button" aria-label={tr('মুছুন')} onClick={() => setS({ ...s, tutorialVideos: s.tutorialVideos.filter((_, j) => j !== i) })} className="jk-neo jk-neo-red h-10 w-10 px-0">
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
           ))}
           <p className="text-xs text-ink-muted">{tr('ল্যান্ডিং পেজ আর অ্যাপের “ভিডিও দেখে শিখুন”-এ এই ক্রমে দেখাবে। লিংক খালি থাকলে দেখাবে না।')}</p>
-          <button type="button" onClick={() => setS({ ...s, tutorialVideos: [...s.tutorialVideos, { title: '', url: '' }] })} className="flex items-center gap-1 text-sm font-bold text-primary-ink">
+          <button type="button" onClick={() => setS({ ...s, tutorialVideos: [...s.tutorialVideos, { title: '', url: '' }] })} className="jk-neo jk-neo-teal h-9 text-sm">
             <Plus className="h-4 w-4" /> {tr('ভিডিও যোগ করুন')}
           </button>
         </div>

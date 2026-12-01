@@ -8,7 +8,9 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useFmtDate, useNum, useTr } from './i18n';
-import { SegmentedControl } from '@/components/ui/segmented';
+import { SimpleSelect } from '@/components/ui/select';
+import { DownloadButton } from './DownloadButton';
+import { csvDate, downloadCsv, fetchAllPages, fileDate } from './download';
 import { formatBanglaNumber, formatTaka } from '@/lib/format';
 import { adminFetch, adminPeek } from './adminApi';
 import { Pill, TABLE, TD, TH } from './AdminShell';
@@ -100,14 +102,13 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
             aria-label={tr("পেমেন্ট খুঁজুন")}
             className="h-10 min-w-0 flex-1 rounded-xl border border-border-strong bg-white px-3.5 text-sm focus:border-primary-ink focus:outline-none"
           />
-          <button type="submit" className="h-10 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary">
+          <button type="submit" className="jk-neo jk-neo-blue h-10 px-4 text-sm">
             {tr("খুঁজুন")}
           </button>
         </form>
         {!fixed && (
-          <SegmentedControl
+          <SimpleSelect
             aria-label={tr("কোন রিকোয়েস্ট")}
-            variant="chips"
             value={status}
             onValueChange={(v) => setStatus(v as Status)}
             options={[
@@ -116,8 +117,30 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
               { value: 'rejected', label: tr("বাতিল") },
               { value: 'all', label: tr("সব") },
             ]}
+            size="sm"
+            className="w-full sm:w-60"
           />
         )}
+        <DownloadButton
+          label={tr('Excel (CSV)')}
+          run={async () => {
+            const rows = await fetchAllPages<PaymentRow>('/admin/payments', { status, q: query }, 'requests');
+            downloadCsv(`jomarkhata-payments-${status}-${fileDate()}.csv`, rows, [
+              ['Date', (r) => csvDate(r.createdAt)],
+              ['Status', (r) => r.status],
+              ['User ID', (r) => r.accountId],
+              ['Shop', (r) => r.shopName],
+              ['Email', (r) => r.email],
+              ['Plan', (r) => r.planLabel || r.plan],
+              ['Days', (r) => r.days],
+              ['Amount (৳)', (r) => r.amount],
+              ['Method', (r) => r.method],
+              ['Paid from', (r) => r.payerNumber],
+              ['TrxID', (r) => r.trxId],
+              ['Reason', (r) => r.reason],
+            ]);
+          }}
+        />
       </div>
       <ConfirmDialog
         open={approving !== null}
@@ -189,7 +212,7 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
                                 placeholder={tr("কারণ")}
                                 className="h-8 w-32 rounded-lg border border-border-strong px-2 text-xs"
                               />
-                              <button type="button" disabled={!rejecting.reason.trim() || busy === p._id} onClick={() => act(p._id, rejecting.kind, rejecting.reason)} className="rounded-lg bg-danger px-2.5 text-xs font-bold text-on-primary disabled:opacity-50">
+                              <button type="button" disabled={!rejecting.reason.trim() || busy === p._id} onClick={() => act(p._id, rejecting.kind, rejecting.reason)} className="jk-neo jk-neo-red h-8 px-2.5">
                                 {rejecting.kind === 'revoke' ? tr("ফেরত নিন") : tr("বাতিল")}
                               </button>
                               <button type="button" onClick={() => setRejecting(null)} className="px-1 text-xs text-ink-muted">
@@ -198,10 +221,10 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
                             </div>
                         ) : p.status === 'pending' ? (
                           <div className="flex gap-1.5">
-                            <button type="button" disabled={busy === p._id} onClick={() => setApproving(p)} className="rounded-lg bg-success px-3 py-1.5 text-xs font-bold text-on-primary disabled:opacity-50">
+                            <button type="button" disabled={busy === p._id} onClick={() => setApproving(p)} className="jk-neo jk-neo-green h-8">
                               {tr("অনুমোদন")}
                             </button>
-                            <button type="button" onClick={() => setRejecting({ id: p._id, reason: '', kind: 'reject' })} className="rounded-lg border border-danger-border px-3 py-1.5 text-xs font-bold text-danger">
+                            <button type="button" onClick={() => setRejecting({ id: p._id, reason: '', kind: 'reject' })} className="jk-neo jk-neo-red h-8">
                               {tr("বাতিল")}
                             </button>
                           </div>
@@ -209,7 +232,7 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
                           <div className="space-y-1">
                             <span className="block text-xs text-ink-muted">{p.decidedBy}</span>
                             {p.status === 'approved' && (
-                              <button type="button" onClick={() => setRejecting({ id: p._id, reason: '', kind: 'revoke' })} className="rounded-lg border border-danger-border px-2.5 py-1 text-xs font-bold text-danger">
+                              <button type="button" onClick={() => setRejecting({ id: p._id, reason: '', kind: 'revoke' })} className="jk-neo jk-neo-orange h-7 px-2.5">
                                 {tr("ফেরত নিন")}
                               </button>
                             )}

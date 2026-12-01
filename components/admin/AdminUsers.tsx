@@ -4,12 +4,14 @@
 import { useSearchParams } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import { useFmtDate, useNum, useTr } from './i18n';
-import { SegmentedControl } from '@/components/ui/segmented';
+import { SimpleSelect } from '@/components/ui/select';
 import { formatBanglaNumber } from '@/lib/format';
 import { adminFetch, adminPeek } from './adminApi';
 import { type AdminUserRow, UsersTable } from './AdminDashboard';
+import { DownloadButton } from './DownloadButton';
+import { csvDate, downloadCsv, fetchAllPages, fileDate } from './download';
 
-type Filter = 'all' | 'trial' | 'paid' | 'expired' | 'blocked';
+type Filter = 'all' | 'trial' | 'paid' | 'ending7' | 'ending30' | 'expired' | 'blocked';
 
 export function AdminUsers() {
   const tr = useTr();
@@ -59,13 +61,12 @@ export function AdminUsers() {
             aria-label={tr("ইউজার খুঁজুন")}
             className="h-10 min-w-0 flex-1 rounded-xl border border-border-strong bg-white px-3.5 text-sm focus:border-primary-ink focus:outline-none"
           />
-          <button type="submit" className="h-10 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary">
+          <button type="submit" className="jk-neo jk-neo-blue h-10 px-4 text-sm">
             {tr("খুঁজুন")}
           </button>
         </form>
-        <SegmentedControl
+        <SimpleSelect
           aria-label={tr("কাদের দেখাবে")}
-          variant="chips"
           value={filter}
           onValueChange={(v) => {
             setPage(1);
@@ -73,11 +74,36 @@ export function AdminUsers() {
           }}
           options={[
             { value: 'all', label: tr("সবাই") },
-            { value: 'trial', label: tr("ট্রায়াল") },
-            { value: 'paid', label: tr("পেইড") },
+            { value: 'trial', label: tr("ট্রায়ালে আছে") },
+            { value: 'paid', label: tr("পেইড (সাবস্ক্রাইবার)") },
+            { value: 'ending7', label: tr("৭ দিনে মেয়াদ শেষ হবে") },
+            { value: 'ending30', label: tr("৩০ দিনে মেয়াদ শেষ হবে") },
             { value: 'expired', label: tr("মেয়াদ শেষ") },
             { value: 'blocked', label: tr("বন্ধ") },
           ]}
+          size="sm"
+          className="w-full sm:w-60"
+        />
+        <DownloadButton
+          label={tr('Excel (CSV)')}
+          run={async () => {
+            const rows = await fetchAllPages<AdminUserRow>('/admin/users', { q: query, filter }, 'users');
+            downloadCsv(`jomarkhata-users-${filter}-${fileDate()}.csv`, rows, [
+              ['ID', (u) => u.accountId],
+              ['Owner', (u) => u.ownerName || u.displayName],
+              ['Phone', (u) => u.phone],
+              ['Shop', (u) => u.shopName],
+              ['Email', (u) => u.email],
+              ['Status', (u) => (u.status === 'blocked' ? 'blocked' : u.subscription.status)],
+              ['Plan', (u) => u.subscription.plan],
+              ['Valid until', (u) => csvDate(u.subscription.expiresAt)],
+              ['Days left', (u) => Math.max(0, u.subscription.daysLeft)],
+              ['Last paid (৳)', (u) => u.lastPayment?.amount ?? ''],
+              ['Last paid on', (u) => (u.lastPayment ? csvDate(u.lastPayment.at) : '')],
+              ['Joined', (u) => csvDate(u.createdAt)],
+              ['Referral code', (u) => u.referralCode],
+            ]);
+          }}
         />
       </div>
       {err && <p className="text-danger">{err}</p>}
@@ -89,13 +115,13 @@ export function AdminUsers() {
       )}
       {pages > 1 && (
         <div className="flex items-center justify-center gap-3">
-          <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="rounded-xl border border-border-strong bg-white px-3 py-1.5 text-sm font-bold disabled:opacity-40">
+          <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="jk-neo jk-neo-indigo h-9 text-sm">
             {tr("আগের")}
           </button>
           <span className="text-sm">
             {num(page)} / {num(pages)}
           </span>
-          <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)} className="rounded-xl border border-border-strong bg-white px-3 py-1.5 text-sm font-bold disabled:opacity-40">
+          <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)} className="jk-neo jk-neo-indigo h-9 text-sm">
             {tr("পরের")}
           </button>
         </div>

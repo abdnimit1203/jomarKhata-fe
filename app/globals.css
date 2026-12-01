@@ -114,6 +114,149 @@
     outline: 2px solid var(--color-primary-ink);
     outline-offset: 2px;
   }
+
+  /* Tailwind v4 leaves buttons with the arrow cursor; anything clickable shows the hand (owner, 01/12/2026) */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab'],
+  [role='option'],
+  [role='radio'],
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/*
+ * Colourful soft-3D action button (owner, 01/12/2026: "নিউমরফিক + কালারফুল"), used across the
+ * admin panel. Raised with a soft coloured glow and a light top edge; pressed sinks in.
+ * Colour says what the button does (owner, 01/12/2026: "অবস্থা অনুযায়ী কালারিং", no white buttons):
+ *   green = give / approve / solved / turn on      red    = reject / delete / block / end now
+ *   amber = reopen / change a date (attention)     orange = undo (revoke)
+ *   blue  = search / save / main action            teal   = add / download
+ *   indigo = move between pages / email            purple = a second plan size (+১৮০)
+ * .jk-neo-ghost* (white) is only for spots on a coloured background. In @layer components so
+ * h-/px-/text- utilities still size it.
+ */
+@layer components {
+  .jk-neo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 2.25rem;
+    padding: 0 0.9rem;
+    border-radius: 0.85rem;
+    font-size: 0.8rem;
+    font-weight: 800;
+    white-space: nowrap;
+    color: #fff;
+    box-shadow:
+      0 6px 14px -4px var(--neo-glow, rgba(22, 32, 74, 0.35)),
+      0 2px 4px rgba(22, 32, 74, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.14);
+    transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+  }
+  .jk-neo:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.05);
+  }
+  .jk-neo:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow:
+      inset 0 2px 5px rgba(0, 0, 0, 0.25),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.2);
+  }
+  .jk-neo:disabled {
+    opacity: 0.45;
+    box-shadow: none;
+  }
+  .jk-neo-green {
+    background: linear-gradient(145deg, #22b070, #12804a);
+    --neo-glow: rgba(18, 128, 74, 0.55);
+  }
+  .jk-neo-blue {
+    background: linear-gradient(145deg, #6a85f0, #3f5bd6);
+    --neo-glow: rgba(70, 100, 224, 0.55);
+  }
+  .jk-neo-purple {
+    background: linear-gradient(145deg, #9b7bf0, #6b46d6);
+    --neo-glow: rgba(107, 70, 214, 0.5);
+  }
+  .jk-neo-red {
+    background: linear-gradient(145deg, #e0524a, #b42318);
+    --neo-glow: rgba(180, 35, 24, 0.5);
+  }
+  .jk-neo-amber {
+    background: linear-gradient(145deg, #ffd54a, #f2a900);
+    color: #3d2800;
+    --neo-glow: rgba(242, 169, 0, 0.55);
+  }
+  .jk-neo-orange {
+    background: linear-gradient(145deg, #ff9a4a, #d95f00);
+    --neo-glow: rgba(217, 95, 0, 0.5);
+  }
+  .jk-neo-teal {
+    background: linear-gradient(145deg, #2bc4b8, #0e8f87);
+    --neo-glow: rgba(14, 143, 135, 0.5);
+  }
+  .jk-neo-indigo {
+    background: linear-gradient(145deg, #8b7cf8, #5b4be0);
+    --neo-glow: rgba(91, 75, 224, 0.5);
+  }
+  .jk-neo-ghost,
+  .jk-neo-ghost-red,
+  .jk-neo-ghost-blue {
+    background: linear-gradient(145deg, #ffffff, #e9edf8);
+    color: var(--color-ink);
+    --neo-glow: rgba(22, 32, 74, 0.22);
+  }
+  .jk-neo-ghost-red {
+    color: var(--color-danger);
+  }
+  .jk-neo-ghost-blue {
+    color: var(--color-primary-ink);
+  }
+
+}
+
+/*
+ * Admin panel surfaces (owner, 01/12/2026: the whole panel in the same soft-3D style). Unlayered on
+ * purpose: it must beat the bg-white / border utilities the admin inputs and cards carry.
+ * .jk-dark (the dark login screen) keeps its own dark fields.
+ */
+.jk-admin .shadow-card {
+  box-shadow:
+    8px 8px 18px rgba(22, 32, 74, 0.1),
+    -6px -6px 16px rgba(255, 255, 255, 0.95);
+}
+.jk-admin input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(.jk-dark *),
+.jk-admin textarea:not(.jk-dark *) {
+  background-color: #f4f6fc;
+  border-color: transparent;
+  box-shadow:
+    inset 3px 3px 6px rgba(22, 32, 74, 0.1),
+    inset -3px -3px 6px rgba(255, 255, 255, 0.95);
+}
+.jk-admin input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(.jk-dark *):focus,
+.jk-admin textarea:not(.jk-dark *):focus {
+  border-color: transparent;
+  box-shadow:
+    inset 3px 3px 6px rgba(22, 32, 74, 0.1),
+    inset -3px -3px 6px rgba(255, 255, 255, 0.95),
+    0 0 0 2px var(--color-primary-ink);
+}
+.jk-admin button[role='combobox'] {
+  border-color: transparent;
+  background: linear-gradient(145deg, #ffffff, #e9edf8);
+  box-shadow:
+    0 6px 14px -4px rgba(22, 32, 74, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -2px 0 rgba(22, 32, 74, 0.06);
 }
 
 /* Custom scrollbar matching brand theme */
