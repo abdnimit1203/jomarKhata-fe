@@ -405,7 +405,10 @@ export function DuesView() {
             <span className="block text-sm font-bold text-ink">{INSTANT_PARTY_NAME}</span>
             <span className="block text-xs text-ink-muted">ছোট বাকি — নাম লাগবে না</span>
           </span>
-          <span className="text-lg font-extrabold tabular-nums text-tile-orange-fg">{formatTaka(Math.max(0, instantParty?.balance ?? 0))}</span>
+          <span className="flex shrink-0 flex-col items-end">
+            <span className="text-lg font-extrabold tabular-nums text-tile-orange-fg">{formatTaka(Math.max(0, instantParty?.balance ?? 0))}</span>
+            {instantParty && <span className="text-xs font-bold text-tile-orange-fg underline underline-offset-2">তালিকা দেখুন ›</span>}
+          </span>
         </button>
         <div className="mt-2.5">{instantButtons()}</div>
       </section>
