@@ -5,7 +5,9 @@
  * WhatsApp number never touches prices or trial days. The shell already checked super admin.
  */
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { SimpleSelect } from '@/components/ui/select';
+import { PLACE_LABEL, VIDEO_PLACES } from '@/lib/videoPlaces';
 import { AdminSkeleton } from './AdminShell';
 import { adminFetch } from './adminApi';
 import { uploadPaymentQr, uploadsConfigured } from '@/lib/upload';
@@ -23,6 +25,7 @@ interface Plan {
 interface Video {
   title: string;
   url: string;
+  place?: string;
 }
 type QrMethod = 'bkash' | 'nagad';
 interface SettingsValue {
@@ -213,17 +216,48 @@ export function AdminSettings() {
       <section className={`${card} border-tile-purple-fg xl:col-span-2`}>
         <h2 className="font-bold text-tile-purple-fg">{tr('টিউটোরিয়াল ভিডিও (ইউটিউব লিংক)')}</h2>
         <div className="space-y-2">
-          {s.tutorialVideos.map((v, i) => (
-            <div key={i} className="grid grid-cols-[14rem_1fr_2.5rem] items-center gap-2">
-              <input className={input} value={v.title} onChange={(e) => setS({ ...s, tutorialVideos: s.tutorialVideos.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} aria-label={tr('ভিডিওর নাম')} />
-              <input className={input} value={v.url} onChange={(e) => setS({ ...s, tutorialVideos: s.tutorialVideos.map((x, j) => (j === i ? { ...x, url: e.target.value.trim() } : x)) })} aria-label={tr('লিংক')} placeholder="https://youtube.com/shorts/…" />
-              <button type="button" aria-label={tr('মুছুন')} onClick={() => setS({ ...s, tutorialVideos: s.tutorialVideos.filter((_, j) => j !== i) })} className="jk-neo jk-neo-red h-10 w-10 px-0">
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          ))}
-          <p className="text-xs text-ink-muted">{tr('ল্যান্ডিং পেজ আর অ্যাপের “ভিডিও দেখে শিখুন”-এ এই ক্রমে দেখাবে। লিংক খালি থাকলে দেখাবে না।')}</p>
-          <button type="button" onClick={() => setS({ ...s, tutorialVideos: [...s.tutorialVideos, { title: '', url: '' }] })} className="jk-neo jk-neo-teal h-9 text-sm">
+          {s.tutorialVideos.map((v, i) => {
+            const set = (patch: Partial<Video>) => setS({ ...s, tutorialVideos: s.tutorialVideos.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+            const move = (to: number) => {
+              const list = [...s.tutorialVideos];
+              [list[i], list[to]] = [list[to], list[i]];
+              setS({ ...s, tutorialVideos: list });
+            };
+            const taken = Boolean(v.place && v.place !== 'list' && s.tutorialVideos.some((x, j) => j !== i && x.place === v.place));
+            return (
+              <div key={i} className="space-y-1.5 rounded-2xl bg-canvas p-2.5">
+                <div className="grid grid-cols-[14rem_1fr] items-center gap-2">
+                  <input className={input} value={v.title} onChange={(e) => set({ title: e.target.value })} aria-label={tr('ভিডিওর নাম')} />
+                  <input className={input} value={v.url} onChange={(e) => set({ url: e.target.value.trim() })} aria-label={tr('লিংক')} placeholder="https://youtube.com/shorts/…" />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold text-ink-muted">{tr('কোথায় দেখাবে')}</span>
+                  <SimpleSelect
+                    aria-label={tr('কোথায় দেখাবে')}
+                    size="sm"
+                    className="w-64"
+                    value={v.place || 'list'}
+                    onValueChange={(p) => set({ place: p })}
+                    options={VIDEO_PLACES.map((p) => ({ value: p, label: tr(PLACE_LABEL[p]) }))}
+                  />
+                  <span className="ml-auto flex gap-1.5">
+                    <button type="button" aria-label={tr('উপরে')} disabled={i === 0} onClick={() => move(i - 1)} className="jk-neo jk-neo-indigo h-9 w-9 px-0">
+                      <ArrowUp className="h-4 w-4" />
+                    </button>
+                    <button type="button" aria-label={tr('নিচে')} disabled={i === s.tutorialVideos.length - 1} onClick={() => move(i + 1)} className="jk-neo jk-neo-indigo h-9 w-9 px-0">
+                      <ArrowDown className="h-4 w-4" />
+                    </button>
+                    <button type="button" aria-label={tr('মুছুন')} onClick={() => setS({ ...s, tutorialVideos: s.tutorialVideos.filter((_, j) => j !== i) })} className="jk-neo jk-neo-red h-9 w-9 px-0">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </span>
+                </div>
+                {taken && <p className="text-xs font-bold text-danger">{tr('এই জায়গায় আগে থেকেই একটা ভিডিও আছে।')}</p>}
+              </div>
+            );
+          })}
+          <p className="text-xs text-ink-muted">{tr('ল্যান্ডিং পেজ আর অ্যাপের “ভিডিও দেখে শিখুন”-এ এই ক্রমে দেখাবে। “কোথায় দেখাবে” বাছলে সেই পাতার উপরে “▶ ভিডিও” বাটন আসবে (এক পাতায় একটাই)। লিংক খালি থাকলে দেখাবে না।')}</p>
+          <button type="button" onClick={() => setS({ ...s, tutorialVideos: [...s.tutorialVideos, { title: '', url: '', place: 'list' }] })} className="jk-neo jk-neo-teal h-9 text-sm">
             <Plus className="h-4 w-4" /> {tr('ভিডিও যোগ করুন')}
           </button>
         </div>

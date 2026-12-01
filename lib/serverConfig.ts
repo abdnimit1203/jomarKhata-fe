@@ -11,6 +11,8 @@ import { apiFetch } from "./api";
 export interface TutorialVideo {
   title: string;
   url: string;
+  /** Page whose "▶ ভিডিও" button opens it (lib/videoPlaces.ts); empty = list only. */
+  place?: string;
 }
 
 export interface ServerConfig {

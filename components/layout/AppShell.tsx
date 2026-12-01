@@ -57,6 +57,8 @@ import { authProvider } from '@/lib/auth-firebase';
 import { ShopSetupScreen } from '@/components/onboarding/ShopSetupScreen';
 import { LegacyChoiceScreen } from '@/components/onboarding/LegacyChoiceScreen';
 import type { AppRoute } from '@/types/domain';
+import { VideoHelpChip } from '@/components/support/TutorialVideos';
+import { placeForRoute } from '@/lib/videoPlaces';
 
 const DESKTOP_NAV: Array<{ id: AppRoute; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'dashboard', label: 'হোম (ড্যাশবোর্ড)', icon: Home },
@@ -325,6 +327,8 @@ export function AppShell() {
               )}
 
               <div className="flex shrink-0 items-center gap-2">
+                {/* this page's own tutorial video, when one is set (lib/videoPlaces.ts) */}
+                <VideoHelpChip place={placeForRoute(activeRoute, Boolean(selectedPartyId))} />
                 <ConnectionDot />
                 <button
                   type="button"
