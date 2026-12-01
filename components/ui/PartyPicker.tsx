@@ -1,5 +1,6 @@
 'use client';
 
+import { listableParties } from '@/lib/instantDue';
 import React, { useMemo, useState } from 'react';
 import { Search, UserPlus, X } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
@@ -35,7 +36,7 @@ interface PartyPickerProps {
  */
 export function PartyPicker({ value, onChange, label, role, emptyLabel, disabled, invalid }: PartyPickerProps) {
   const { data, actions, showToast } = useJomarkhata();
-  const parties = useMemo(() => (data?.parties ?? []).filter((p) => !p.deletedAt), [data?.parties]);
+  const parties = useMemo(() => listableParties(data?.parties ?? []), [data?.parties]);
   const selected = parties.find((p) => p.id === value) ?? null;
 
   const [searching, setSearching] = useState(!value && !emptyLabel);

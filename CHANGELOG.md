@@ -4,6 +4,10 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## [Unreleased]
 
+### বাকি পাতা — দুই বাটন আর ইনস্ট্যান্ট বাকি, 2026-12-01
+- **Due form, 2 buttons:** the party's role picks the two everyday cases (customer: বাকিতে দিলাম / টাকা পেলাম; supplier: বাকিতে নিলাম / টাকা দিলাম), orange + green. The 2 rare reverse cases sit behind "অন্য রকম লেনদেন?". Same service entry types, so no data change (`lib/dues.ts` mainChoices/otherChoices).
+- **ইনস্ট্যান্ট বাকি:** a card at the top of the বাকি page (total + "বাকি দিলাম" / "টাকা পেলাম"). Amount + optional note only, no name. Stored on one built-in customer with a fixed id (`lib/instantDue.ts`), hidden from lists/pickers, cannot be edited or deleted. "বাকি দিলাম" = quick sale fully on due → counts in বিক্রি and নতুন বাকি দেওয়া; "টাকা পেলাম" = cash collection → বাকি আদায়. Fully offline; tests in `tests/instant-due.test.ts`.
+
 ### 0.6.0 — demo feedback round, 2026-11-29
 **Owner asked → what was done (frontend + backend)**
 - **Login required:** guest mode removed; shopkeeper's mobile number required at shop setup.
