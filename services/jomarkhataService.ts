@@ -17,7 +17,7 @@ import { JOMARKHATA_DB_VERSION } from '@/db/jomarkhataDb';
 import { timed } from '@/lib/perf';
 import type { AuthUser } from '@/lib/auth';
 import type { CachedSubscription } from '@/lib/access-policy';
-import { computePartyRunningTimeline, openingBalancesAt } from '@/services/financeCalculator';
+import { computeEntryTotals, computePartyRunningTimeline, openingBalancesAt } from '@/services/financeCalculator';
 import { formatTaka, generateId } from '@/lib/format';
 import { INSTANT_PARTY_ID, INSTANT_PARTY_NAME, isInstantParty } from '@/lib/instantDue';
 
@@ -1083,15 +1083,15 @@ export const jomarkhataService = {
       throw new Error('বিক্রির পরিমাণ বা পণ্য যোগ করুন।');
     }
 
-    const subtotal = Math.round(input.items.reduce((sum, i) => sum + i.lineTotal, 0));
-    const discount = Math.max(0, Math.round(input.discount || 0));
-    const total = Math.max(0, subtotal - discount);
+    const { subtotal, discount, total, paidAmount, dueAmount } = computeEntryTotals({
+      lineTotals: input.items.map((i) => i.lineTotal),
+      discount: input.discount,
+      paid: input.paidAmount,
+    });
     if (total <= 0) {
       throw new Error('বিক্রির মোট টাকা শূন্যের বেশি হতে হবে।');
     }
 
-    const paidAmount = Math.min(total, Math.max(0, Math.round(input.paidAmount)));
-    const dueAmount = total - paidAmount;
 
     // ACCOUNTING INVARIANT #2: Unassigned Credit Prevention
     if (dueAmount > 0 && !input.partyId) {
@@ -1242,13 +1242,13 @@ export const jomarkhataService = {
   /** `reason` (optional, AP-6) is stored on the audit log entry. */
   async editSale(saleId: string, input: CreateSaleInput, reason?: string): Promise<SaleRecord> {
     const db = getJomarkhataDb();
-    const subtotal = Math.round(input.items.reduce((sum, i) => sum + i.lineTotal, 0));
-    const discount = Math.max(0, Math.round(input.discount || 0));
-    const total = Math.max(0, subtotal - discount);
+    const { subtotal, discount, total, paidAmount, dueAmount } = computeEntryTotals({
+      lineTotals: input.items.map((i) => i.lineTotal),
+      discount: input.discount,
+      paid: input.paidAmount,
+    });
     if (total <= 0) throw new Error('বিক্রির মোট টাকা শূন্যের বেশি হতে হবে।');
 
-    const paidAmount = Math.min(total, Math.max(0, Math.round(input.paidAmount)));
-    const dueAmount = total - paidAmount;
 
     if (dueAmount > 0 && !input.partyId) {
       throw new Error('বাকি রাখতে হলে কাস্টমার নির্বাচন করুন অথবা নতুন কাস্টমার যোগ করুন।');
@@ -1548,11 +1548,9 @@ export const jomarkhataService = {
     const db = getJomarkhataDb();
     if (!input.items.length) throw new Error('ক্রয়ের পরিমাণ বা পণ্য যোগ করুন।');
 
-    const total = Math.round(input.items.reduce((sum, i) => sum + i.lineTotal, 0));
+    const { total, paidAmount, dueAmount } = computeEntryTotals({ lineTotals: input.items.map((i) => i.lineTotal), paid: input.paidAmount });
     if (total <= 0) throw new Error('ক্রয়ের মোট টাকা শূন্যের বেশি হতে হবে।');
 
-    const paidAmount = Math.min(total, Math.max(0, Math.round(input.paidAmount)));
-    const dueAmount = total - paidAmount;
 
     if (dueAmount > 0 && !input.partyId) {
       throw new Error('বাকি রাখতে হলে সাপ্লায়ার নির্বাচন করুন অথবা নতুন সাপ্লায়ার যোগ করুন।');
@@ -1696,11 +1694,9 @@ export const jomarkhataService = {
 
   async editPurchase(purchaseId: string, input: CreatePurchaseInput, reason?: string): Promise<PurchaseRecord> {
     const db = getJomarkhataDb();
-    const total = Math.round(input.items.reduce((sum, i) => sum + i.lineTotal, 0));
+    const { total, paidAmount, dueAmount } = computeEntryTotals({ lineTotals: input.items.map((i) => i.lineTotal), paid: input.paidAmount });
     if (total <= 0) throw new Error('ক্রয়ের মোট টাকা শূন্যের বেশি হতে হবে।');
 
-    const paidAmount = Math.min(total, Math.max(0, Math.round(input.paidAmount)));
-    const dueAmount = total - paidAmount;
 
     if (dueAmount > 0 && !input.partyId) {
       throw new Error('বাকি রাখতে হলে সাপ্লায়ার নির্বাচন করুন অথবা নতুন সাপ্লায়ার যোগ করুন।');

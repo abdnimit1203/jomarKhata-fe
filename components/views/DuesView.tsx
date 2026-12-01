@@ -24,6 +24,7 @@ import { InstantDueSheet } from '@/components/sheets/InstantDueSheet';
 import { INSTANT_PARTY_ID, INSTANT_PARTY_NAME, isInstantParty, listableParties } from '@/lib/instantDue';
 import { ShowMore, usePaged } from '@/components/ui/ShowMore';
 import { useJomarkhata } from '@/context/JomarkhataContext';
+import { groupDueRowsByMonth, isWithinRange } from '@/services/financeCalculator';
 import { greetingText } from '@/lib/greeting';
 import { EmptyState } from '@/components/ui/StateBlocks';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -106,7 +107,7 @@ export function DuesView() {
     if (!data || !selectedParty) return [];
     const r = range === 'month' ? monthRange(picked) : null;
     return data.dueTransactions
-      .filter((t) => t.partyId === selectedParty.id && (!r || (Date.parse(t.date) >= r.start.getTime() && Date.parse(t.date) <= r.end.getTime())))
+      .filter((t) => t.partyId === selectedParty.id && (!r || isWithinRange(t.date, r)))
       .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   }, [data, selectedParty, range, picked]);
 
@@ -157,22 +158,10 @@ export function DuesView() {
     };
 
     // group the visible rows by month, newest first
-    const groups: Array<{ key: string; label: string; rows: DueTransaction[]; net: number; gave: number; got: number }> = [];
-    for (const r of rowsPage.visible) {
-      const d = new Date(r.date);
-      const key = `${d.getFullYear()}-${d.getMonth()}`;
-      let g = groups.find((x) => x.key === key);
-      if (!g) {
-        g = { key, label: `${BANGLA_MONTHS[d.getMonth()]} ${toBanglaDigits(d.getFullYear())}`, rows: [], net: 0, gave: 0, got: 0 };
-        groups.push(g);
-      }
-      g.rows.push(r);
-      if (r.status === 'active') {
-        g.net += r.direction === 'given' ? r.amount : -r.amount;
-        if (r.direction === 'given') g.gave += r.amount;
-        else g.got += r.amount;
-      }
-    }
+    const groups = groupDueRowsByMonth(rowsPage.visible).map((g) => ({
+      ...g,
+      label: `${BANGLA_MONTHS[g.month]} ${toBanglaDigits(g.year)}`,
+    }));
 
     const action = (label: string, Icon: React.ComponentType<{ className?: string }>, onClick: () => void, disabled = false) => (
       <button type="button" onClick={onClick} disabled={disabled} className="flex flex-col items-center gap-1 disabled:opacity-40">

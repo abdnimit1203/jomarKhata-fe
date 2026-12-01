@@ -4,6 +4,11 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## [Unreleased]
 
+### Architecture: shared entry and view math, 2026-12-01 (no change for the shopkeeper)
+- `computeEntryTotals` in `services/financeCalculator.ts`: the sale/purchase forms (preview) and the service (save) use the same subtotal → discount → total → paid → due math. Before, only the form capped the discount.
+- `sumActive`, `expenseBreakdown`, `groupDueRowsByMonth` moved out of the Sales, CashExpense, Reports and Dues views into the calculator; the Dues month filter uses `isWithinRange`.
+- Tests: `tests/entry-math.test.ts`.
+
 ### Architecture: action runner, 2026-12-01 (no change for the shopkeeper)
 - 22 copy-paste context actions (service call + refresh + toast) became one `save(run, message)` helper.
 - Read-only guard no longer guesses writes from the action's name (regex). Each write is declared with `writes()`; `guardActions` in `lib/actions.ts` blocks them while read-only. The set of blocked actions is unchanged (pinned by `tests/action-runner.test.ts`).

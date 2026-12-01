@@ -6,6 +6,7 @@ import { ModalSheet } from '@/components/ui/ModalSheet';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { PaymentChannelPicker } from '@/components/ui/PaymentChannelPicker';
 import { useJomarkhata } from '@/context/JomarkhataContext';
+import { computeEntryTotals } from '@/services/financeCalculator';
 import { dateInputToIso, formatBanglaNumber, formatTaka, parseNumericInput, toDateInputValue } from '@/lib/format';
 import { DateInput } from '@/components/ui/DateInput';
 import type { EntryMode, PaymentChannel, PurchaseLineItem, PurchaseRecord } from '@/types/domain';
@@ -69,10 +70,11 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
     return Math.round(selectedItems.reduce((sum, item) => sum + item.lineTotal, 0));
   }, [mode, quickAmount, selectedItems]);
 
-  const paidAmount = isFullyPaid
-    ? total
-    : Math.min(total, Math.max(0, Math.round(parseNumericInput(paidRaw))));
-  const dueAmount = Math.max(0, total - paidAmount);
+  // Same math the service saves with (services/financeCalculator.ts → computeEntryTotals).
+  const { paidAmount, dueAmount } = computeEntryTotals({
+    lineTotals: [total],
+    paid: isFullyPaid ? Number.MAX_SAFE_INTEGER : parseNumericInput(paidRaw),
+  });
 
   /** Typed quantity / edited purchase price for a chosen product (S6). */
   const updateItem = (productId: string | null | undefined, patch: { qty?: number; unitPrice?: number }) => {

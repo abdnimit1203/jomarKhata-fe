@@ -12,6 +12,7 @@ import type {
   PeriodPreset,
   Product,
   PurchaseRecord,
+  RecordStatus,
   SaleRecord,
   UnifiedLedgerItem,
 } from '@/types/domain';
@@ -553,4 +554,67 @@ export function openingBalancesAt(
     out[mm.channel] += mm.direction === 'in' ? mm.amount : -mm.amount;
   }
   return out;
+}
+
+// ============================================================================
+// Shared entry math (architecture review 2026-12-01, candidate 3). The forms and the service used
+// to compute these separately (the sale form capped the discount, the service did not).
+// ============================================================================
+
+/** Money of one sale / purchase. Every caller (form preview, service save) uses this. */
+export interface EntryTotals {
+  subtotal: number;
+  discount: number;
+  total: number;
+  paidAmount: number;
+  dueAmount: number;
+}
+
+export function computeEntryTotals(input: { lineTotals: number[]; discount?: number; paid: number }): EntryTotals {
+  const subtotal = Math.round(input.lineTotals.reduce((sum, n) => sum + n, 0));
+  const discount = Math.min(Math.max(0, subtotal), Math.max(0, Math.round(input.discount || 0)));
+  const total = Math.max(0, subtotal - discount);
+  const paidAmount = Math.min(total, Math.max(0, Math.round(input.paid || 0)));
+  return { subtotal, discount, total, paidAmount, dueAmount: total - paidAmount };
+}
+
+/** Sums the given number fields over ACTIVE rows only (voided rows never count). */
+export function sumActive<T extends { status: RecordStatus }, K extends keyof T>(rows: T[], keys: K[]): Record<K, number> {
+  const out = Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
+  for (const r of rows) {
+    if (r.status !== 'active') continue;
+    for (const k of keys) out[k] += Number(r[k]) || 0;
+  }
+  return out;
+}
+
+/** Active expenses in a range, by category, biggest first, with whole-number percents. */
+export function expenseBreakdown(expenses: ExpenseRecord[], range: DateRange): Array<{ category: string; amount: number; percent: number }> {
+  const map = new Map<string, number>();
+  let total = 0;
+  for (const e of expenses) {
+    if (e.status !== 'active' || !isWithinRange(e.date, range)) continue;
+    map.set(e.category, (map.get(e.category) || 0) + e.amount);
+    total += e.amount;
+  }
+  return [...map.entries()]
+    .map(([category, amount]) => ({ category, amount, percent: total > 0 ? Math.round((amount / total) * 100) : 0 }))
+    .sort((a, b) => b.amount - a.amount);
+}
+
+/** A party's due rows grouped by month (rows already sorted newest first), with given/got/net of active rows. */
+export function groupDueRowsByMonth(rows: DueTransaction[]): Array<{ key: string; year: number; month: number; rows: DueTransaction[]; net: number; gave: number; got: number }> {
+  const groups: Array<{ key: string; year: number; month: number; rows: DueTransaction[]; net: number; gave: number; got: number }> = [];
+  for (const r of rows) {
+    const d = new Date(r.date);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    let g = groups.find((x) => x.key === key);
+    if (!g) groups.push((g = { key, year: d.getFullYear(), month: d.getMonth(), rows: [], net: 0, gave: 0, got: 0 }));
+    g.rows.push(r);
+    if (r.status !== 'active') continue;
+    if (r.direction === 'given') g.gave += r.amount;
+    else g.got += r.amount;
+    g.net += r.direction === 'given' ? r.amount : -r.amount;
+  }
+  return groups;
 }
