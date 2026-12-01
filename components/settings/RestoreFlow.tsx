@@ -2,7 +2,9 @@
 
 import React, { useRef, useState } from "react";
 import { CloudDownload, FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
-import { downloadCloudBackup } from "@/lib/cloudBackup";
+import { downloadCloudBackup, setCloudBase, type CloudMeta } from "@/lib/cloudBackup";
+import { khataStats, previewEntries } from "@/lib/khataStats";
+import { KhataCompare, isPhoneNewer } from "@/components/settings/KhataCompare";
 import { useJomarkhata } from "@/context/JomarkhataContext";
 import { Button } from "@/components/ui/Button";
 import { formatBanglaDateTime, formatBanglaNumber } from "@/lib/format";
@@ -29,7 +31,7 @@ export function RestoreFlow({
   currentShopName?: string;
   onDone?: () => void;
 }) {
-  const { actions, auth } = useJomarkhata();
+  const { actions, auth, data, mode } = useJomarkhata();
   const signedIn = auth.status === "authenticated";
   const fileRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState<string | null>(null);
@@ -39,8 +41,13 @@ export function RestoreFlow({
   const [error, setError] = useState<string | null>(null);
   const [otherShopOk, setOtherShopOk] = useState(false);
   const [busy, setBusy] = useState(false);
+  // set when the backup came from the cloud (its revision becomes this phone's base after restore)
+  const [cloudMeta, setCloudMeta] = useState<CloudMeta | null>(null);
+  const [olderOk, setOlderOk] = useState(false);
 
   const reset = () => {
+    setCloudMeta(null);
+    setOlderOk(false);
     setText(null);
     setPreview(null);
     setNeedsPassword(false);
@@ -79,8 +86,9 @@ export function RestoreFlow({
     setError(null);
     setBusy(true);
     try {
-      const content = await downloadCloudBackup();
+      const { text: content, meta } = await downloadCloudBackup();
       setText(content);
+      setCloudMeta(meta);
       setPreview(null);
       await inspect(content);
     } catch (err) {
@@ -91,6 +99,12 @@ export function RestoreFlow({
 
   const differentShop =
     !!preview && !!currentShopName && preview.shopName !== currentShopName;
+  // This phone already has a khata: compare it with the copy about to replace it.
+  const phone = mode === "real" && data ? khataStats(data) : null;
+  const other = preview
+    ? { entries: previewEntries(preview.counts), dataAt: cloudMeta?.dataAt ?? preview.exportedAt }
+    : null;
+  const phoneNewer = !!phone && phone.entries > 0 && !!other && isPhoneNewer(phone, other);
 
   const restore = async () => {
     if (!text) return;
@@ -98,6 +112,8 @@ export function RestoreFlow({
     setError(null);
     try {
       await actions.restoreBackup(text, password || undefined);
+      // from the cloud: this phone now matches that copy · from a file: unknown, so ask before the next online save
+      setCloudBase(cloudMeta ? (cloudMeta.revision ?? 0) : null);
       reset();
       onDone?.();
     } catch (err) {
@@ -207,6 +223,25 @@ export function RestoreFlow({
               না)। বর্তমান হিসাবের একটি কপি নিজে থেকেই এই ফোনে রাখা হবে।
             </p>
           )}
+          {phone && phone.entries > 0 && other && (
+            <KhataCompare
+              phone={phone}
+              other={other}
+              otherLabel={cloudMeta ? "অনলাইনে" : "ব্যাকআপ ফাইলে"}
+              warning="এই ফোনের খাতা নতুন! ফিরিয়ে আনলে এই ফোনের নতুন এন্ট্রিগুলো সরে যাবে।"
+            />
+          )}
+          {phoneNewer && (
+            <label className="flex items-start gap-2.5 text-sm font-semibold text-danger">
+              <input
+                type="checkbox"
+                checked={olderOk}
+                onChange={(e) => setOlderOk(e.target.checked)}
+                className="mt-0.5 h-5 w-5 accent-danger"
+              />
+              আমি বুঝে পুরোনো খাতাটা বসাতে চাই।
+            </label>
+          )}
           {differentShop && (
             <label className="flex items-start gap-2.5 text-sm font-semibold text-danger">
               <input
@@ -224,7 +259,7 @@ export function RestoreFlow({
             <Button
               fullWidth
               className="whitespace-normal"
-              disabled={busy || (differentShop && !otherShopOk)}
+              disabled={busy || (differentShop && !otherShopOk) || (phoneNewer && !olderOk)}
               onClick={restore}
             >
               {busy ? "ফিরিয়ে আনা হচ্ছে…" : "এই ব্যাকআপ ফিরিয়ে আনুন"}

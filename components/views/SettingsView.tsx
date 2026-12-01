@@ -39,6 +39,7 @@ import { openBugReport } from "@/components/support/BugReport";
 import { useJomarkhata } from "@/context/JomarkhataContext";
 import { NumericInput } from "@/components/ui/NumericInput";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { CloudConflictError, saveOnline } from "@/lib/cloudBackup";
 import { formatBanglaNumber, parseNumericInput } from "@/lib/format";
 import type { BusinessProfile } from "@/types/domain";
 import { PhoneInput } from "@/components/ui/PhoneInput";
@@ -224,9 +225,36 @@ export function SettingsView() {
     navigate,
     completeSignIn,
     signOut,
+    mode,
   } = useJomarkhata();
   const [showAuth, setShowAuth] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  // owner (2026-12-01): put the khata online BEFORE signing out; if that fails, say so and ask again
+  const [logoutBusy, setLogoutBusy] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState<string | null>(null);
+  const finishLogout = async () => {
+    await signOut();
+    setConfirmLogout(false);
+    setLogoutFailed(null);
+    showToast("লগআউট হয়েছে।", "info");
+  };
+  const logout = async () => {
+    if (mode !== "real" || !data) return finishLogout();
+    setLogoutBusy(true);
+    try {
+      await saveOnline(() => actions.buildCloudBackupJson(), data);
+      await finishLogout();
+    } catch (err) {
+      setConfirmLogout(false);
+      setLogoutFailed(
+        err instanceof CloudConflictError
+          ? "অনলাইনে অন্য ফোন থেকে রাখা নতুন খাতা আছে, তাই এই ফোনের খাতা অনলাইনে রাখা হয়নি।"
+          : `খাতা অনলাইনে রাখা যায়নি (${err instanceof Error ? err.message : "জানা নেই"}).`,
+      );
+    } finally {
+      setLogoutBusy(false);
+    }
+  };
   // the guide points at the home screen and bottom bar
   const goHome = () => navigate("dashboard");
   const greetingKey = useGreetingKey();
@@ -407,14 +435,18 @@ export function SettingsView() {
       <ConfirmDialog
         open={confirmLogout}
         title="লগআউট করবেন?"
-        description="এই ফোনের হিসাব মুছবে না। আবার লগইন করলে আগের মতো চলবে।"
-        confirmLabel="হ্যাঁ, লগআউট"
+        description="আগে খাতাটা অনলাইনে রাখা হবে, তারপর লগআউট। এই ফোনের হিসাব মুছবে না।"
+        confirmLabel={logoutBusy ? "অনলাইনে রাখা হচ্ছে…" : "হ্যাঁ, লগআউট"}
         onCancel={() => setConfirmLogout(false)}
-        onConfirm={async () => {
-          await signOut();
-          setConfirmLogout(false);
-          showToast("লগআউট হয়েছে।", "info");
-        }}
+        onConfirm={logout}
+      />
+      <ConfirmDialog
+        open={!!logoutFailed}
+        title="খাতা অনলাইনে রাখা যায়নি"
+        description={`${logoutFailed ?? ""} এই ফোনে খাতা থেকে যাবে, কিন্তু অন্য ফোনে পাবেন না। তবু লগআউট করবেন?`}
+        confirmLabel="তবু লগআউট"
+        onCancel={() => setLogoutFailed(null)}
+        onConfirm={finishLogout}
       />
 
       {/* Bottom of the page: sign-out and the one dangerous action, away from everyday settings. */}
