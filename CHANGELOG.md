@@ -4,6 +4,10 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## [Unreleased]
 
+### Architecture: action runner, 2026-12-01 (no change for the shopkeeper)
+- 22 copy-paste context actions (service call + refresh + toast) became one `save(run, message)` helper.
+- Read-only guard no longer guesses writes from the action's name (regex). Each write is declared with `writes()`; `guardActions` in `lib/actions.ts` blocks them while read-only. The set of blocked actions is unchanged (pinned by `tests/action-runner.test.ts`).
+
 ### Architecture: ledger write module, 2026-12-01 (no change for the shopkeeper)
 - **Outbox follows every write:** new `db/ledgerOutbox.ts` — `ledgerTransaction()` wraps all 23 ledger mutations; a DBCore middleware queues every ledger row written in the transaction, once, with its final state. Fixes latent gaps found in review: edits (sale, purchase, due, expense) did not queue their linked money/due/stock/product/party rows, purchases did not queue stock movements, and some items carried a pre-recompute copy. Sync engine is not running yet, so no user data was affected.
 - **Removed:** 42 hand-written `enqueueSyncMutation` calls, `enqueueSyncMutation` and `queueLinkedVoidChanges`.

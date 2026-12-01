@@ -3,13 +3,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SheetGuardContext } from '@/lib/sheet-guard';
 import { toFriendlyError } from '@/lib/errors';
+import { guardActions, writes } from '@/lib/actions';
 import { timed } from '@/lib/perf';
 import { decideAccess, type AccessDecision, type CachedSubscription } from '@/lib/access-policy';
 import { authFromSession, LOCAL_AUTH, type AuthState } from '@/lib/auth';
 import { authProvider, refreshSession, syncShopProfile } from '@/lib/auth-firebase';
 
 /** Actions that change records. Blocked when access is read-only (view + export always work). */
-const WRITE_ACTION = /^(create|edit|void|record|update|adjust|set|restore|clear|delete)/;
 export const READ_ONLY_MESSAGE = 'সাবস্ক্রিপশনের মেয়াদ শেষ — এখন শুধু হিসাব দেখা ও ব্যাকআপ নেওয়া যাবে।';
 const DAY_MS = 24 * 60 * 60 * 1000;
 import type { BackupPreview } from '@/lib/backup';
@@ -517,210 +517,141 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
     );
   }, [data]);
 
-  const actions = useMemo(
-    () => ({
-      updateBusinessProfile: async (updates: Parameters<typeof jomarkhataService.updateBusinessProfile>[0]) => {
-        await jomarkhataService.updateBusinessProfile(updates);
+  /* eslint-disable react-hooks/refs -- the closures below read refs only when an action runs, never during render */
+  const actions = useMemo(() => {
+    const svc = jomarkhataService;
+    /**
+     * One save = service call → reload what changed → toast. `writes` marks it as changing the khata,
+     * so the read-only guard blocks it (lib/actions.ts). `message` gets the result and the arguments.
+     */
+    const save = <A extends unknown[], R>(
+      run: (...a: A) => Promise<R>,
+      message: (result: R, ...a: A) => string,
+      type?: ToastMessage['type']
+    ) =>
+      writes(async (...a: A) => {
+        const result = await run(...a);
         await refresh();
-        showToast('দোকানের তথ্য সংরক্ষণ করা হয়েছে।');
-      },
-      createParty: async (input: Parameters<typeof jomarkhataService.createParty>[0]) => {
-        const created = await jomarkhataService.createParty(input);
-        await refresh();
-        showToast(`${created.name} যোগ করা হয়েছে।`);
-        return created;
-      },
-      updateParty: async (
-        partyId: string,
-        updates: Parameters<typeof jomarkhataService.updateParty>[1]
-      ) => {
-        await jomarkhataService.updateParty(partyId, updates);
-        await refresh();
-        showToast('তথ্য আপডেট করা হয়েছে।');
-      },
-      deleteParty: async (partyId: string) => {
-        await jomarkhataService.deleteParty(partyId);
-        setSelectedPartyId(null);
-        await refresh();
-        showToast('মুছে ফেলা হয়েছে। পুরোনো হিসাবে নামটা থেকে যাবে।');
-      },
-      setPartyDueReminder: async (partyId: string, dueReminderDate: string | null) => {
-        await jomarkhataService.setPartyDueReminder(partyId, dueReminderDate);
-        await refresh();
-        showToast(dueReminderDate ? 'পরিশোধের তারিখ সেট করা হয়েছে।' : 'পরিশোধের তারিখ সরানো হয়েছে।');
-      },
-      createProduct: async (input: Parameters<typeof jomarkhataService.createProduct>[0]) => {
-        const created = await jomarkhataService.createProduct(input);
-        await refresh();
-        showToast(`${created.name} প্রোডাক্ট লিস্টে যোগ হয়েছে।`);
-        return created;
-      },
-      updateProduct: async (
-        productId: string,
-        updates: Parameters<typeof jomarkhataService.updateProduct>[1]
-      ) => {
-        await jomarkhataService.updateProduct(productId, updates);
-        await refresh();
-        showToast('পণ্যের তথ্য আপডেট হয়েছে।');
-      },
-      adjustOpeningBalance: async (channel: PaymentChannel, actual: number, note?: string) => {
-        const delta = await jomarkhataService.adjustOpeningBalance(channel, actual, note);
-        await refresh();
-        showToast(delta === 0 ? 'হিসাব আগেই মিলে আছে।' : 'শুরুর হিসাব ঠিক করা হয়েছে। আজ থেকে এই অংক ধরে চলবে।');
-        return delta;
-      },
-      adjustProductStock: async (productId: string, deltaQty: number, note?: string) => {
-        await jomarkhataService.adjustProductStock(productId, deltaQty, note);
-        await refresh();
-        showToast('স্টক হালনাগাদ করা হয়েছে।');
-      },
-      createSale: async (input: CreateSaleInput) => {
-        const created = await jomarkhataService.createSale(input);
-        await refresh();
-        showToast(`বিক্রি ${created.invoiceNo} সংরক্ষণ হয়েছে।`);
-        return created;
-      },
-      editSale: async (saleId: string, input: CreateSaleInput, reason?: string) => {
-        const updated = await jomarkhataService.editSale(saleId, input, reason);
-        await refresh();
-        showToast(`বিক্রি ${updated.invoiceNo} সংশোধন হয়েছে।`);
-        return updated;
-      },
-      voidSale: async (saleId: string, reason?: string) => {
-        await jomarkhataService.voidSale(saleId, reason);
-        await refresh();
-        showToast('বিক্রি বাতিল করা হয়েছে এবং ব্যালেন্স সমন্বয় হয়েছে।', 'info');
-      },
-      createPurchase: async (input: CreatePurchaseInput) => {
-        const created = await jomarkhataService.createPurchase(input);
-        await refresh();
-        showToast(`ক্রয় ${created.billNo} সংরক্ষণ হয়েছে।`);
-        return created;
-      },
-      editPurchase: async (purchaseId: string, input: CreatePurchaseInput, reason?: string) => {
-        const updated = await jomarkhataService.editPurchase(purchaseId, input, reason);
-        await refresh();
-        showToast(`ক্রয় ${updated.billNo} সংশোধন হয়েছে।`);
-        return updated;
-      },
-      voidPurchase: async (purchaseId: string, reason?: string) => {
-        await jomarkhataService.voidPurchase(purchaseId, reason);
-        await refresh();
-        showToast('ক্রয় বাতিল করা হয়েছে এবং হিসাব সমন্বয় হয়েছে।', 'info');
-      },
-      recordInstantDue: async (input: { kind: 'gave' | 'got'; amount: number; note?: string }) => {
-        await jomarkhataService.recordInstantDue(input);
-        await refresh();
-        showToast(input.kind === 'gave' ? 'ইনস্ট্যান্ট বাকি লেখা হয়েছে।' : 'টাকা পাওয়া লেখা হয়েছে।');
-      },
-      recordDueEntry: async (input: RecordDueEntryInput) => {
-        const created = await jomarkhataService.recordDueEntry(input);
-        await refresh();
-        showToast('বাকি লেনদেন সংরক্ষণ হয়েছে।');
-        return created;
-      },
-      editDueEntry: async (
-        dueId: string,
-        updates: { amount: number; paymentMethod?: RecordDueEntryInput['paymentMethod']; note?: string; date?: string },
-        reason?: string
-      ) => {
-        await jomarkhataService.editDueEntry(dueId, updates, reason);
-        await refresh();
-        showToast('বাকি লেনদেন সংশোধন হয়েছে।');
-      },
-      voidDueEntry: async (dueId: string, reason?: string) => {
-        await jomarkhataService.voidDueEntry(dueId, reason);
-        await refresh();
-        showToast('বাকি লেনদেন বাতিল করা হয়েছে এবং ব্যালেন্স সমন্বয় হয়েছে।', 'info');
-      },
-      createExpense: async (input: CreateExpenseInput) => {
-        const created = await jomarkhataService.createExpense(input);
-        await refresh();
-        showToast('খরচ সংরক্ষণ হয়েছে।');
-        return created;
-      },
-      editExpense: async (expenseId: string, input: CreateExpenseInput, reason?: string) => {
-        await jomarkhataService.editExpense(expenseId, input, reason);
-        await refresh();
-        showToast('খরচ সংশোধন হয়েছে।');
-      },
-      voidExpense: async (expenseId: string, reason?: string) => {
-        await jomarkhataService.voidExpense(expenseId, reason);
-        await refresh();
-        showToast('খরচ বাতিল করা হয়েছে এবং ব্যালেন্স ফেরত এসেছে।', 'info');
-      },
-      createShop: async (input: NewShopInput) => {
-        const snap = await jomarkhataService.createShop(input);
+        showToast(message(result, ...a), type);
+        return result;
+      });
+
+    return {
+      updateBusinessProfile: save(async (u: Parameters<typeof svc.updateBusinessProfile>[0]) => { await svc.updateBusinessProfile(u); }, () => 'দোকানের তথ্য সংরক্ষণ করা হয়েছে।'),
+      createParty: save((input: Parameters<typeof svc.createParty>[0]) => svc.createParty(input), (p) => `${p.name} যোগ করা হয়েছে।`),
+      updateParty: save(async (id: string, u: Parameters<typeof svc.updateParty>[1]) => { await svc.updateParty(id, u); }, () => 'তথ্য আপডেট করা হয়েছে।'),
+      deleteParty: save(
+        async (id: string) => {
+          await svc.deleteParty(id);
+          setSelectedPartyId(null);
+        },
+        () => 'মুছে ফেলা হয়েছে। পুরোনো হিসাবে নামটা থেকে যাবে।'
+      ),
+      setPartyDueReminder: save(
+        async (id: string, date: string | null) => { await svc.setPartyDueReminder(id, date); },
+        (_r, _id, date) => (date ? 'পরিশোধের তারিখ সেট করা হয়েছে।' : 'পরিশোধের তারিখ সরানো হয়েছে।')
+      ),
+      createProduct: save((input: Parameters<typeof svc.createProduct>[0]) => svc.createProduct(input), (p) => `${p.name} প্রোডাক্ট লিস্টে যোগ হয়েছে।`),
+      updateProduct: save(async (id: string, u: Parameters<typeof svc.updateProduct>[1]) => { await svc.updateProduct(id, u); }, () => 'পণ্যের তথ্য আপডেট হয়েছে।'),
+      adjustOpeningBalance: save(
+        (channel: PaymentChannel, actual: number, note?: string) => svc.adjustOpeningBalance(channel, actual, note),
+        (delta) => (delta === 0 ? 'হিসাব আগেই মিলে আছে।' : 'শুরুর হিসাব ঠিক করা হয়েছে। আজ থেকে এই অংক ধরে চলবে।')
+      ),
+      adjustProductStock: save(async (id: string, delta: number, note?: string) => { await svc.adjustProductStock(id, delta, note); }, () => 'স্টক হালনাগাদ করা হয়েছে।'),
+      createSale: save((input: CreateSaleInput) => svc.createSale(input), (s) => `বিক্রি ${s.invoiceNo} সংরক্ষণ হয়েছে।`),
+      editSale: save((id: string, input: CreateSaleInput, reason?: string) => svc.editSale(id, input, reason), (s) => `বিক্রি ${s.invoiceNo} সংশোধন হয়েছে।`),
+      voidSale: save(async (id: string, reason?: string) => { await svc.voidSale(id, reason); }, () => 'বিক্রি বাতিল করা হয়েছে এবং ব্যালেন্স সমন্বয় হয়েছে।', 'info'),
+      createPurchase: save((input: CreatePurchaseInput) => svc.createPurchase(input), (p) => `ক্রয় ${p.billNo} সংরক্ষণ হয়েছে।`),
+      editPurchase: save((id: string, input: CreatePurchaseInput, reason?: string) => svc.editPurchase(id, input, reason), (p) => `ক্রয় ${p.billNo} সংশোধন হয়েছে।`),
+      voidPurchase: save(async (id: string, reason?: string) => { await svc.voidPurchase(id, reason); }, () => 'ক্রয় বাতিল করা হয়েছে এবং হিসাব সমন্বয় হয়েছে।', 'info'),
+      recordInstantDue: save(
+        async (input: { kind: 'gave' | 'got'; amount: number; note?: string }) => { await svc.recordInstantDue(input); },
+        (_r, input) => (input.kind === 'gave' ? 'ইনস্ট্যান্ট বাকি লেখা হয়েছে।' : 'টাকা পাওয়া লেখা হয়েছে।')
+      ),
+      recordDueEntry: save((input: RecordDueEntryInput) => svc.recordDueEntry(input), () => 'বাকি লেনদেন সংরক্ষণ হয়েছে।'),
+      editDueEntry: save(
+        async (
+          id: string,
+          u: { amount: number; paymentMethod?: RecordDueEntryInput['paymentMethod']; note?: string; date?: string },
+          reason?: string
+        ) => { await svc.editDueEntry(id, u, reason); },
+        () => 'বাকি লেনদেন সংশোধন হয়েছে।'
+      ),
+      voidDueEntry: save(async (id: string, reason?: string) => { await svc.voidDueEntry(id, reason); }, () => 'বাকি লেনদেন বাতিল করা হয়েছে এবং ব্যালেন্স সমন্বয় হয়েছে।', 'info'),
+      createExpense: save((input: CreateExpenseInput) => svc.createExpense(input), () => 'খরচ সংরক্ষণ হয়েছে।'),
+      editExpense: save(async (id: string, input: CreateExpenseInput, reason?: string) => { await svc.editExpense(id, input, reason); }, () => 'খরচ সংশোধন হয়েছে।'),
+      voidExpense: save(async (id: string, reason?: string) => { await svc.voidExpense(id, reason); }, () => 'খরচ বাতিল করা হয়েছে এবং ব্যালেন্স ফেরত এসেছে।', 'info'),
+
+      // Writes that replace the whole screen state instead of a simple reload.
+      createShop: writes(async (input: NewShopInput) => {
+        const snap = await svc.createShop(input);
         applyStartup({ phase: 'ready', mode: 'real', snapshot: snap });
         showToast(`${snap.businessProfile.shopName}-এর খাতা শুরু হলো।`);
-      },
+      }),
+      restoreBackup: writes(async (text: string, password?: string) => {
+        const snap = await svc.restoreBackup(text, password);
+        applyStartup({ phase: 'ready', mode: 'real', snapshot: snap });
+        setActiveRoute('dashboard');
+        showToast(`ব্যাকআপ থেকে “${snap.businessProfile.shopName}”-এর খাতা ফিরিয়ে আনা হয়েছে।`);
+      }),
+      clearKhata: writes(async () => {
+        const snap = await svc.clearKhata();
+        setData(snap);
+        showToast('খাতা খালি করা হয়েছে। আগের হিসাবের একটি কপি এই ফোনে রাখা আছে।', 'info');
+      }),
+
+      // Not blocked while read-only (onboarding, demo khata, backups, reading).
       keepLegacyAsMine: async () => {
-        const snap = await jomarkhataService.keepLegacyAsMine();
+        const snap = await svc.keepLegacyAsMine();
         applyStartup({ phase: 'ready', mode: 'real', snapshot: snap });
         showToast('এই হিসাব আপনার দোকানের খাতা হিসেবে রাখা হলো।');
       },
       moveLegacyToDemo: async () => {
-        await jomarkhataService.moveLegacyToDemo();
+        await svc.moveLegacyToDemo();
         applyStartup({ phase: 'welcome', mode: 'real', snapshot: null });
         showToast('আগের হিসাব ডেমো খাতায় সরানো হয়েছে। এবার আপনার খাতা শুরু করুন।', 'info');
       },
       enterDemo: async () => {
-        const snap = await jomarkhataService.enterDemo();
+        const snap = await svc.enterDemo();
         applyStartup({ phase: 'ready', mode: 'demo', snapshot: snap });
         setActiveRoute('dashboard');
         showToast('ডেমো খাতা খোলা হয়েছে। এখানের কিছুই আপনার আসল খাতায় যাবে না।', 'info');
       },
       exitDemo: async () => {
-        const st = await jomarkhataService.exitDemo();
+        const st = await svc.exitDemo();
         applyStartup(st);
         setActiveRoute('dashboard');
         setSelectedPartyIdState(null);
       },
       resetDemoData: async () => {
-        const fresh = await jomarkhataService.resetDemoData();
+        const fresh = await svc.resetDemoData();
         setData(fresh);
         setSelectedPartyIdState(null);
         setActiveRoute('dashboard');
         showToast('ডেমো ডেটা পুনরায় রিসেট করা হয়েছে।', 'info');
       },
-      exportBackupJson: async (password?: string) => jomarkhataService.exportBackupJson(password),
-      buildCloudBackupJson: () => jomarkhataService.buildCloudBackupJson(),
-      inspectBackup: async (text: string, password?: string) => jomarkhataService.inspectBackup(text, password),
-      restoreBackup: async (text: string, password?: string) => {
-        const snap = await jomarkhataService.restoreBackup(text, password);
-        applyStartup({ phase: 'ready', mode: 'real', snapshot: snap });
-        setActiveRoute('dashboard');
-        showToast(`ব্যাকআপ থেকে “${snap.businessProfile.shopName}”-এর খাতা ফিরিয়ে আনা হয়েছে।`);
-      },
-      clearKhata: async () => {
-        const snap = await jomarkhataService.clearKhata();
-        setData(snap);
-        showToast('খাতা খালি করা হয়েছে। আগের হিসাবের একটি কপি এই ফোনে রাখা আছে।', 'info');
-      },
-      getLastBackupAt: () => jomarkhataService.getLastBackupAt(),
-      getSyncStatus: () => jomarkhataService.getSyncStatus(),
-      getRecordSyncState: (entityId: string) => jomarkhataService.getRecordSyncState(entityId),
-      getSafetyCopy: () => jomarkhataService.getSafetyCopy(),
-    }),
-    [refresh, showToast, applyStartup, setSelectedPartyId]
+      exportBackupJson: async (password?: string) => svc.exportBackupJson(password),
+      buildCloudBackupJson: () => svc.buildCloudBackupJson(),
+      inspectBackup: async (text: string, password?: string) => svc.inspectBackup(text, password),
+      getLastBackupAt: () => svc.getLastBackupAt(),
+      getSyncStatus: () => svc.getSyncStatus(),
+      getRecordSyncState: (entityId: string) => svc.getRecordSyncState(entityId),
+      getSafetyCopy: () => svc.getSafetyCopy(),
+    };
+  }, [refresh, showToast, applyStartup, setSelectedPartyId]);
+
+  const safeActions = useMemo(
+    () =>
+      guardActions(actions, {
+        // read when the owner taps, not during render
+        canWrite: () => accessRef.current.canWrite,
+        readOnlyMessage: READ_ONLY_MESSAGE,
+        around: (name, run) => timed(`action ${name}`, run),
+        toError: toFriendlyError,
+      }),
+    [actions]
   );
-  const safeActions = useMemo(() => {
-    const out: Record<string, unknown> = {};
-    // The ref is read inside each returned action (when the owner taps), not during render;
-    // the compiler rule can't see that through Object.entries.
-    // eslint-disable-next-line react-hooks/refs
-    for (const [k, fn] of Object.entries(actions)) {
-      out[k] = async (...args: unknown[]) => {
-        if (!accessRef.current.canWrite && WRITE_ACTION.test(k)) throw new Error(READ_ONLY_MESSAGE);
-        try {
-          return await timed(`action ${k}`, () => (fn as (...a: unknown[]) => Promise<unknown>)(...args));
-        } catch (err) {
-          throw toFriendlyError(err);
-        }
-      };
-    }
-    return out as typeof actions;
-  }, [actions]);
+  /* eslint-enable react-hooks/refs */
 
   const value = useMemo<JomarkhataContextValue>(
     () => ({
