@@ -4,7 +4,7 @@
  */
 import { formatTaka } from './format';
 import { T } from './terms';
-import type { Party } from '@/types/domain';
+import type { Party, PartyRole } from '@/types/domain';
 
 export type DueEntryType = 'customer_collection' | 'supplier_payment' | 'manual_due_given' | 'manual_due_received';
 export type DueFlow = 'give' | 'take'; // দিচ্ছি / নিচ্ছি
@@ -79,6 +79,19 @@ export const DUE_CHOICES: Array<{
   { key: 'gave_credit', label: 'বাকিতে দিলাম', hint: 'মাল দিলেন, দাম পরে পাবেন', entryType: 'manual_due_given', withMoney: false, tone: 'orange' },
   { key: 'took_credit', label: 'বাকিতে নিলাম', hint: 'মাল নিলেন, দাম পরে দেবেন', entryType: 'manual_due_received', withMoney: false, tone: 'purple' },
 ];
+
+/**
+ * Owner, 2026-12-01: four buttons confused shopkeepers. The party's role already tells us which two
+ * cases happen every day, so the form shows only those: [credit grows, money settles].
+ * The two rare reverse cases (refund to a customer, money from a supplier) sit behind "অন্য রকম লেনদেন?".
+ */
+export function mainChoices(role: PartyRole | undefined): [DueChoice, DueChoice] {
+  return role === 'supplier' ? ['took_credit', 'paid'] : ['gave_credit', 'got'];
+}
+
+export function otherChoices(role: PartyRole | undefined): [DueChoice, DueChoice] {
+  return role === 'supplier' ? ['gave_credit', 'got'] : ['took_credit', 'paid'];
+}
 
 export const choiceOf = (t: DueEntryType): DueChoice => DUE_CHOICES.find((c) => c.entryType === t)!.key;
 export const entryOf = (c: DueChoice): DueEntryType => DUE_CHOICES.find((x) => x.key === c)!.entryType;
