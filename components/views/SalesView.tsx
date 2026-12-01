@@ -111,6 +111,7 @@ export function SalesView() {
         <SegmentedControl
           aria-label="অবস্থা"
           variant="chips"
+          emphasis="soft"
           value={statusFilter}
           onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}
           options={[

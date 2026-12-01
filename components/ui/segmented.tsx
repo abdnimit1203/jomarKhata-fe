@@ -25,6 +25,11 @@ interface SegmentedControlProps<T extends string> {
   /** danger: active option is red (sale বাকি) · warning: dark amber (purchase বাকি) */
   activeTone?: (value: T) => 'primary' | 'danger' | 'warning';
   size?: 'md' | 'sm';
+  /**
+   * soft (owner, 2026-12-01): a second filter row under a first one. Its active chip is light blue
+   * instead of solid blue, so two stacked filter rows read as two different questions.
+   */
+  emphasis?: 'strong' | 'soft';
   fullWidth?: boolean;
   className?: string;
 }
@@ -37,6 +42,7 @@ export function SegmentedControl<T extends string>({
   variant = 'chips',
   activeTone,
   size = 'md',
+  emphasis = 'strong',
   fullWidth = false,
   className,
 }: SegmentedControlProps<T>) {
@@ -71,7 +77,9 @@ export function SegmentedControl<T extends string>({
                   ? 'bg-danger text-white shadow-sm'
                   : tone === 'warning'
                     ? 'bg-warning-ink text-white shadow-sm'
-                    : 'bg-primary text-on-primary shadow-sm'
+                    : emphasis === 'soft'
+                      ? 'bg-secondary text-primary-ink ring-2 ring-inset ring-primary-ink/40'
+                      : 'bg-primary text-on-primary shadow-sm'
                 : variant === 'chips'
                   ? 'bg-surface text-ink-muted shadow-card hover:text-ink'
                   : 'text-ink-muted hover:text-ink'

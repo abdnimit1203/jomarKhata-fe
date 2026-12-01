@@ -475,6 +475,7 @@ export function DuesView() {
           <SegmentedControl
             aria-label="সাজানোর ক্রম"
             variant="chips"
+            emphasis="soft"
             size="sm"
             value={sortBy}
             onValueChange={setSortBy}
