@@ -8,6 +8,8 @@ import {
   applyUpdate,
   canPromptInstall,
   hasWaitingUpdate,
+  isAndroid,
+  isInAppBrowser,
   isIos,
   isStandalone,
   promptInstall,
@@ -67,16 +69,21 @@ const readDismissed = () => {
 /**
  * Install card (S12): Android/desktop Chrome → our own button using the captured
  * `beforeinstallprompt`; iPhone Safari → the Share → "Add to Home Screen" steps.
+ * Other Android browsers (Firefox, Mi Browser…, or Chrome after the prompt was used up) → the ⋮ menu
+ * steps (owner, 2026-12-03: the card used to vanish there). Facebook/Messenger's own browser → hidden;
+ * InAppBrowserBanner already says "Chrome-এ খুলুন".
  * Hidden when already installed or dismissed (per-device convenience, localStorage).
  */
 export function InstallCard({ dismissible = true }: { dismissible?: boolean }) {
-  const [mode, setMode] = useState<'hidden' | 'prompt' | 'ios'>('hidden');
+  const [mode, setMode] = useState<'hidden' | 'prompt' | 'ios' | 'android'>('hidden');
   useEffect(() => {
     const decide = () => {
       // installed (opened as the app, or installed earlier on this phone) → never show
       if (isStandalone() || readInstalled() || (dismissible && readDismissed())) return setMode('hidden');
       if (canPromptInstall()) return setMode('prompt');
-      setMode(isIos() ? 'ios' : 'hidden');
+      if (isInAppBrowser()) return setMode('hidden');
+      if (isIos()) return setMode('ios');
+      setMode(isAndroid() ? 'android' : 'hidden');
     };
     decide();
     window.addEventListener(INSTALL_EVENT, decide);
@@ -119,6 +126,12 @@ export function InstallCard({ dismissible = true }: { dismissible?: boolean }) {
         >
           <Download className="h-5 w-5" /> ইনস্টল করুন
         </button>
+      ) : mode === 'android' ? (
+        <ol className="mt-3 list-decimal space-y-1 rounded-2xl bg-canvas p-3 pl-8 text-sm text-ink">
+          <li>ব্রাউজারের উপরে বা নিচে ⋮ (তিন ডট) মেনু চাপুন</li>
+          <li>“Install app” / “অ্যাপ ইনস্টল করুন” বা “Add to Home screen” বাছুন</li>
+          <li>এই অপশন না পেলে Google Chrome দিয়ে খুলুন, Chrome-এ সবচেয়ে ভালো চলে</li>
+        </ol>
       ) : (
         <ol className="mt-3 list-decimal space-y-1 rounded-2xl bg-canvas p-3 pl-8 text-sm text-ink">
           <li>

@@ -24,6 +24,7 @@ import { MORE_ROUTES, ROUTE_TITLES } from './navigation';
 import { MoreSheet, QuickAddSheet } from './NavSheets';
 import { SyncStatusSheet } from './SyncStatusSheet';
 import { UpdateBanner } from '@/components/pwa/PwaPrompts';
+import { InAppBrowserBanner } from '@/components/landing/InAppBrowserBanner';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { DashboardSkeleton, ToastContainer } from '@/components/ui/StateBlocks';
 import { SlowLoadHint, StartSplash } from '@/components/ui/SlowLoadHint';
@@ -354,6 +355,7 @@ export function AppShell() {
 
           {/* Main Scrollable Viewport */}
           <main className="flex-1 px-4 pt-4 pb-24 lg:px-8 lg:pt-6 lg:pb-10">
+            <InAppBrowserBanner variant="app" />
             <UpdateBanner />
             {access.level !== 'full' && !isLoading && (
               <div

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import manifest from '@/app/manifest';
 import { APP_ICONS, appIconSrc } from '@/components/ui/AppIcon';
+import { chromeIntentUrl } from '@/lib/pwa';
 
 const ROOT = path.resolve(__dirname, '..');
 const sw = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf8');
@@ -89,6 +90,34 @@ describe('S12: update prompt and install prompt', () => {
     const prompts = fs.readFileSync(path.join(ROOT, 'components/pwa/PwaPrompts.tsx'), 'utf8');
     expect(prompts).toMatch(/Add to Home Screen/);
     expect(prompts).toMatch(/isStandalone\(\)/);
+  });
+});
+
+describe('in-app browsers (Facebook / Messenger) and non-Chrome browsers', () => {
+  const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+  it('Chrome intent link keeps the full address and falls back to the same page', () => {
+    const url = chromeIntentUrl('https://jomarkhata.app/app?ref=fb#x');
+    expect(url).toBe(
+      'intent://jomarkhata.app/app?ref=fb#x#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' +
+        encodeURIComponent('https://jomarkhata.app/app?ref=fb#x') +
+        ';end',
+    );
+  });
+
+  it('the app (not only the landing page) warns inside Facebook/Messenger, with a "Chrome-এ খুলুন" button', () => {
+    expect(read('components/layout/AppShell.tsx')).toMatch(/<InAppBrowserBanner variant="app" \/>/);
+    const banner = read('components/landing/InAppBrowserBanner.tsx');
+    expect(banner).toMatch(/Chrome-এ খুলুন/);
+    expect(banner).toMatch(/chromeIntentUrl\(window\.location\.href\)/);
+    expect(banner).toMatch(/লিংক কপি করুন/); // fallback when the intent link is blocked
+  });
+
+  it('install card: other Android browsers get the ⋮ menu steps instead of vanishing; in-app browsers stay hidden', () => {
+    const prompts = read('components/pwa/PwaPrompts.tsx');
+    expect(prompts).toMatch(/if \(isInAppBrowser\(\)\) return setMode\('hidden'\)/);
+    expect(prompts).toMatch(/setMode\(isAndroid\(\) \? 'android' : 'hidden'\)/);
+    expect(prompts).toMatch(/Add to Home screen/);
   });
 });
 

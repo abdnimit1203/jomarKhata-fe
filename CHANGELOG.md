@@ -4,6 +4,12 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## [Unreleased]
 
+### Facebook / Messenger browser warning inside the app, install steps for other browsers, 2026-12-03
+- **Inside the app too (`/app`), not only on the landing page:** opened in Facebook / Messenger / Instagram's own browser → a yellow bar at the top: the khata written there won't be in the installed app or Chrome and may be cleared; "Chrome-এ খুলুন" (Android intent link, `chromeIntentUrl` in `lib/pwa.ts`) and "লিংক কপি করুন". Only a bar: writing entries is never blocked.
+- **Landing page bar** gets the same "Chrome-এ খুলুন" button (before: only the ⋮ menu steps + copy link).
+- **Install card** (dashboard, settings): other Android browsers (Firefox, Mi Browser…, or Chrome after its prompt was used up) now show the ⋮ menu → "Install app / Add to Home screen" steps instead of hiding the card. Hidden inside Facebook's browser (the bar covers it).
+- Tests: `tests/pwa.test.ts` (+3).
+
 ### "▶ ভিডিও" on each page, 2026-12-01
 - A white "▶ ভিডিও" pill in the top bar of a page that has its own tutorial video (sale, purchase, cash, dues, one customer, reports, stock, settings). Opens YouTube directly; hidden offline or when no video is set; pulses gently the first 3 times per page. One video per page.
 - Video list ("ভিডিও দেখে শিখুন") is grouped: "প্রথমে এটা দেখুন" on top, then শুরু করুন / প্রতিদিনের কাজ / বাকি / হিসাব দেখা / আরও ভিডিও. The group comes from the page; the admin never picks one.

@@ -82,6 +82,15 @@ export function isAndroid(): boolean {
   return /android/i.test(navigator.userAgent);
 }
 
+/**
+ * Android link that opens `href` straight in Google Chrome (works from most in-app browsers).
+ * If Chrome isn't there, Android opens `href` in the default browser instead.
+ */
+export function chromeIntentUrl(href: string): string {
+  const u = new URL(href);
+  return `intent://${u.host}${u.pathname}${u.search}${u.hash}#Intent;scheme=${u.protocol.replace(':', '')};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(href)};end`;
+}
+
 /** Facebook / Messenger / Instagram etc. open links in their own browser, which cannot install apps. */
 export function isInAppBrowser(): boolean {
   return /FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|; wv\)/i.test(
