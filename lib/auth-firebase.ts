@@ -8,6 +8,7 @@
  *   `noBackendAuthProvider` and says honestly that login isn't available.
  */
 import { API_URL, apiFetch } from './api';
+import { getDeviceInfo } from './device';
 import { authFromSession, noBackendAuthProvider, type AuthProvider, type AuthState, type AuthUser, type SignUpOptions } from './auth';
 
 const firebaseConfig = {
@@ -112,7 +113,10 @@ export async function refreshSession(): Promise<AuthState | 'blocked' | null> {
       });
     }));
     if (!user) return null;
-    const res = await apiFetch<{ user: AuthUser; serverTime: string }>('/me', { token: await user.getIdToken() });
+    // Which device opened the app, for the admin's user page (display only).
+    const device = await getDeviceInfo().catch(() => null);
+    const path = device ? `/me?device=${encodeURIComponent(JSON.stringify(device))}` : '/me';
+    const res = await apiFetch<{ user: AuthUser; serverTime: string }>(path, { token: await user.getIdToken() });
     return authFromSession({ ...res.user, serverTime: res.serverTime });
   } catch (err) {
     // blocked by the owner (admin panel): tell the app, so it stops new entries

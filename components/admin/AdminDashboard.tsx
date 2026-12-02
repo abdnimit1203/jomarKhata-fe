@@ -35,6 +35,24 @@ export interface AdminUserRow {
   lastPayment?: { amount: number; method: string; plan: string; at: string } | null;
   /** From the shop's online copy (null = never saved online). */
   activity?: { savedAt: string | null; dataAt: string | null; entries: number; appVersion: string } | null;
+  /** Devices the app was opened on, newest first (user detail only). */
+  devices?: AdminDevice[];
+}
+
+export interface AdminDevice {
+  platform: string;
+  osVersion: string;
+  model: string;
+  browser: string;
+  installed: boolean;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+/** "Android 14 · RMX3830 · Chrome" (empty parts left out). */
+export function deviceLabel(d: AdminDevice): string {
+  const os = [d.platform, d.osVersion].filter(Boolean).join(' ');
+  return [os, d.model, d.browser].filter(Boolean).join(' · ') || '—';
 }
 
 /** "শেষ ব্যবহার" cell: when the app was last opened, then entries + last entry from the online copy. */

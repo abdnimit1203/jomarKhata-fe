@@ -2,7 +2,11 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
-## [Unreleased]
+### Admin: which device opened the app, 2026-12-03
+- **User page → "ডিভাইস":** the last 5 devices the app was opened on, newest first, e.g. "Android 14 · RMX3830 · Chrome" + **অ্যাপ** (installed) / **ব্রাউজার** chip + "X আগে".
+- The app sends a small description with `GET /me` (`lib/device.ts` → `getDeviceInfo`). Chrome hides the phone model in its user-agent ("Android 10; K"), so the real model and Android version come from client hints (`navigator.userAgentData`); Samsung Internet / Facebook still show it in the user-agent; iPhone and Firefox show only the platform.
+- Backend: `devices` on the user (max 5), written with the hourly "last seen" or at once for a new device, so it costs almost no writes. Display only, never used for security.
+- Tests: `tests/device-info.test.ts` (5); backend `tests/api.test.ts` (+1).
 
 ### Other device's newer khata comes in by itself (multi-device step 1), 2026-12-03
 - **When the app opens or comes back to the front, it checks the online copy first** (`pullIfNewer` in `lib/cloudBackup.ts`, called by `CloudBackupRunner`). If another device saved a newer copy **and this phone has nothing new since it last matched one**, the newer copy replaces this phone's khata, on the same screen, with a toast "অন্য ডিভাইসে করা নতুন হিসাব এই ফোনে আনা হয়েছে।" Owner's example: shop name changed A → B on the PC, and the phone shows B next time it opens. A is never pushed back.

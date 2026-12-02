@@ -197,6 +197,11 @@ const EN: Record<string, string> = {
   'অ্যাপ খুলেছে': 'Opened app',
   'শেষ এন্ট্রি': 'Last entry',
   'অনলাইনে রেখেছে': 'Saved online',
+  // devices (2026-12-03)
+  'ডিভাইস': 'Devices',
+  'অ্যাপ': 'App',
+  'ব্রাউজার': 'Browser',
+  'এখনো জানা নেই': 'Not known yet',
   'মোট এন্ট্রি': 'Entries',
   'অনলাইনে কপি নেই': 'No online copy',
   '৭ দিন অ্যাপ খোলেনি': 'Not opened for 7 days',

@@ -12,7 +12,7 @@ import { DateInput } from '@/components/ui/DateInput';
 import { SimpleSelect } from '@/components/ui/select';
 import { formatBanglaNumber, formatTaka } from '@/lib/format';
 import { adminFetch, adminPeek } from './adminApi';
-import { type AdminUserRow, LoginBadge, UsersTable } from './AdminDashboard';
+import { type AdminUserRow, deviceLabel, LoginBadge, UsersTable } from './AdminDashboard';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { toWhatsAppNumber } from '@/lib/dues';
 import { Pill, TABLE, TD, TH, AdminSkeleton } from './AdminShell';
@@ -182,6 +182,24 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
             <dd>
               {u.activity?.savedAt ? `${ago(u.activity.savedAt)} (${fd(u.activity.savedAt)})` : '—'}
               {u.activity?.appVersion ? <span className="ml-1 text-xs text-ink-muted">v{u.activity.appVersion}</span> : null}
+            </dd>
+            <dt className="text-ink-muted">{tr("ডিভাইস")}</dt>
+            <dd>
+              {u.devices && u.devices.length > 0 ? (
+                <ul className="space-y-1">
+                  {u.devices.map((dv) => (
+                    <li key={`${deviceLabel(dv)}|${dv.installed}`}>
+                      <span className="font-semibold text-ink">{deviceLabel(dv)}</span>
+                      <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-xs font-bold ${dv.installed ? 'bg-success-soft text-success' : 'bg-canvas text-ink-muted'}`}>
+                        {dv.installed ? tr('অ্যাপ') : tr('ব্রাউজার')}
+                      </span>
+                      <span className="ml-1.5 text-xs text-ink-muted">{ago(dv.lastSeenAt)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <span className="text-ink-muted">{tr('এখনো জানা নেই')}</span>
+              )}
             </dd>
           </dl>
           {/* one-tap contact */}
