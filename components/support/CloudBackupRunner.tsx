@@ -21,6 +21,7 @@ import {
   cloudAutoEnabled,
   cloudReminderDue,
   lastCloudBackupAt,
+  pullIfNewer,
   saveOnlineIfChanged,
 } from '@/lib/cloudBackup';
 import { khataStats } from '@/lib/khataStats';
@@ -28,7 +29,8 @@ import { khataStats } from '@/lib/khataStats';
 const DELAY_MS = 20_000;
 
 export function CloudBackupRunner() {
-  const { data, mode, auth, actions, navigate } = useJomarkhata();
+  const { data, mode, auth, actions, navigate, activeSheet } = useJomarkhata();
+  const sheetOpen = activeSheet.type !== 'none';
   const dirty = useRef(true); // first run after opening the app (skipped if nothing changed)
   const busy = useRef(false);
   const signedIn = auth.status === 'authenticated';
@@ -48,6 +50,41 @@ export function CloudBackupRunner() {
   useEffect(() => {
     dirty.current = true;
   }, [data]);
+
+  // Multi-device step 1 (owner, 2026-12-03): when the app opens or comes back to the front, check the
+  // online copy first. Newer there and nothing new on this phone → bring it in (e.g. the shop name
+  // changed on the PC). Never while a form/sheet is open, so nothing changes under the owner's hands.
+  const sheetOpenRef = useRef(sheetOpen);
+  const actionsRef = useRef(actions);
+  useEffect(() => {
+    sheetOpenRef.current = sheetOpen;
+    actionsRef.current = actions;
+  }, [sheetOpen, actions]);
+  useEffect(() => {
+    if (!signedIn || mode !== 'real' || conflict) return;
+    let stopped = false;
+    const check = async () => {
+      if (stopped || busy.current || !navigator.onLine || sheetOpenRef.current) return;
+      busy.current = true;
+      try {
+        await pullIfNewer(
+          () => actionsRef.current.buildCloudBackupJson(),
+          (text) => actionsRef.current.applyNewerCloudCopy(text),
+        );
+      } catch {
+        /* offline / server busy: checked again next time the app comes to the front */
+      } finally {
+        busy.current = false;
+      }
+    };
+    void check();
+    const onVisible = () => document.visibilityState === 'visible' && void check();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      stopped = true;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [signedIn, mode, conflict]);
 
   useEffect(() => {
     if (!signedIn || mode !== 'real' || !data || conflict) return;

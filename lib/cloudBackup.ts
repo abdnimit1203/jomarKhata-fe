@@ -150,6 +150,57 @@ export async function saveOnlineIfChanged(buildJson: () => Promise<string>, data
   return upload(json, data, {});
 }
 
+/**
+ * After this phone's khata was replaced by an online copy (auto pull or "অনলাইন থেকে আনুন"):
+ * remember that it now equals that revision, so the next auto run neither re-uploads it nor
+ * mistakes it for a local change.
+ */
+export function markInSync(revision: number, json: string) {
+  setCloudBase(revision);
+  const sum = backupChecksum(json);
+  store.set(SIG_KEY, sum ? `${revision}:${sum}` : null);
+}
+
+export type PullDecision = 'pull' | 'none' | 'both_changed';
+
+/**
+ * Multi-device step 1 (owner, 2026-12-03): "check for newer edits before using the phone".
+ * - pull: the online copy is newer and this phone has NOTHING new since it last matched an online
+ *   copy → replacing the phone's khata loses nothing.
+ * - both_changed: newer online copy AND new entries here → leave it to the save guard (409 → the
+ *   owner chooses) until the merge (step 2) exists. Never replace here.
+ * - none: nothing newer online, never synced (base null), or no online copy.
+ */
+export function decidePull(cloud: CloudMeta, base: number | null, phoneUnchanged: boolean): PullDecision {
+  if (!cloud.exists || typeof cloud.revision !== 'number' || base === null) return 'none';
+  if (cloud.revision <= base) return 'none';
+  return phoneUnchanged ? 'pull' : 'both_changed';
+}
+
+/** True when this phone's khata is exactly the one it last uploaded or pulled (same revision + checksum). */
+export function phoneUnchangedSinceSync(json: string): boolean {
+  const sum = backupChecksum(json);
+  const base = cloudBase();
+  return !!sum && base !== null && store.get(SIG_KEY) === `${base}:${sum}`;
+}
+
+/**
+ * Check the online copy and, when it's safely newer, replace this phone's khata with it.
+ * `apply` writes the downloaded backup text (restore keeps its automatic safety copy).
+ */
+export async function pullIfNewer(
+  buildJson: () => Promise<string>,
+  apply: (text: string) => Promise<void>,
+): Promise<PullDecision> {
+  const cloud = await getCloudMeta();
+  const decision = decidePull(cloud, cloudBase(), phoneUnchangedSinceSync(await buildJson()));
+  if (decision !== 'pull') return decision;
+  const { text, meta } = await downloadCloudBackup();
+  await apply(text);
+  markInSync(meta.revision ?? cloud.revision ?? 0, await buildJson());
+  return 'pull';
+}
+
 /** How long the auto runner must still wait before its next upload (0 = now). */
 export function autoUploadWaitMs(now: number = Date.now()): number {
   const last = Number(store.get(LOCAL_AT_KEY) ?? 0);

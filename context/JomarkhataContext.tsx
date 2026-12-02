@@ -184,6 +184,8 @@ interface JomarkhataContextValue {
     buildCloudBackupJson: () => Promise<string>;
     inspectBackup: (text: string, password?: string) => Promise<BackupPreview>;
     restoreBackup: (text: string, password?: string) => Promise<void>;
+    /** Auto pull (multi-device step 1): newer online copy replaces this khata. Stays on the same screen. */
+    applyNewerCloudCopy: (text: string) => Promise<void>;
     clearKhata: () => Promise<void>;
     getLastBackupAt: () => Promise<string | null>;
     getSyncStatus: () => Promise<{ counts: Record<string, number>; items: SyncQueueItem[] }>;
@@ -596,6 +598,12 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
         setActiveRoute('dashboard');
         showToast(`ব্যাকআপ থেকে “${snap.businessProfile.shopName}”-এর খাতা ফিরিয়ে আনা হয়েছে।`);
       }),
+      // Not `writes()`: receiving a newer copy from another device must work even when read-only.
+      applyNewerCloudCopy: async (text: string) => {
+        const snap = await svc.restoreBackup(text);
+        applyStartup({ phase: 'ready', mode: 'real', snapshot: snap });
+        showToast('অন্য ডিভাইসে করা নতুন হিসাব এই ফোনে আনা হয়েছে।', 'info');
+      },
       clearKhata: writes(async () => {
         const snap = await svc.clearKhata();
         setCloudBase(null);

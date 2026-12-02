@@ -4,6 +4,13 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## [Unreleased]
 
+### Other device's newer khata comes in by itself (multi-device step 1), 2026-12-03
+- **When the app opens or comes back to the front, it checks the online copy first** (`pullIfNewer` in `lib/cloudBackup.ts`, called by `CloudBackupRunner`). If another device saved a newer copy **and this phone has nothing new since it last matched one**, the newer copy replaces this phone's khata, on the same screen, with a toast "অন্য ডিভাইসে করা নতুন হিসাব এই ফোনে আনা হয়েছে।" Owner's example: shop name changed A → B on the PC, and the phone shows B next time it opens. A is never pushed back.
+- **Safe by design:** never while a form/sheet is open; never when this phone has new entries (`both_changed` → the existing save guard and choice stay until the merge step, see `../docs/plans/MULTI_DEVICE_SYNC_PLAN.md`); never on a phone that was never synced or was restored from a file. The service restore keeps its automatic safety copy.
+- "অনলাইন থেকে আনুন" (manual restore) now also marks the phone as in sync (`markInSync`), so later copies can come in automatically.
+- New context action `applyNewerCloudCopy` (not blocked when read-only: receiving data isn't a write by the owner).
+- Tests: `tests/cloud-pull.test.ts` (7).
+
 ### Facebook / Messenger browser warning inside the app, install steps for other browsers, 2026-12-03
 - **Inside the app too (`/app`), not only on the landing page:** opened in Facebook / Messenger / Instagram's own browser → a yellow bar at the top: the khata written there won't be in the installed app or Chrome and may be cleared; "Chrome-এ খুলুন" (Android intent link, `chromeIntentUrl` in `lib/pwa.ts`) and "লিংক কপি করুন". Only a bar: writing entries is never blocked.
 - **Landing page bar** gets the same "Chrome-এ খুলুন" button (before: only the ⋮ menu steps + copy link).
