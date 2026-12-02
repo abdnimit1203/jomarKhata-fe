@@ -7,7 +7,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
-import { useFmtDate, useNum, useTr } from './i18n';
+import { useAgo, useFmtDate, useNum, useTr } from './i18n';
 import { BadgeCheck, CalendarClock, CircleAlert, Clock, CreditCard, MessageCircle, TrendingDown, TrendingUp, Users, Wallet } from 'lucide-react';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { toWhatsAppNumber } from '@/lib/dues';
@@ -33,6 +33,28 @@ export interface AdminUserRow {
   subscription: { status: 'trial' | 'active' | 'expired'; plan: string; expiresAt: string; daysLeft: number };
   /** Latest money-in (users list only). */
   lastPayment?: { amount: number; method: string; plan: string; at: string } | null;
+  /** From the shop's online copy (null = never saved online). */
+  activity?: { savedAt: string | null; dataAt: string | null; entries: number; appVersion: string } | null;
+}
+
+/** "শেষ ব্যবহার" cell: when the app was last opened, then entries + last entry from the online copy. */
+export function ActivityCell({ u }: { u: AdminUserRow }) {
+  const tr = useTr();
+  const ago = useAgo();
+  const num = useNum();
+  const a = u.activity;
+  return (
+    <>
+      <b className="block text-sm text-ink">{ago(u.lastSeenAt)}</b>
+      {a ? (
+        <span className="block text-ink-muted">
+          {num(a.entries)} {tr('এন্ট্রি')} · {tr('শেষ এন্ট্রি')} {ago(a.dataAt)}
+        </span>
+      ) : (
+        <span className="block text-ink-subtle">{tr('অনলাইনে কপি নেই')}</span>
+      )}
+    </>
+  );
 }
 
 /** Days left as a coloured chip: red ≤ 7, amber ≤ 30, green beyond; "শেষ" when over. */
@@ -90,6 +112,7 @@ export function UsersTable({ users, empty = 'কাউকে পাওয়া 
             <th className={TH}>{tr("অবস্থা")}</th>
             <th className={TH}>{tr("মেয়াদ")}</th>
             <th className={TH}>{tr("শেষ পেমেন্ট")}</th>
+            <th className={TH}>{tr("শেষ ব্যবহার")}</th>
             <th className={TH}>{tr("যোগ দিয়েছেন")}</th>
           </tr>
         </thead>
@@ -132,6 +155,9 @@ export function UsersTable({ users, empty = 'কাউকে পাওয়া 
                 ) : (
                   <span className="text-ink-subtle">—</span>
                 )}
+              </td>
+              <td className={`${TD} text-xs`}>
+                <ActivityCell u={u} />
               </td>
               <td className={`${TD} text-xs text-ink-muted`}>{fd(u.createdAt)}</td>
             </tr>

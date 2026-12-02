@@ -12,6 +12,10 @@
  * restored (`cloudBase`). The server refuses a save from a phone that has not seen the latest copy
  * (CloudConflictError) instead of letting an old phone overwrite newer data. Every upload goes
  * through `saveOnline`.
+ *
+ * Less traffic (owner, 2026-12-02): the auto runner uses `saveOnlineIfChanged`. The backup file's
+ * checksum is the same for the same khata, so opening the app without new entries uploads nothing.
+ * Auto uploads also keep at least AUTO_GAP_MS apart (except when the app is being closed).
  */
 import { ApiError, apiFetch } from './api';
 import { khataStats } from './khataStats';
@@ -42,6 +46,15 @@ const AUTO_KEY = 'jk_cloud_auto';
 const LAST_KEY = 'jk_cloud_last';
 const BASE_KEY = 'jk_cloud_base';
 const ERR_KEY = 'jk_cloud_error';
+/** `<revision>:<checksum>` of the khata this phone last put online. */
+const SIG_KEY = 'jk_cloud_sig';
+/** This phone's clock when the last upload finished (for the gap between auto uploads). */
+const LOCAL_AT_KEY = 'jk_cloud_local_at';
+
+/** Auto uploads at least this far apart. */
+export const AUTO_GAP_MS = 5 * 60_000;
+/** Show "not online yet" when new entries have waited this long. */
+export const CLOUD_REMINDER_MS = 24 * 60 * 60_000;
 
 const store = {
   get(k: string): string | null {
@@ -117,8 +130,51 @@ export async function saveOnline(
   data: AppDataSnapshot,
   opts: { force?: boolean } = {}
 ): Promise<string> {
+  return upload(await buildJson(), data, opts);
+}
+
+/** Checksum of a backup file's data (same khata → same checksum), or null if missing. */
+export function backupChecksum(json: string): string | null {
+  return /"checksum"\s*:\s*"([0-9a-f]{64})"/.exec(json)?.[1] ?? null;
+}
+
+/**
+ * Auto runner: upload only if the khata differs from the copy this phone last put online.
+ * Returns null when nothing changed (no network used).
+ */
+export async function saveOnlineIfChanged(buildJson: () => Promise<string>, data: AppDataSnapshot): Promise<string | null> {
+  const json = await buildJson();
+  const sum = backupChecksum(json);
+  const base = cloudBase();
+  if (sum && base !== null && store.get(SIG_KEY) === `${base}:${sum}`) return null;
+  return upload(json, data, {});
+}
+
+/** How long the auto runner must still wait before its next upload (0 = now). */
+export function autoUploadWaitMs(now: number = Date.now()): number {
+  const last = Number(store.get(LOCAL_AT_KEY) ?? 0);
+  if (!last || last > now) return 0;
+  return Math.max(0, last + AUTO_GAP_MS - now);
+}
+
+/**
+ * True when this phone has entries newer than its last online copy and they have waited more
+ * than CLOUD_REMINDER_MS (e.g. no internet for a day). Shown as a small "রাখুন" bar.
+ */
+export function cloudReminderDue(
+  stats: { entries: number; dataAt: string | null },
+  lastSavedAt: string | null,
+  now: number = Date.now()
+): boolean {
+  if (!stats.entries || !stats.dataAt) return false;
+  const changed = Date.parse(stats.dataAt);
+  if (!lastSavedAt) return now - changed > CLOUD_REMINDER_MS;
+  const saved = Date.parse(lastSavedAt);
+  return changed > saved && now - saved > CLOUD_REMINDER_MS;
+}
+
+async function upload(json: string, data: AppDataSnapshot, opts: { force?: boolean }): Promise<string> {
   try {
-    const json = await buildJson();
     const gz = await gzipBase64(json);
     const stats = khataStats(data);
     const body = {
@@ -134,7 +190,10 @@ export async function saveOnline(
     };
     const res = await apiFetch<{ savedAt: string; revision: number }>('/me/backup', { token: await token(), method: 'PUT', body });
     store.set(LAST_KEY, res.savedAt);
+    store.set(LOCAL_AT_KEY, String(Date.now()));
     store.set(ERR_KEY, null);
+    const sum = backupChecksum(json);
+    store.set(SIG_KEY, sum ? `${res.revision}:${sum}` : null);
     setCloudBase(res.revision);
     return res.savedAt;
   } catch (err) {

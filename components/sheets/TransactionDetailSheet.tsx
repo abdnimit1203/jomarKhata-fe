@@ -266,7 +266,7 @@ export function TransactionDetailSheet({
                     {record.source === 'customer_collection'
                       ? 'টাকা পেলাম (বাকি আদায়)'
                       : record.source === 'supplier_payment'
-                        ? 'টাকা দিলাম (বাকি শোধ)'
+                        ? 'টাকা ফেরত দিলাম'
                         : record.direction === 'given'
                           ? 'বাকি দেওয়া'
                           : 'বাকি নেওয়া'}

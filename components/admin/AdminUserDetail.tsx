@@ -7,7 +7,7 @@
  */
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
-import { useFmtDate, useNum, useTr } from './i18n';
+import { useAgo, useFmtDate, useNum, useTr } from './i18n';
 import { DateInput } from '@/components/ui/DateInput';
 import { SimpleSelect } from '@/components/ui/select';
 import { formatBanglaNumber, formatTaka } from '@/lib/format';
@@ -45,6 +45,7 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
   const tr = useTr();
   const fd = useFmtDate();
   const num = useNum();
+  const ago = useAgo();
   const [d, setD] = useState<Detail | null>(() => adminPeek<Detail>(`/admin/users/${encodeURIComponent(accountId)}`));
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -171,8 +172,17 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
             </dd>
             <dt className="text-ink-muted">{tr("যোগ দিয়েছেন")}</dt>
             <dd>{fd(u.createdAt)}</dd>
-            <dt className="text-ink-muted">{tr("শেষ দেখা")}</dt>
-            <dd>{fd(u.lastSeenAt)}</dd>
+            <dt className="text-ink-muted">{tr("অ্যাপ খুলেছে")}</dt>
+            <dd>
+              {ago(u.lastSeenAt)} <span className="text-ink-muted">({fd(u.lastSeenAt)})</span>
+            </dd>
+            <dt className="text-ink-muted">{tr("শেষ এন্ট্রি")}</dt>
+            <dd>{u.activity ? `${ago(u.activity.dataAt)} · ${num(u.activity.entries)} ${tr('এন্ট্রি')}` : tr('অনলাইনে কপি নেই')}</dd>
+            <dt className="text-ink-muted">{tr("অনলাইনে রেখেছে")}</dt>
+            <dd>
+              {u.activity?.savedAt ? `${ago(u.activity.savedAt)} (${fd(u.activity.savedAt)})` : '—'}
+              {u.activity?.appVersion ? <span className="ml-1 text-xs text-ink-muted">v{u.activity.appVersion}</span> : null}
+            </dd>
           </dl>
           {/* one-tap contact */}
           <div className="flex flex-wrap gap-2 pt-2">

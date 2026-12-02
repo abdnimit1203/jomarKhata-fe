@@ -11,7 +11,7 @@ import { type AdminUserRow, UsersTable } from './AdminDashboard';
 import { DownloadButton } from './DownloadButton';
 import { csvDate, downloadCsv, fetchAllPages, fileDate } from './download';
 
-type Filter = 'all' | 'trial' | 'paid' | 'ending7' | 'ending30' | 'expired' | 'blocked';
+type Filter = 'all' | 'trial' | 'paid' | 'ending7' | 'ending30' | 'expired' | 'inactive7' | 'blocked';
 
 export function AdminUsers() {
   const tr = useTr();
@@ -79,6 +79,7 @@ export function AdminUsers() {
             { value: 'ending7', label: tr("৭ দিনে মেয়াদ শেষ হবে") },
             { value: 'ending30', label: tr("৩০ দিনে মেয়াদ শেষ হবে") },
             { value: 'expired', label: tr("মেয়াদ শেষ") },
+            { value: 'inactive7', label: tr("৭ দিন অ্যাপ খোলেনি") },
             { value: 'blocked', label: tr("বন্ধ") },
           ]}
           size="sm"
@@ -100,6 +101,10 @@ export function AdminUsers() {
               ['Days left', (u) => Math.max(0, u.subscription.daysLeft)],
               ['Last paid (৳)', (u) => u.lastPayment?.amount ?? ''],
               ['Last paid on', (u) => (u.lastPayment ? csvDate(u.lastPayment.at) : '')],
+              ['Last opened app', (u) => csvDate(u.lastSeenAt)],
+              ['Last entry', (u) => (u.activity?.dataAt ? csvDate(u.activity.dataAt) : '')],
+              ['Saved online', (u) => (u.activity?.savedAt ? csvDate(u.activity.savedAt) : '')],
+              ['Entries', (u) => u.activity?.entries ?? ''],
               ['Joined', (u) => csvDate(u.createdAt)],
               ['Referral code', (u) => u.referralCode],
             ]);

@@ -10,6 +10,7 @@ import { FeatureIcon, type FeatureTone } from '@/components/ui/FeatureIcon';
 import { useJomarkhata, type ActiveSheet } from '@/context/JomarkhataContext';
 import { formatBanglaNumber } from '@/lib/format';
 import { MORE_ITEMS } from './navigation';
+import { T } from '@/lib/terms';
 
 const QUICK_ACTIONS: Array<{ label: string; hint: string; icon: AppIconName; tone: FeatureTone; sheet: ActiveSheet }> = [
   { label: 'বিক্রি', hint: 'নতুন বিক্রি লিখুন', icon: 'sale', tone: 'green', sheet: { type: 'sale' } },
@@ -22,8 +23,8 @@ const QUICK_ACTIONS: Array<{ label: string; hint: string; icon: AppIconName; ton
     sheet: { type: 'due', defaultEntryType: 'customer_collection' },
   },
   {
-    label: 'বাকি শোধ',
-    hint: 'বাকির টাকা দিলাম',
+    label: T.payOff,
+    hint: 'সাপ্লায়ারকে টাকা দিলাম',
     icon: 'supplier-pay',
     tone: 'teal',
     sheet: { type: 'due', defaultEntryType: 'supplier_payment' },

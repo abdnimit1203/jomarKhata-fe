@@ -35,6 +35,7 @@ describe('Dashboard (S4)', () => {
   it('hero is compact: one cash figure, channel line and a পাওনা/দেনা row', () => {
     expect(dash).toMatch(/text-3xl font-bold/);
     expect(dash).not.toMatch(/sm:text-4xl/);
-    expect(dash).toMatch(/বাকি দেবেন/);
+    expect(dash).toMatch(/\{T\.payable\}/); // "ফেরত দেবেন" (owner, 2026-12-02)
+    expect(dash).not.toMatch(/বাকি দেবেন/);
   });
 });

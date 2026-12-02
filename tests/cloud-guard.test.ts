@@ -73,6 +73,56 @@ describe('saveOnline', () => {
   });
 });
 
+describe('less traffic (2026-12-02)', () => {
+  const file = (sum: string) => `{"format":"jomarkhata-backup","checksum":"${sum}","data":{}}`;
+  const A = 'a'.repeat(64);
+  const B = 'b'.repeat(64);
+
+  it('same khata as the last online copy → nothing is uploaded', async () => {
+    const cb = await load();
+    cb.setCloudBase(2);
+    const fetchMock = reply(200, { ok: true, savedAt: '2026-12-02T10:00:00.000Z', revision: 3 });
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await cb.saveOnlineIfChanged(async () => file(A), data)).toBe('2026-12-02T10:00:00.000Z');
+    expect(await cb.saveOnlineIfChanged(async () => file(A), data)).toBeNull(); // app reopened, no new entry
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await cb.saveOnlineIfChanged(async () => file(B), data)).not.toBeNull(); // new entry
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('after a restore / clear (new base) the same khata is uploaded again', async () => {
+    const cb = await load();
+    cb.setCloudBase(2);
+    const fetchMock = reply(200, { ok: true, savedAt: '2026-12-02T10:00:00.000Z', revision: 3 });
+    vi.stubGlobal('fetch', fetchMock);
+    await cb.saveOnlineIfChanged(async () => file(A), data);
+    cb.setCloudBase(null);
+    await cb.saveOnlineIfChanged(async () => file(A), data);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('auto uploads wait AUTO_GAP_MS after the last one', async () => {
+    const cb = await load();
+    expect(cb.autoUploadWaitMs()).toBe(0); // never uploaded
+    vi.stubGlobal('fetch', reply(200, { ok: true, savedAt: '2026-12-02T10:00:00.000Z', revision: 1 }));
+    await cb.saveOnline(async () => file(A), data);
+    const now = Date.now();
+    expect(cb.autoUploadWaitMs(now)).toBeGreaterThan(cb.AUTO_GAP_MS - 5_000);
+    expect(cb.autoUploadWaitMs(now + cb.AUTO_GAP_MS)).toBe(0);
+  });
+
+  it('reminder only when new entries have waited more than a day', async () => {
+    const cb = await load();
+    const now = Date.parse('2026-12-03T12:00:00.000Z');
+    const stats = { entries: 3, dataAt: '2026-12-02T09:00:00.000Z' };
+    expect(cb.cloudReminderDue(stats, '2026-12-01T08:00:00.000Z', now)).toBe(true); // saved 2+ days ago, entry after
+    expect(cb.cloudReminderDue(stats, '2026-12-02T10:00:00.000Z', now)).toBe(false); // entry already online
+    expect(cb.cloudReminderDue(stats, '2026-12-03T08:00:00.000Z', now)).toBe(false);
+    expect(cb.cloudReminderDue({ entries: 0, dataAt: null }, null, now)).toBe(false);
+    expect(cb.cloudReminderDue(stats, null, now)).toBe(true); // never saved from this phone
+  });
+});
+
 describe('phone vs other copy', () => {
   it('khataStats counts entries and finds the latest change', () => {
     expect(khataStats(data)).toEqual({ entries: 2, dataAt: '2026-12-01T11:00:00.000Z' });

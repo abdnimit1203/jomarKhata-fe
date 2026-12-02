@@ -1,12 +1,13 @@
 import React from 'react';
 import { formatTaka } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { T } from '@/lib/terms';
 
 export type FinancialState = 'receivable' | 'payable' | 'settled' | 'money_in' | 'money_out' | 'expense';
 
 const STATE: Record<FinancialState, { word: string; className: string; sign?: string }> = {
-  receivable: { word: 'বাকি পাবেন', className: 'text-success' },
-  payable: { word: 'বাকি দেবেন', className: 'text-danger' },
+  receivable: { word: T.receivable, className: 'text-success' },
+  payable: { word: T.payable, className: 'text-danger' },
   settled: { word: 'বাকি নেই', className: 'text-ink-muted' },
   money_in: { word: 'জমা', className: 'text-success', sign: '+' },
   money_out: { word: 'পরিশোধ', className: 'text-ink', sign: '−' },

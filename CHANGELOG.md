@@ -10,6 +10,14 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 - **Install card** (dashboard, settings): other Android browsers (Firefox, Mi Browser…, or Chrome after its prompt was used up) now show the ⋮ menu → "Install app / Add to Home screen" steps instead of hiding the card. Hidden inside Facebook's browser (the bar covers it).
 - Tests: `tests/pwa.test.ts` (+3).
 
+### Less online traffic, "last used" in admin, "ফেরত দেবেন", 2026-12-02
+- **Online copy uploads only when the khata changed** (`saveOnlineIfChanged` in `lib/cloudBackup.ts`). The backup file's checksum is stable for the same khata; this phone remembers `<revision>:<checksum>` of its last upload. Opening the app with no new entries now uploads nothing (before: the whole khata every time the app opened).
+- **Auto uploads at least 5 minutes apart** (`AUTO_GAP_MS`, `autoUploadWaitMs`); 20 quick entries = one or two uploads. When the app goes to the background a pending change is saved at once. Manual "অনলাইনে রাখুন" in settings is unchanged (always uploads).
+- **"নতুন হিসাব এখনো অনলাইনে রাখা হয়নি — এখন রাখুন"** bar when new entries have waited more than a day without going online (`cloudReminderDue`), shown even if auto backup is off; "ইন্টারনেট নেই" while offline. Writing entries offline is not affected.
+- **Admin "শেষ ব্যবহার"**: users list has a column (app opened X ago · N entries · last entry X ago), the user page shows অ্যাপ খুলেছে / শেষ এন্ট্রি / অনলাইনে রেখেছে (+ app version), new filter "৭ দিন অ্যাপ খোলেনি", CSV gets the same columns. `useAgo()` in `components/admin/i18n.ts`. Backend: `/me` records last seen at most hourly; entries / last entry come from the online copy.
+- **Wording (owner):** what the shop owes is "ফেরত দেবেন" (was "বাকি দেবেন"); paying a supplier is "টাকা ফেরত" (was "বাকি শোধ"); detail sheet / ledger say "টাকা ফেরত দিলাম". Hard-coded copies now read `T.payable` / `T.payOff` from `lib/terms.ts`. Colour unchanged (red). Note: the already-made videos still say "বাকি দেবেন".
+- Tests: `tests/cloud-guard.test.ts` (+4), dashboard / dues / navigation tests updated.
+
 ### "▶ ভিডিও" on each page, 2026-12-01
 - A white "▶ ভিডিও" pill in the top bar of a page that has its own tutorial video (sale, purchase, cash, dues, one customer, reports, stock, settings). Opens YouTube directly; hidden offline or when no video is set; pulses gently the first 3 times per page. One video per page.
 - Video list ("ভিডিও দেখে শিখুন") is grouped: "প্রথমে এটা দেখুন" on top, then শুরু করুন / প্রতিদিনের কাজ / বাকি / হিসাব দেখা / আরও ভিডিও. The group comes from the page; the admin never picks one.

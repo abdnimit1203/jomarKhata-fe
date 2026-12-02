@@ -192,6 +192,15 @@ const EN: Record<string, string> = {
   'অথবা': 'or',
   'Google দিয়ে লগইন': 'Continue with Google',
   'লগইন করা যায়নি।': 'Could not log in.',
+  // activity (2026-12-02)
+  'শেষ ব্যবহার': 'Last used',
+  'অ্যাপ খুলেছে': 'Opened app',
+  'শেষ এন্ট্রি': 'Last entry',
+  'অনলাইনে রেখেছে': 'Saved online',
+  'মোট এন্ট্রি': 'Entries',
+  'অনলাইনে কপি নেই': 'No online copy',
+  '৭ দিন অ্যাপ খোলেনি': 'Not opened for 7 days',
+  'এন্ট্রি': 'entries',
 };
 
 function read(): AdminLang {
@@ -241,6 +250,29 @@ export function useFmtDate() {
       return lang === 'en' ? s : s.replace(/\d/g, (c) => '০১২৩৪৫৬৭৮৯'[Number(c)]);
     },
     [lang],
+  );
+}
+
+/** "কতক্ষণ আগে" (owner, 2026-12-02): এইমাত্র / ৫ মিনিট আগে / ২ ঘণ্টা আগে / ৩ দিন আগে; older → dd/MM/yyyy. */
+export function useAgo() {
+  const lang = useAdminLang();
+  const fd = useFmtDate();
+  return useCallback(
+    (d: string | Date | null | undefined, now: number = Date.now()) => {
+      if (!d) return '—';
+      const t = new Date(d).getTime();
+      if (Number.isNaN(t)) return '—';
+      const min = Math.max(0, Math.floor((now - t) / 60_000));
+      const bn = (n: number) => (lang === 'en' ? String(n) : String(n).replace(/\d/g, (c) => '০১২৩৪৫৬৭৮৯'[Number(c)]));
+      if (min < 2) return lang === 'en' ? 'just now' : 'এইমাত্র';
+      if (min < 60) return lang === 'en' ? `${min} min ago` : `${bn(min)} মিনিট আগে`;
+      const h = Math.floor(min / 60);
+      if (h < 24) return lang === 'en' ? `${h} h ago` : `${bn(h)} ঘণ্টা আগে`;
+      const days = Math.floor(h / 24);
+      if (days <= 30) return lang === 'en' ? `${days} d ago` : `${bn(days)} দিন আগে`;
+      return fd(d);
+    },
+    [lang, fd],
   );
 }
 

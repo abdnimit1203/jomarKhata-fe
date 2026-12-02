@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { BACKUP_REMINDER_DAYS, needsBackupReminder } from '@/lib/backup-reminder';
+import { T } from '@/lib/terms';
 import { backupFileName } from '@/components/settings/BackupSection';
 import { InstallCard } from '@/components/pwa/PwaPrompts';
 import { TutorialCard } from '@/components/support/TutorialVideos';
@@ -149,7 +150,7 @@ export function DashboardView() {
               onClick={() => navigate('dues')}
               className="rounded-2xl bg-white/20 px-3 py-2 text-left transition-colors hover:bg-white/30"
             >
-              <p className="text-xs text-on-primary">বাকি দেবেন</p>
+              <p className="text-xs text-on-primary">{T.payable}</p>
               <p className="text-base font-bold tabular-nums">{mask(formatTaka(currentBalances.totalPayables))}</p>
             </button>
           </div>
@@ -201,7 +202,7 @@ export function DashboardView() {
               onClick: () => openSheet({ type: 'expense' }),
             },
             {
-              label: 'বাকি শোধ',
+              label: T.payOff,
               icon: 'supplier-pay' as AppIconName,
               tone: 'teal' as FeatureTone,
               onClick: () => openSheet({ type: 'due', defaultEntryType: 'supplier_payment' }),

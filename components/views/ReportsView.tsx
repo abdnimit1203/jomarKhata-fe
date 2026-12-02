@@ -382,7 +382,7 @@ export function ReportsView() {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-ink-muted">মোট বাকি দেবেন (সাপ্লায়ার)</span>
+                <span className="text-ink-muted">মোট ফেরত দেবেন (সাপ্লায়ার)</span>
                 <span className="font-bold tabular-nums text-primary-ink">
                   {formatTaka(currentBalances.totalPayables)}
                 </span>

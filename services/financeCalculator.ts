@@ -409,7 +409,7 @@ export function buildUnifiedLedger(
         sourceType: 'supplier_payment',
         sourceId: d.id,
         title: pName,
-        subtitle: `টাকা দিলাম (দেনা শোধ)${d.note ? ` · ${d.note}` : ''}`,
+        subtitle: `টাকা ফেরত দিলাম${d.note ? ` · ${d.note}` : ''}`,
         partyId: d.partyId,
         partyName: pName,
         amount: d.amount,
