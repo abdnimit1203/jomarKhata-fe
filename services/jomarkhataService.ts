@@ -96,6 +96,13 @@ export interface NewShopInput {
   openingBalances: ChannelOpeningBalances;
 }
 
+export interface TransferStockInput {
+  partyId: string;
+  items: Array<{ productId: string; qty: number }>;
+  note?: string;
+  date?: string;
+}
+
 /** Bangladesh mobile check lives in lib/phone (one rule everywhere); re-exported for older imports. */
 export { isValidBdMobile } from '@/lib/phone';
 const PHONE_ERROR = 'সঠিক মোবাইল নম্বর লিখুন — ১১ সংখ্যা, ০১ দিয়ে শুরু (যেমন ০১৭১২৩৪৫৬৭৮)।';
@@ -1033,13 +1040,15 @@ export const jomarkhataService = {
     });
   },
 
-  async adjustProductStock(productId: string, deltaQty: number, note?: string): Promise<void> {
+  /** `date` (ISO): the day it really happened, e.g. the brother took 6 yesterday. Default: now. */
+  async adjustProductStock(productId: string, deltaQty: number, note?: string, date?: string): Promise<void> {
     const db = getJomarkhataDb();
     if (!deltaQty || !Number.isFinite(deltaQty)) {
       throw new Error('সঠিক স্টক পরিমাণ লিখুন।');
     }
 
     const now = new Date().toISOString();
+    const when = date && !Number.isNaN(new Date(date).getTime()) ? date : now;
     await ledgerTransaction(db, [db.products, db.stockMovements, db.auditLogs, db.syncQueue], async () => {
       const prod = await db.products.get(productId);
       if (!prod) throw new Error('পণ্যটি খুঁজে পাওয়া যায়নি।');
@@ -1057,7 +1066,7 @@ export const jomarkhataService = {
         reason: actualDelta >= 0 ? 'manual_add' : 'manual_remove',
         sourceType: 'manual',
         note: note?.trim() || (actualDelta >= 0 ? 'স্টক যোগ' : 'স্টক সমন্বয়'),
-        date: now,
+        date: when,
         createdAt: now,
       };
       await db.stockMovements.add(sm);
@@ -1070,6 +1079,56 @@ export const jomarkhataService = {
         afterSnapshot: { stockQty: nextQty },
         reason: note?.trim() || null,
       });
+    });
+  },
+
+  /** Transfer stock to a party (e.g. another shop/brother) with 0 taka sale impact. */
+  async transferStock(input: TransferStockInput): Promise<void> {
+    const db = getJomarkhataDb();
+    if (!input.partyId) throw new Error('কার কাছে ট্রান্সফার করছেন, আগে বাছুন।');
+    const cleanItems = input.items.filter((i) => i.productId && i.qty > 0 && Number.isFinite(i.qty));
+    if (!cleanItems.length) throw new Error('অন্তত একটি পণ্য ও পরিমাণ লিখুন।');
+
+    const now = new Date().toISOString();
+    const when = input.date && !Number.isNaN(new Date(input.date).getTime()) ? input.date : now;
+
+    await ledgerTransaction(db, [db.products, db.parties, db.stockMovements, db.auditLogs, db.syncQueue], async () => {
+      const party = await db.parties.get(input.partyId);
+      if (!party || party.deletedAt) throw new Error('নির্বাচিত ব্যক্তি/পার্টি খুঁজে পাওয়া যায়নি।');
+
+      for (const item of cleanItems) {
+        const prod = await db.products.get(item.productId);
+        if (!prod) throw new Error('পণ্যটি খুঁজে পাওয়া যায়নি।');
+
+        // Keep AP-9 invariant: stockQty always equals Σ stockMovements (no clamping at 0).
+        const nextQty = prod.stockQty - item.qty;
+        await db.products.put({ ...prod, stockQty: nextQty, updatedAt: now });
+
+        const sm: StockMovement = {
+          id: generateId(),
+          productId: prod.id,
+          productName: prod.name,
+          deltaQty: -item.qty,
+          reason: 'transfer',
+          sourceType: 'manual',
+          partyId: party.id,
+          partyName: party.name,
+          unit: prod.unit,
+          note: input.note?.trim() || undefined,
+          date: when,
+          createdAt: now,
+        };
+        await db.stockMovements.add(sm);
+        await appendAuditLog(db, {
+          entityType: 'product',
+          entityId: prod.id,
+          action: 'edit',
+          summary: `${prod.name} ট্রান্সফার (${party.name}): ${prod.stockQty} → ${nextQty} ${prod.unit}`,
+          beforeSnapshot: { stockQty: prod.stockQty },
+          afterSnapshot: { stockQty: nextQty },
+          reason: input.note?.trim() || null,
+        });
+      }
     });
   },
 

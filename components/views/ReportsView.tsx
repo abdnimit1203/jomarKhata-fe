@@ -10,7 +10,7 @@ import {
   expenseBreakdown as expenseBreakdownOf,
   isWithinRange,
 } from '@/services/financeCalculator';
-import { downloadTextFile, formatBanglaNumber, formatTaka } from '@/lib/format';
+import { downloadTextFile, formatBanglaDateTime, formatBanglaNumber, formatTaka } from '@/lib/format';
 import { PeriodFilter, usePeriodFilter } from '@/components/ui/PeriodFilter';
 import { buildDailyRows, dailyReportHtml, dailyRowsCsv, printHtml } from '@/lib/dailyReport';
 import { OpeningCashCard } from '@/components/reports/OpeningCashCard';
@@ -391,6 +391,40 @@ export function ReportsView() {
           </div>
         </section>
       </div>
+
+      {/* 4. Stock Transfer History (if any) */}
+      {(() => {
+        const transfers = (data.stockMovements ?? [])
+          .filter((m) => m.reason === 'transfer' && isWithinRange(m.date, pf.range))
+          .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+        if (transfers.length === 0) return null;
+        return (
+          <section className="rounded-3xl bg-white p-5 shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-ink">পণ্য ট্রান্সফার ({formatBanglaNumber(transfers.length)})</h2>
+              <span className="text-xs text-ink-muted">টাকা ছাড়া স্টক থেকে দেওয়া</span>
+            </div>
+            <ul className="mt-3 space-y-2">
+              {transfers.slice(0, 20).map((m) => (
+                <li key={m.id} className="flex items-center justify-between gap-3 rounded-2xl bg-canvas px-3.5 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-ink">
+                      {m.productName} → {m.partyName || 'অজানা পার্টি'}
+                    </p>
+                    <p className="text-ink-muted">
+                      {formatBanglaDateTime(m.date)}
+                      {m.note ? ` · ${m.note}` : ''}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-sm font-bold text-primary-ink tabular-nums">
+                    {formatBanglaNumber(Math.abs(m.deltaQty))} {m.unit || 'টি'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
     </div>
   );
 }

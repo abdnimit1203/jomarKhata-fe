@@ -4,8 +4,9 @@
  * The PDF is the phone's own "Save as PDF" from a print-ready page (no library, works offline).
  */
 import { openingBalancesAt, type DateRange } from '@/services/financeCalculator';
-import { formatBanglaDate, formatTaka, getLocalDateKey } from '@/lib/format';
+import { formatBanglaDate, formatBanglaDateTime, formatBanglaNumber, formatTaka, getLocalDateKey } from '@/lib/format';
 import type { AppDataSnapshot } from '@/services/jomarkhataService';
+import type { UnifiedLedgerItem } from '@/types/domain';
 
 export interface DailyRow {
   key: string;
@@ -116,6 +117,34 @@ export function printHtml(html: string): void {
     frame.contentWindow?.print();
     setTimeout(() => frame.remove(), 60_000);
   }, 300);
+}
+
+export function ledgerReportHtml(shopName: string, periodLabel: string, items: UnifiedLedgerItem[]): string {
+  const body = items
+    .map((item) => {
+      const amountText =
+        item.sourceType === 'transfer'
+          ? `${formatBanglaNumber(item.qty ?? 0)} ${item.unit || 'টি'}`
+          : formatTaka(item.amount);
+      return `<tr><td>${esc(formatBanglaDateTime(item.date))}</td><td>${esc(item.title)}</td><td>${esc(item.subtitle)}</td><td>${esc(item.badgeText ?? '')}</td><td>${esc(amountText)}</td></tr>`;
+    })
+    .join('');
+
+  return `<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>${esc(shopName)} - লেনদেন</title>
+<style>
+@page{size:A4;margin:12mm}
+body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;color:#111;margin:0}
+h1{font-size:18px;margin:0}p{margin:2px 0 10px;font-size:12px;color:#444}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th,td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}
+th{background:#e8f3ee}
+td:last-child,th:last-child{text-align:right;white-space:nowrap}
+</style></head><body>
+<h1>${esc(shopName)}: সব লেনদেন</h1>
+<p>সময়: ${esc(periodLabel)} · মোট: ${esc(formatBanglaNumber(items.length))} টি · তৈরি: ${esc(formatBanglaDate(new Date().toISOString()))} · জমারখাতা</p>
+<table><thead><tr><th>তারিখ ও সময়</th><th>নাম / শিরোনাম</th><th>বিবরণ</th><th>ধরন / মাধ্যম</th><th>পরিমাণ / টাকা</th></tr></thead>
+<tbody>${body || '<tr><td colspan="5" style="text-align:center">কোনো লেনদেন নেই</td></tr>'}</tbody>
+</table></body></html>`;
 }
 
 export function dailyRowsCsv(rows: DailyRow[]): string {

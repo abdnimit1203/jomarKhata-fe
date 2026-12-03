@@ -38,7 +38,8 @@ export type StockMovementReason =
   | 'edit_adjustment'
   | 'void_reversal'
   | 'manual_add'
-  | 'manual_remove';
+  | 'manual_remove'
+  | 'transfer';
 
 export type AuditAction = 'create' | 'edit' | 'void' | 'reversal';
 
@@ -267,6 +268,9 @@ export interface StockMovement {
   reason: StockMovementReason;
   sourceType: 'sale' | 'purchase' | 'manual';
   sourceId?: string | null;
+  partyId?: string | null;
+  partyName?: string;
+  unit?: string;
   note?: string;
   date: string;
   createdAt: string;
@@ -391,7 +395,7 @@ export interface HonestProfitSummary {
 
 export interface UnifiedLedgerItem {
   id: string;
-  sourceType: 'sale' | 'purchase' | 'customer_collection' | 'supplier_payment' | 'manual_due' | 'expense';
+  sourceType: 'sale' | 'purchase' | 'customer_collection' | 'supplier_payment' | 'manual_due' | 'expense' | 'transfer';
   sourceId: string;
   title: string;
   subtitle: string;
@@ -405,6 +409,9 @@ export interface UnifiedLedgerItem {
   status: RecordStatus;
   date: string;
   badgeText?: string;
+  /** For stock transfer rows (qty + unit instead of taka). */
+  qty?: number;
+  unit?: string;
 }
 
 export interface DailyFlowPoint {

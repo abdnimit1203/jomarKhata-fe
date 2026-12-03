@@ -39,7 +39,8 @@ import { openBugReport } from "@/components/support/BugReport";
 import { useJomarkhata } from "@/context/JomarkhataContext";
 import { NumericInput } from "@/components/ui/NumericInput";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { CloudConflictError, saveOnline } from "@/lib/cloudBackup";
+import { CloudConflictError, cloudBase, resolveAutoConflict, saveOnline } from "@/lib/cloudBackup";
+import { khataStats } from "@/lib/khataStats";
 import { formatBanglaNumber, parseNumericInput } from "@/lib/format";
 import type { BusinessProfile } from "@/types/domain";
 import { PhoneInput } from "@/components/ui/PhoneInput";
@@ -242,13 +243,20 @@ export function SettingsView() {
     if (mode !== "real" || !data) return finishLogout();
     setLogoutBusy(true);
     try {
-      await saveOnline(() => actions.buildCloudBackupJson(), data);
+      try {
+        await saveOnline(() => actions.buildCloudBackupJson(), data);
+      } catch (err) {
+        // same rule as the auto save (owner, 2026-12-03): this phone's khata goes online unless the
+        // online one is bigger (then it is never wiped and logout stops with the message below)
+        if (!(err instanceof CloudConflictError) || resolveAutoConflict(err.cloud, cloudBase(), khataStats(data).entries).kind === "keep_online") throw err;
+        await saveOnline(() => actions.buildCloudBackupJson(), data, { force: true });
+      }
       await finishLogout();
     } catch (err) {
       setConfirmLogout(false);
       setLogoutFailed(
         err instanceof CloudConflictError
-          ? "অনলাইনে অন্য ফোন থেকে রাখা নতুন খাতা আছে, তাই এই ফোনের খাতা অনলাইনে রাখা হয়নি।"
+          ? "অনলাইনে এই ফোনের চেয়ে বেশি হিসাব আছে, তাই এই ফোনের খাতা দিয়ে সেটা মুছে দেওয়া হয়নি। সেটিংস → ব্যাকআপ থেকে কোনটা রাখবেন বাছুন।"
           : `খাতা অনলাইনে রাখা যায়নি (${err instanceof Error ? err.message : "জানা নেই"}).`,
       );
     } finally {
@@ -316,6 +324,7 @@ export function SettingsView() {
       </SettingsGroup>
 
       <SettingsGroup
+        name="backup"
         title="ব্যাকআপ"
         hint="অনলাইনে রাখা, ফাইল নামানো, ফেরত আনা"
         icon={<DatabaseBackup className="h-5 w-5" />}

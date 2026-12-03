@@ -163,6 +163,11 @@ export function DuesView() {
       label: `${BANGLA_MONTHS[g.month]} ${toBanglaDigits(g.year)}`,
     }));
 
+    const r = range === 'month' ? monthRange(picked) : null;
+    const partyTransfers = (data.stockMovements ?? [])
+      .filter((m) => m.reason === 'transfer' && m.partyId === selectedParty.id && (!r || isWithinRange(m.date, r)))
+      .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+
     const action = (label: string, Icon: React.ComponentType<{ className?: string }>, onClick: () => void, disabled = false) => (
       <button type="button" onClick={onClick} disabled={disabled} className="flex flex-col items-center gap-1 disabled:opacity-40">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-primary-ink shadow-card">
@@ -252,6 +257,31 @@ export function DuesView() {
         </div>
 
         {/* Timeline grouped by month: what happened, and where the balance stood after it */}
+        {partyTransfers.length > 0 && (
+          <section className="rounded-3xl bg-white p-4 shadow-card">
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-ink">পণ্য ট্রান্সফার ({formatBanglaNumber(partyTransfers.length)})</h3>
+              <span className="text-xs text-ink-muted">টাকা ছাড়া মাল দেওয়া</span>
+            </div>
+            <ul className="space-y-1.5">
+              {partyTransfers.map((m) => (
+                <li key={m.id} className="flex items-center justify-between gap-2 rounded-2xl bg-canvas px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-ink">{m.productName}</p>
+                    <p className="text-ink-muted">
+                      {formatBanglaDateTime(m.date)}
+                      {m.note ? ` · ${m.note}` : ''}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-bold text-primary-ink tabular-nums">
+                    {formatBanglaNumber(Math.abs(m.deltaQty))} {m.unit || 'টি'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {partyRows.length === 0 ? (
           <p className="rounded-3xl bg-white py-10 text-center text-sm text-ink-muted shadow-card">এই সময়ে কোনো লেনদেন নেই।</p>
         ) : (

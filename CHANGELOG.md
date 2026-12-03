@@ -2,6 +2,33 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Stock transfer (0-taka), gas/pharmacy categories & business types, Ledger PDF download, 2026-12-03
+- **Stock transfer (`transfer`):** `SaleFormSheet` now has a 3rd option **পণ্য ট্রান্সফার (টাকা ছাড়া)** for giving stock to another party/shop (e.g. a brother's shop) without creating a 0-taka sale or affecting cash/dues (`transferStock` in `services/jomarkhataService.ts`, `recordStockTransfer` in `context/JomarkhataContext.tsx`, `reason: 'transfer'` with `partyId`/`partyName` on `StockMovement`).
+- **Transfer histories everywhere:** shown in product `StockHistorySheet` (`lib/stockHistory.ts`, `ProductAndPartySheets.tsx`), on the party's page in `DuesView.tsx`, in `ReportsView.tsx`, and as a dedicated **ট্রান্সফার** filter chip in `LedgerView.tsx` (`buildUnifiedLedger` in `services/financeCalculator.ts`).
+- **Ledger PDF download:** `LedgerView.tsx` now has a **পিডিএফ ডাউনলোড** button (`ledgerReportHtml` + `printHtml` in `lib/dailyReport.ts`) exporting the filtered day/month/type list.
+- **Categories, units & business types:** added `গ্যাস সিলিন্ডার ও এলপিজি`, `ওষুধ ও ফার্মেসি` (`PRODUCT_CATEGORIES`), `সিলিন্ডার`, `পাতা` (`PRODUCT_UNITS` in `lib/format.ts`), and `গ্যাস সিলিন্ডার দোকান`, `ফার্মেসি / ওষুধের দোকান` (`BUSINESS_TYPES` in `ShopSetupScreen.tsx`).
+- **Tests:** added `tests/transfer.test.ts` (40 test files, 355 tests passing).
+
+### One phone at a time: no more "দেখুন ও ঠিক করুন" dead end, 2026-12-03
+- **Problem (owner's screenshot):** the yellow bar "অনলাইনে অন্য ফোন থেকে রাখা নতুন খাতা আছে। এই ফোনের খাতা এখন অনলাইনে রাখা হচ্ছে না।" showed for people who never used a second phone (any phone that lost its "last synced" mark: khata cleared, file restore, browser storage wiped), it stopped online saving, and its button only opened Settings with the backup group folded — nowhere to act.
+- **Now (owner's rule: one phone at a time, just warn):** when the online copy moved on, **this phone's khata is saved online anyway** (the server keeps the replaced copy as `previous`). If this phone had synced before (so another phone/browser really saved in between) a small closable note says "⚠️ আপনার খাতা অন্য একটা ফোন বা ব্রাউজারেও খোলা হয়েছিল। এই ফোনের হিসাব অনলাইনে রাখা হলো। একসাথে দুই ফোনে খাতা চালাবেন না।" A phone that never synced here gets no note.
+- **Only exception:** the online khata has MORE entries than this phone (e.g. a new phone that started empty) → it is never wiped automatically; the bar's "কোন খাতা রাখবেন — বাছুন" opens Settings with **ব্যাকআপ unfolded and scrolled to**, where the choice now shows right away. Logout follows the same rule.
+- **"নতুন হিসাব এখনো অনলাইনে রাখা হয়নি" bar that never went away:** it only remembered uploads, so after a pull / restore from online, or when the khata already equalled the online copy, it stayed — and "এখন রাখুন" found nothing to send and said nothing. Now the phone remembers when it was last **known in sync** (`lastInSyncAt`: upload, "nothing new" check, pull/restore; phone clock), and the button always answers: "খাতা অনলাইনে রাখা হয়েছে ✓" / "সব হিসাব আগেই অনলাইনে আছে ✓" / "অনলাইনে রাখা যায়নি…". It also waits for a background check instead of silently doing nothing.
+- `resolveAutoConflict` in `lib/cloudBackup.ts`; `requestSettingsGroup` in `SettingsGroup.tsx`. Tests: `tests/one-phone-warning.test.ts` (8).
+
+### Admin settings: delete asks "হ্যাঁ / না" first, 2026-12-03
+- **সেটিংস → প্ল্যান, ভিডিও, QR ছবি:** the delete button used to remove at once. Now it opens a dialog "মুছে ফেলবেন?" with **হ্যাঁ, মুছুন / না**. Plans and videos still change on the server only after that box's Save; the QR image is deleted right away, and the dialog says so.
+- **Tutorial video boxes are numbered and coloured:** a round number (১, ২, ৩…) shows the order, and each box gets its own light colour with a coloured left edge (blue, green, orange, purple, teal, gold, red, sky, then repeats), so it is easy to tell the boxes apart. The white fields stand out on the colour.
+- **Same video link twice:** the video box warns "এই লিংক আরেকটা ভিডিওতেও আছে". The landing page and the app's video list no longer use the link alone as the React key (a repeated link gave a "two children with the same key" console error).
+- Test: `tests/admin-tools.test.ts` (+1).
+
+### Purchase/sale "কীভাবে লিখবেন?" cards, new product from the purchase, stock history by date, 2026-12-03
+- **(f) Mode switch people can see:** the pill track "সহজ কেনা | স্টকে পণ্য কেনা" (and "সহজ বিক্রি (দ্রুত) | পণ্য থেকে বিক্রি") looked like two words, so shopkeepers didn't know it was a switch. Now two big cards under "কীভাবে লিখবেন?": **শুধু টাকা** (মোট কত টাকার মাল/বিক্রি) and **পণ্য ধরে** (কোন মাল কয়টা — স্টক বাড়বে/কমবে), with a ✓ on the chosen one (`components/ui/EntryModeCards.tsx`). A new entry starts on "শুধু টাকা" when the shop has no products, otherwise on what this phone used last time.
+- **(e) New product right inside the purchase:** under the product list, "➕ “<search>” নতুন পণ্য হিসেবে যোগ করুন" opens a small form (name, unit, buy price, sell price optional). The product is made with **stock 0** and put in the cart with qty 1, so the purchase adds the stock once. Same name twice is refused. Works offline.
+- **Stock history by date:** each product card on the stock page has **ইতিহাস**: when it was bought, sold, added or taken out by hand, newest first (dd/MM/yyyy), with totals মোট কেনা / মোট বিক্রি / হাতে যোগ / বিক্রি ছাড়া বাদ (`lib/stockHistory.ts`, `StockHistorySheet`).
+- **স্টক যোগ / কমান** now has a **date** (e.g. the brother took 6 yesterday) and ready reasons (নিজে / পরিবার নিল, অন্যকে দিলাম, নষ্ট / মেয়াদ শেষ, হারিয়ে গেছে …), plus the hint "টাকা পাবেন? তাহলে বিক্রি হিসেবে লিখুন". Service `adjustProductStock(id, delta, note, date?)`.
+- Plan: `../docs/plans/DEVICE_ONBOARDING_PURCHASE_PLAN.md` (e, f). Tests: `tests/purchase-entry.test.ts` (6).
+
 ### Admin: which device opened the app, 2026-12-03
 - **User page → "ডিভাইস":** the last 5 devices the app was opened on, newest first, e.g. "Android 14 · RMX3830 · Chrome" + **অ্যাপ** (installed) / **ব্রাউজার** chip + "X আগে".
 - The app sends a small description with `GET /me` (`lib/device.ts` → `getDeviceInfo`). Chrome hides the phone model in its user-agent ("Android 10; K"), so the real model and Android version come from client hints (`navigator.userAgentData`); Samsung Internet / Facebook still show it in the user-agent; iPhone and Firefox show only the platform.

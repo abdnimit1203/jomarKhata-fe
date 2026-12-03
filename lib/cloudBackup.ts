@@ -50,6 +50,16 @@ const ERR_KEY = 'jk_cloud_error';
 const SIG_KEY = 'jk_cloud_sig';
 /** This phone's clock when the last upload finished (for the gap between auto uploads). */
 const LOCAL_AT_KEY = 'jk_cloud_local_at';
+/**
+ * This phone's clock when its khata was last KNOWN to equal the online copy: after an upload, after
+ * an auto check found nothing new, after a pull / restore from online (owner, 2026-12-03: the
+ * "এখনো অনলাইনে রাখা হয়নি" bar stayed after syncing, because only uploads were remembered).
+ * Phone clock, like the entries' times, so a phone clock ahead of the server can't keep the bar up.
+ */
+const IN_SYNC_AT_KEY = 'jk_cloud_in_sync_at';
+function markInSyncNow() {
+  store.set(IN_SYNC_AT_KEY, new Date().toISOString());
+}
 
 /** Auto uploads at least this far apart. */
 export const AUTO_GAP_MS = 5 * 60_000;
@@ -146,7 +156,10 @@ export async function saveOnlineIfChanged(buildJson: () => Promise<string>, data
   const json = await buildJson();
   const sum = backupChecksum(json);
   const base = cloudBase();
-  if (sum && base !== null && store.get(SIG_KEY) === `${base}:${sum}`) return null;
+  if (sum && base !== null && store.get(SIG_KEY) === `${base}:${sum}`) {
+    markInSyncNow(); // already online: nothing to send
+    return null;
+  }
   return upload(json, data, {});
 }
 
@@ -157,8 +170,26 @@ export async function saveOnlineIfChanged(buildJson: () => Promise<string>, data
  */
 export function markInSync(revision: number, json: string) {
   setCloudBase(revision);
+  markInSyncNow();
   const sum = backupChecksum(json);
   store.set(SIG_KEY, sum ? `${revision}:${sum}` : null);
+}
+
+/**
+ * Auto save was refused (409: the online copy isn't the one this phone last saw). Owner, 2026-12-03:
+ * one phone at a time; don't block, don't ask — this phone's khata goes online, plus a short warning.
+ * - `overwrite`: save this phone's khata anyway (the server keeps the replaced one as `previous`).
+ *   `warn` = the online copy really came from another phone (this phone had synced before and the
+ *   online copy moved on). A phone that never synced here (base null: fresh login, storage wiped,
+ *   file restore) is the same owner's own older copy, so no "another phone" warning.
+ * - `keep_online`: the online khata has MORE entries than this phone (e.g. a new phone that started
+ *   empty) → never wipe it automatically; the owner decides in settings.
+ */
+export type ConflictAction = { kind: 'overwrite'; warn: boolean } | { kind: 'keep_online' };
+
+export function resolveAutoConflict(cloud: CloudMeta, base: number | null, phoneEntries: number): ConflictAction {
+  if (typeof cloud.entries === 'number' && cloud.entries > phoneEntries) return { kind: 'keep_online' };
+  return { kind: 'overwrite', warn: base !== null };
 }
 
 export type PullDecision = 'pull' | 'none' | 'both_changed';
@@ -242,6 +273,7 @@ async function upload(json: string, data: AppDataSnapshot, opts: { force?: boole
     const res = await apiFetch<{ savedAt: string; revision: number }>('/me/backup', { token: await token(), method: 'PUT', body });
     store.set(LAST_KEY, res.savedAt);
     store.set(LOCAL_AT_KEY, String(Date.now()));
+    markInSyncNow();
     store.set(ERR_KEY, null);
     const sum = backupChecksum(json);
     store.set(SIG_KEY, sum ? `${res.revision}:${sum}` : null);
@@ -290,4 +322,11 @@ export function lastCloudBackupAt(): string | null {
   } catch {
     return null;
   }
+}
+/** For the reminder bar: when this phone was last known in sync with the online copy (phone clock). */
+export function lastInSyncAt(): string | null {
+  const a = store.get(IN_SYNC_AT_KEY);
+  const b = store.get(LAST_KEY); // phones updated before this key existed
+  if (!a || !b) return a ?? b ?? null;
+  return Date.parse(a) >= Date.parse(b) ? a : b;
 }

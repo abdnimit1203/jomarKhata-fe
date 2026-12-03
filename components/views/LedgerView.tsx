@@ -1,13 +1,17 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, BookText, Receipt, Search } from 'lucide-react';
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, BookText, FileText, Receipt, Search } from 'lucide-react';
 import { ShowMore, usePaged } from '@/components/ui/ShowMore';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { EmptyState } from '@/components/ui/StateBlocks';
 import { buildUnifiedLedger, isWithinRange } from '@/services/financeCalculator';
 import { PeriodFilter, usePeriodFilter } from '@/components/ui/PeriodFilter';
+import { ledgerReportHtml, printHtml } from '@/lib/dailyReport';
+import { monthLabel } from '@/lib/months';
 import {
+  formatBanglaDate,
+  formatBanglaNumber,
   formatBanglaTime,
   formatTaka,
   getRelativeDateGroupLabel,
@@ -17,7 +21,7 @@ import type { PaymentChannel, UnifiedLedgerItem } from '@/types/domain';
 import { SimpleSelect } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented';
 
-type LedgerFilter = 'all' | 'sale' | 'settlement' | 'purchase' | 'expense';
+type LedgerFilter = 'all' | 'sale' | 'settlement' | 'purchase' | 'expense' | 'transfer';
 
 export function LedgerView() {
   const { data, openSheet } = useJomarkhata();
@@ -37,7 +41,8 @@ export function LedgerView() {
       data.purchases,
       data.dueTransactions,
       data.expenses,
-      data.parties
+      data.parties,
+      data.stockMovements
     );
 
     const q = search.trim().toLowerCase();
@@ -47,6 +52,7 @@ export function LedgerView() {
       if (filter === 'sale' && item.sourceType !== 'sale') return false;
       if (filter === 'purchase' && item.sourceType !== 'purchase') return false;
       if (filter === 'expense' && item.sourceType !== 'expense') return false;
+      if (filter === 'transfer' && item.sourceType !== 'transfer') return false;
       if (
         filter === 'settlement' &&
         item.sourceType !== 'customer_collection' &&
@@ -89,13 +95,33 @@ export function LedgerView() {
 
   if (!data) return null;
 
+  const periodText =
+    pf.period === 'today'
+      ? 'আজ'
+      : pf.period === 'all'
+        ? 'সব সময়'
+        : pf.pickMode === 'days'
+          ? `${formatBanglaDate(pf.from)} থেকে ${formatBanglaDate(pf.to)}`
+          : monthLabel(pf.picked);
+
   return (
     <div className="mx-auto max-w-5xl space-y-4 pb-6">
-      <div>
-        <h1 className="text-xl font-bold text-ink">সব লেনদেন</h1>
-        <p className="text-xs text-ink-muted">
-          যেকোনো লেনদেনে ট্যাপ করে সংশোধন, বাতিল বা পরিবর্তনের ইতিহাস দেখুন
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-ink">সব লেনদেন</h1>
+          <p className="text-xs text-ink-muted">
+            যেকোনো লেনদেনে ট্যাপ করে সংশোধন, বাতিল বা পরিবর্তনের ইতিহাস দেখুন
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => printHtml(ledgerReportHtml(data.businessProfile.shopName, periodText, filtered))}
+          disabled={filtered.length === 0}
+          className="inline-flex h-10 items-center gap-1.5 rounded-2xl border border-border-strong bg-white px-3.5 text-xs font-semibold text-ink shadow-card hover:bg-surface-muted disabled:opacity-50"
+        >
+          <FileText className="h-4 w-4 text-primary-ink" />
+          <span>পিডিএফ ডাউনলোড</span>
+        </button>
       </div>
 
       <PeriodFilter state={pf} />
@@ -113,6 +139,7 @@ export function LedgerView() {
           { value: 'settlement', label: 'আদায় / পরিশোধ' },
           { value: 'purchase', label: 'কেনা' },
           { value: 'expense', label: 'খরচ' },
+          { value: 'transfer', label: 'ট্রান্সফার' },
         ]}
       />
 
@@ -165,6 +192,7 @@ export function LedgerView() {
               <h2 className="px-1 text-xs font-semibold text-ink-muted">{group.label}</h2>
               <div className="divide-y divide-border overflow-hidden rounded-3xl bg-white shadow-card">
                 {group.items.map((item) => {
+                  const isTransfer = item.sourceType === 'transfer';
                   const isPositive =
                     item.sourceType === 'sale' || item.sourceType === 'customer_collection';
                   const isVoided = item.status === 'voided';
@@ -177,34 +205,29 @@ export function LedgerView() {
                           ? 'expense'
                           : 'due_transaction';
 
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() =>
-                        openSheet({
-                          type: 'transaction_detail',
-                          sourceType: detailSourceType,
-                          sourceId: item.sourceId,
-                        })
-                      }
-                      className={`flex min-h-[68px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-canvas ${
-                        isVoided ? 'opacity-55' : ''
-                      }`}
-                    >
+                  const rowClass = `flex min-h-[68px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors ${
+                    isTransfer ? '' : 'hover:bg-canvas'
+                  } ${isVoided ? 'opacity-55' : ''}`;
+
+                  const rowContent = (
+                    <>
                       <span
                         className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
                           isPositive
                             ? 'bg-secondary text-primary-ink'
                             : item.sourceType === 'expense'
                               ? 'bg-danger-soft text-danger'
-                              : 'bg-warning-soft text-warning-ink'
+                              : isTransfer
+                                ? 'bg-surface-muted text-primary-ink'
+                                : 'bg-warning-soft text-warning-ink'
                         }`}
                       >
                         {isPositive ? (
                           <ArrowDownLeft className="h-5 w-5" />
                         ) : item.sourceType === 'expense' ? (
                           <Receipt className="h-5 w-5" />
+                        ) : isTransfer ? (
+                          <ArrowRightLeft className="h-5 w-5" />
                         ) : (
                           <ArrowUpRight className="h-5 w-5" />
                         )}
@@ -224,17 +247,44 @@ export function LedgerView() {
                           className={`text-sm font-bold tabular-nums ${
                             isVoided
                               ? 'line-through text-ink-subtle'
-                              : isPositive
+                              : isPositive || isTransfer
                                 ? 'text-primary-ink'
                                 : 'text-ink'
                           }`}
                         >
-                          {isPositive ? '+' : '-'} {formatTaka(item.amount)}
+                          {isTransfer
+                            ? `${formatBanglaNumber(item.qty ?? 0)} ${item.unit || 'টি'}`
+                            : `${isPositive ? '+' : '-'} ${formatTaka(item.amount)}`}
                         </p>
                         <p className="mt-0.5 text-xs text-ink-muted">
                           {isVoided ? 'বাতিলকৃত' : item.badgeText}
                         </p>
                       </div>
+                    </>
+                  );
+
+                  if (isTransfer) {
+                    return (
+                      <div key={item.id} className={rowClass}>
+                        {rowContent}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() =>
+                        openSheet({
+                          type: 'transaction_detail',
+                          sourceType: detailSourceType,
+                          sourceId: item.sourceId,
+                        })
+                      }
+                      className={rowClass}
+                    >
+                      {rowContent}
                     </button>
                   );
                 })}

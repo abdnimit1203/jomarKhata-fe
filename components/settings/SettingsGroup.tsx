@@ -5,7 +5,7 @@
  * ক্লিক করলে ওপেন হয়"). Header row: coloured icon, title, one-line hint, chevron. Each group keeps
  * its own tile colour so the page doesn't look the same everywhere.
  */
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 export type GroupTone =
@@ -21,7 +21,33 @@ const TONE: Record<GroupTone, { card: string; chip: string }> = {
   gold: { card: "bg-tile-gold-bg", chip: "bg-white text-tile-gold-fg" },
 };
 
+const OPEN_KEY = "jk_open_settings_group";
+
+/**
+ * Open a settings group from elsewhere (e.g. the cloud warning's button): call this, then navigate
+ * to settings. The group with that `name` opens and scrolls into view once, then the request is gone.
+ */
+export function requestSettingsGroup(name: string) {
+  try {
+    sessionStorage.setItem(OPEN_KEY, name);
+  } catch {
+    /* storage blocked: settings just opens closed */
+  }
+}
+
+function takeRequest(name?: string): boolean {
+  if (!name) return false;
+  try {
+    if (sessionStorage.getItem(OPEN_KEY) !== name) return false;
+    sessionStorage.removeItem(OPEN_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function SettingsGroup({
+  name,
   title,
   hint,
   icon,
@@ -29,6 +55,8 @@ export function SettingsGroup({
   defaultOpen = false,
   children,
 }: {
+  /** for requestSettingsGroup(name) */
+  name?: string;
   title: string;
   hint?: string;
   icon: React.ReactNode;
@@ -36,8 +64,14 @@ export function SettingsGroup({
   defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [requested] = useState(() => typeof window !== "undefined" && takeRequest(name));
+  const [open, setOpen] = useState(defaultOpen || requested);
   const id = useId();
+  useEffect(() => {
+    if (!requested) return;
+    const t = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    return () => window.clearTimeout(t);
+  }, [requested, id]);
   const t = TONE[tone];
   return (
     <section className={`rounded-2xl shadow-card ${t.card}`}>

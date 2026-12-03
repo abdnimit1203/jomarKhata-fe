@@ -12,34 +12,44 @@
  * - entries that have waited a day without going online show a small "এখন রাখুন" bar.
  */
 import { useEffect, useRef, useState } from 'react';
-import { CloudAlert, CloudUpload } from 'lucide-react';
+import { CloudAlert, CloudUpload, Smartphone, X } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import {
   CLOUD_BASE_EVENT,
   CloudConflictError,
   autoUploadWaitMs,
   cloudAutoEnabled,
+  cloudBase,
   cloudReminderDue,
-  lastCloudBackupAt,
+  lastInSyncAt,
   pullIfNewer,
+  resolveAutoConflict,
+  saveOnline,
   saveOnlineIfChanged,
 } from '@/lib/cloudBackup';
 import { khataStats } from '@/lib/khataStats';
+import { requestSettingsGroup } from '@/components/settings/SettingsGroup';
 
 const DELAY_MS = 20_000;
 
 export function CloudBackupRunner() {
-  const { data, mode, auth, actions, navigate, activeSheet } = useJomarkhata();
+  const { data, mode, auth, actions, navigate, activeSheet, showToast } = useJomarkhata();
   const sheetOpen = activeSheet.type !== 'none';
   const dirty = useRef(true); // first run after opening the app (skipped if nothing changed)
   const busy = useRef(false);
   const signedIn = auth.status === 'authenticated';
-  // Another phone saved a newer copy: stop auto-saving (it would be refused anyway) and tell the owner.
+  // The online khata has MORE entries than this phone (e.g. a new phone that started empty): stop
+  // auto-saving so it is never wiped, and send the owner to settings to choose.
   const [conflict, setConflict] = useState(false);
+  // Owner, 2026-12-03: otherwise no blocking — this phone's khata goes online, and if another
+  // phone/browser had saved in between, a short "use one phone at a time" note.
+  const [otherPhone, setOtherPhone] = useState(false);
   // Re-check the reminder after each attempt (it reads the last save time from storage).
   const [, setTick] = useState(0);
   const [saving, setSaving] = useState(false);
-  const runRef = useRef<(urgent: boolean) => Promise<void>>(async () => {});
+  /** What one save attempt did, so the "এখন রাখুন" button can say it (it used to stay silent). */
+  type RunResult = 'saved' | 'same' | 'skipped' | 'failed' | 'stopped';
+  const runRef = useRef<(urgent: boolean) => Promise<RunResult>>(async () => 'skipped');
 
   useEffect(() => {
     const clear = () => setConflict(false);
@@ -90,25 +100,43 @@ export function CloudBackupRunner() {
     if (!signedIn || mode !== 'real' || !data || conflict) return;
     let gapTimer: number | undefined;
     /** urgent = app is closing or the owner tapped "এখন রাখুন": skip the gap between uploads. */
-    const run = async (urgent: boolean) => {
-      if (!dirty.current || busy.current || !navigator.onLine || (!urgent && !cloudAutoEnabled())) return;
+    const run = async (urgent: boolean): Promise<RunResult> => {
+      if (!dirty.current || busy.current || !navigator.onLine || (!urgent && !cloudAutoEnabled())) return 'skipped';
       const wait = urgent ? 0 : autoUploadWaitMs();
       if (wait > 0) {
         window.clearTimeout(gapTimer);
         gapTimer = window.setTimeout(() => void run(false), wait);
-        return;
+        return 'skipped';
       }
       busy.current = true;
       dirty.current = false;
+      let result: RunResult = 'failed';
       try {
-        await saveOnlineIfChanged(() => actions.buildCloudBackupJson(), data);
+        result = (await saveOnlineIfChanged(() => actions.buildCloudBackupJson(), data)) === null ? 'same' : 'saved';
       } catch (err) {
-        if (err instanceof CloudConflictError) setConflict(true);
-        dirty.current = true; // try again later
+        if (err instanceof CloudConflictError) {
+          const action = resolveAutoConflict(err.cloud, cloudBase(), khataStats(data).entries);
+          if (action.kind === 'keep_online') {
+            setConflict(true);
+            dirty.current = true;
+            result = 'stopped';
+          } else {
+            try {
+              await saveOnline(() => actions.buildCloudBackupJson(), data, { force: true });
+              result = 'saved';
+              if (action.warn) setOtherPhone(true);
+            } catch {
+              dirty.current = true; // try again later
+            }
+          }
+        } else {
+          dirty.current = true; // try again later
+        }
       } finally {
         busy.current = false;
         setTick((n) => n + 1);
       }
+      return result;
     };
     runRef.current = run;
     const onOnline = () => void run(false);
@@ -129,26 +157,54 @@ export function CloudBackupRunner() {
       <div role="alert" className="fixed inset-x-3 bottom-20 z-40 mx-auto max-w-md rounded-2xl bg-warning-soft p-3 shadow-card lg:bottom-6">
         <p className="flex items-start gap-2 text-sm font-semibold text-warning-ink">
           <CloudAlert className="mt-0.5 h-5 w-5 shrink-0" />
-          <span>অনলাইনে অন্য ফোন থেকে রাখা নতুন খাতা আছে। এই ফোনের খাতা এখন অনলাইনে রাখা হচ্ছে না।</span>
+          <span>অনলাইনে এই ফোনের চেয়ে বেশি হিসাব আছে (অন্য ফোন থেকে রাখা)। তাই এই ফোনের খাতা দিয়ে সেটা মুছে দেওয়া হয়নি।</span>
         </p>
         <button
           type="button"
-          onClick={() => navigate('settings')}
+          onClick={() => {
+            requestSettingsGroup('backup'); // settings opens with "ব্যাকআপ" unfolded, scrolled to it
+            navigate('settings');
+          }}
           className="mt-2 h-10 w-full rounded-xl bg-warning-ink text-sm font-bold text-white"
         >
-          দেখুন ও ঠিক করুন
+          কোন খাতা রাখবেন — বাছুন
         </button>
       </div>
     );
   }
 
-  if (!signedIn || mode !== 'real' || !data || !cloudReminderDue(khataStats(data), lastCloudBackupAt())) return null;
+  if (otherPhone) {
+    return (
+      <div role="status" className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-md items-start gap-2 rounded-2xl bg-warning-soft p-3 shadow-card lg:bottom-6">
+        <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-warning-ink" />
+        <p className="flex-1 text-sm font-semibold text-warning-ink">
+          ⚠️ আপনার খাতা অন্য একটা ফোন বা ব্রাউজারেও খোলা হয়েছিল। এই ফোনের হিসাব অনলাইনে রাখা হলো। একসাথে দুই ফোনে খাতা চালাবেন না।
+        </p>
+        <button
+          type="button"
+          aria-label="বন্ধ করুন"
+          onClick={() => setOtherPhone(false)}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-warning-ink"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
+
+  if (!signedIn || mode !== 'real' || !data || !cloudReminderDue(khataStats(data), lastInSyncAt())) return null;
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
   const save = async () => {
     setSaving(true);
     dirty.current = true;
-    await runRef.current(true);
+    // a background check may be running: wait for it (up to ~10 s) instead of doing nothing
+    for (let i = 0; i < 20 && busy.current; i++) await new Promise((r) => window.setTimeout(r, 500));
+    const result = await runRef.current(true);
     setSaving(false);
+    if (result === 'saved') showToast('খাতা অনলাইনে রাখা হয়েছে ✓');
+    else if (result === 'same') showToast('সব হিসাব আগেই অনলাইনে আছে ✓');
+    else if (result === 'failed') showToast('অনলাইনে রাখা যায়নি। নেট দেখে আবার চাপুন।', 'error');
+    else if (result === 'skipped') showToast('একটু পরে আবার চাপুন।', 'info');
   };
   return (
     <div role="status" className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-secondary p-3 shadow-card lg:bottom-6">

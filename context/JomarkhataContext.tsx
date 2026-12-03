@@ -24,6 +24,7 @@ import {
   type NewShopInput,
   type StartupPhase,
   type StartupState,
+  type TransferStockInput,
 } from '@/services/jomarkhataService';
 import { computeCurrentBalances } from '@/services/financeCalculator';
 import type {
@@ -62,6 +63,7 @@ export type ActiveSheet =
   | { type: 'expense'; editExpense?: ExpenseRecord | null; returnTo?: ActiveSheet }
   | { type: 'product'; editProduct?: Product | null }
   | { type: 'stock_adjust'; product: Product }
+  | { type: 'stock_history'; product: Product }
   | { type: 'party'; defaultRole?: PartyRole; editParty?: Party | null }
   | { type: 'quick_add' }
   | { type: 'sync_status' }
@@ -159,7 +161,8 @@ interface JomarkhataContextValue {
         lowStockThreshold: number;
       }
     ) => Promise<void>;
-    adjustProductStock: (productId: string, deltaQty: number, note?: string) => Promise<void>;
+    adjustProductStock: (productId: string, deltaQty: number, note?: string, date?: string) => Promise<void>;
+    recordStockTransfer: (input: TransferStockInput) => Promise<void>;
     adjustOpeningBalance: (channel: PaymentChannel, actual: number, note?: string) => Promise<number>;
     createSale: (input: CreateSaleInput) => Promise<SaleRecord>;
     editSale: (saleId: string, input: CreateSaleInput, reason?: string) => Promise<SaleRecord>;
@@ -560,7 +563,8 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
         (channel: PaymentChannel, actual: number, note?: string) => svc.adjustOpeningBalance(channel, actual, note),
         (delta) => (delta === 0 ? 'হিসাব আগেই মিলে আছে।' : 'শুরুর হিসাব ঠিক করা হয়েছে। আজ থেকে এই অংক ধরে চলবে।')
       ),
-      adjustProductStock: save(async (id: string, delta: number, note?: string) => { await svc.adjustProductStock(id, delta, note); }, () => 'স্টক হালনাগাদ করা হয়েছে।'),
+      adjustProductStock: save(async (id: string, delta: number, note?: string, date?: string) => { await svc.adjustProductStock(id, delta, note, date); }, () => 'স্টক হালনাগাদ করা হয়েছে।'),
+      recordStockTransfer: save(async (input: TransferStockInput) => { await svc.transferStock(input); }, () => 'পণ্য ট্রান্সফার সংরক্ষণ হয়েছে।'),
       createSale: save((input: CreateSaleInput) => svc.createSale(input), (s) => `বিক্রি ${s.invoiceNo} সংরক্ষণ হয়েছে।`),
       editSale: save((id: string, input: CreateSaleInput, reason?: string) => svc.editSale(id, input, reason), (s) => `বিক্রি ${s.invoiceNo} সংশোধন হয়েছে।`),
       voidSale: save(async (id: string, reason?: string) => { await svc.voidSale(id, reason); }, () => 'বিক্রি বাতিল করা হয়েছে এবং ব্যালেন্স সমন্বয় হয়েছে।', 'info'),

@@ -50,8 +50,8 @@ export function TutorialList() {
         return (
           <section key={g} className="space-y-2">
             <h3 className="px-1 text-sm font-extrabold text-ink-muted">{GROUP_TITLE[g]}</h3>
-            {vs.map((v) => (
-              <VideoRow key={v.url} v={v} n={++n} />
+            {vs.map((v, i) => (
+              <VideoRow key={`${i}-${v.url}`} v={v} n={++n} />
             ))}
           </section>
         );

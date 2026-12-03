@@ -11,7 +11,26 @@ import { PLACE_LABEL, VIDEO_PLACES } from '@/lib/videoPlaces';
 import { AdminSkeleton } from './AdminShell';
 import { adminFetch } from './adminApi';
 import { uploadPaymentQr, uploadsConfigured } from '@/lib/upload';
-import { useTr } from './i18n';
+import { useNum, useTr } from './i18n';
+
+/**
+ * Video boxes (owner, 2026-12-03): each gets its own light colour + a number (১, ২, ৩…) so the
+ * order and which box is which can be read at a glance. Full class names so Tailwind keeps them.
+ */
+const VIDEO_TINTS = [
+  { box: 'bg-tile-blue-bg border-tile-blue-fg', badge: 'bg-tile-blue-fg' },
+  { box: 'bg-tile-green-bg border-tile-green-fg', badge: 'bg-tile-green-fg' },
+  { box: 'bg-tile-orange-bg border-tile-orange-fg', badge: 'bg-tile-orange-fg' },
+  { box: 'bg-tile-purple-bg border-tile-purple-fg', badge: 'bg-tile-purple-fg' },
+  { box: 'bg-tile-teal-bg border-tile-teal-fg', badge: 'bg-tile-teal-fg' },
+  { box: 'bg-tile-gold-bg border-tile-gold-fg', badge: 'bg-tile-gold-fg' },
+  { box: 'bg-tile-red-bg border-tile-red-fg', badge: 'bg-tile-red-fg' },
+  { box: 'bg-tile-sky-bg border-tile-sky-fg', badge: 'bg-tile-sky-fg' },
+] as const;
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+
+/** What the admin asked to delete; nothing is removed until "হ্যাঁ, মুছুন" (owner, 2026-12-03). */
+type PendingDelete = { kind: 'plan'; index: number; name: string } | { kind: 'video'; index: number; name: string } | { kind: 'qr'; method: QrMethod; name: string };
 
 interface Plan {
   key: string;
@@ -59,12 +78,14 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 export function AdminSettings() {
   const tr = useTr();
+  const num = useNum();
   const [s, setS] = useState<SettingsValue | null>(null);
   const [chatIds, setChatIds] = useState('');
   const [botReady, setBotReady] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState<Box | null>(null);
   const [qrBusy, setQrBusy] = useState<QrMethod | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [msg, setMsg] = useState<Partial<Record<Box, { ok: boolean; text: string }>>>({});
 
   useEffect(() => {
@@ -141,7 +162,7 @@ export function AdminSettings() {
               <input className={input} type="number" min={0} value={p.price} onChange={(e) => setPlan(i, { price: Number(e.target.value) })} aria-label={tr('দাম (টাকা)')} />
               <input className={input} type="number" min={0} value={p.listPrice ?? 0} onChange={(e) => setPlan(i, { listPrice: Number(e.target.value) || undefined })} aria-label={tr('কাটা দাম')} />
               <input className={input} value={p.badge ?? ''} onChange={(e) => setPlan(i, { badge: e.target.value || undefined })} aria-label={tr('ব্যাজ')} placeholder={tr('ব্যাজ (ঐচ্ছিক)')} />
-              <button type="button" aria-label={tr('মুছুন')} disabled={s.plans.length <= 1} onClick={() => setS({ ...s, plans: s.plans.filter((_, j) => j !== i) })} className="jk-neo jk-neo-red h-10 w-10 px-0">
+              <button type="button" aria-label={tr('মুছুন')} disabled={s.plans.length <= 1} onClick={() => setPendingDelete({ kind: 'plan', index: i, name: p.label || tr('নাম ছাড়া প্ল্যান') })} className="jk-neo jk-neo-red h-10 w-10 px-0">
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
@@ -184,7 +205,7 @@ export function AdminSettings() {
                 </label>
               )}
               {s.paymentQr[m] && qrBusy !== m && (
-                <button type="button" onClick={() => void setQr(m, null)} className="block w-full text-xs text-danger">
+                <button type="button" onClick={() => setPendingDelete({ kind: 'qr', method: m, name: tr(m === 'bkash' ? 'বিকাশ QR' : 'নগদ QR') })} className="block w-full text-xs text-danger">
                   {tr('মুছুন')}
                 </button>
               )}
@@ -224,13 +245,21 @@ export function AdminSettings() {
               setS({ ...s, tutorialVideos: list });
             };
             const taken = Boolean(v.place && v.place !== 'list' && s.tutorialVideos.some((x, j) => j !== i && x.place === v.place));
+            const tint = VIDEO_TINTS[i % VIDEO_TINTS.length];
+            const sameLink = Boolean(v.url && s.tutorialVideos.some((x, j) => j !== i && x.url === v.url));
             return (
-              <div key={i} className="space-y-1.5 rounded-2xl bg-canvas p-2.5">
-                <div className="grid grid-cols-[14rem_1fr] items-center gap-2">
+              <div key={i} className={`space-y-1.5 rounded-2xl border-l-4 p-2.5 ${tint.box}`}>
+                <div className="grid grid-cols-[2rem_14rem_1fr] items-center gap-2">
+                  <span
+                    className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-white ${tint.badge}`}
+                    aria-label={`${tr('ভিডিও')} ${num(i + 1)}`}
+                  >
+                    {num(i + 1)}
+                  </span>
                   <input className={input} value={v.title} onChange={(e) => set({ title: e.target.value })} aria-label={tr('ভিডিওর নাম')} />
                   <input className={input} value={v.url} onChange={(e) => set({ url: e.target.value.trim() })} aria-label={tr('লিংক')} placeholder="https://youtube.com/shorts/…" />
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 pl-10">
                   <span className="text-xs font-bold text-ink-muted">{tr('কোথায় দেখাবে')}</span>
                   <SimpleSelect
                     aria-label={tr('কোথায় দেখাবে')}
@@ -247,12 +276,13 @@ export function AdminSettings() {
                     <button type="button" aria-label={tr('নিচে')} disabled={i === s.tutorialVideos.length - 1} onClick={() => move(i + 1)} className="jk-neo jk-neo-indigo h-9 w-9 px-0">
                       <ArrowDown className="h-4 w-4" />
                     </button>
-                    <button type="button" aria-label={tr('মুছুন')} onClick={() => setS({ ...s, tutorialVideos: s.tutorialVideos.filter((_, j) => j !== i) })} className="jk-neo jk-neo-red h-9 w-9 px-0">
+                    <button type="button" aria-label={tr('মুছুন')} onClick={() => setPendingDelete({ kind: 'video', index: i, name: v.title || tr('নাম ছাড়া ভিডিও') })} className="jk-neo jk-neo-red h-9 w-9 px-0">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </span>
                 </div>
                 {taken && <p className="text-xs font-bold text-danger">{tr('এই জায়গায় আগে থেকেই একটা ভিডিও আছে।')}</p>}
+                {sameLink && <p className="text-xs font-bold text-danger">{tr('এই লিংক আরেকটা ভিডিওতেও আছে — একই ভিডিও দুইবার দেখাবে।')}</p>}
               </div>
             );
           })}
@@ -287,6 +317,31 @@ export function AdminSettings() {
           {footer('telegram', () => ({ telegramChatIds: chatIds.split(',').map((x) => x.trim()).filter(Boolean) }))}
         </section>
       </div>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={tr('মুছে ফেলবেন?')}
+        description={
+          pendingDelete
+            ? `“${pendingDelete.name}” — ${
+                pendingDelete.kind === 'qr'
+                  ? tr('QR ছবিটা এখনই মুছে যাবে।')
+                  : tr('তালিকা থেকে সরে যাবে। নিচের সেভ বাটন চাপলে তবেই সার্ভারে বদলাবে।')
+              }`
+            : ''
+        }
+        confirmLabel={tr('হ্যাঁ, মুছুন')}
+        cancelLabel={tr('না')}
+        tone="danger"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          const d = pendingDelete;
+          setPendingDelete(null);
+          if (!d) return;
+          if (d.kind === 'plan') setS((cur) => (cur ? { ...cur, plans: cur.plans.filter((_, j) => j !== d.index) } : cur));
+          else if (d.kind === 'video') setS((cur) => (cur ? { ...cur, tutorialVideos: cur.tutorialVideos.filter((_, j) => j !== d.index) } : cur));
+          else void setQr(d.method, null);
+        }}
+      />
     </div>
   );
 }

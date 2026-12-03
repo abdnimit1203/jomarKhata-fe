@@ -1,11 +1,11 @@
 'use client';
 
 /** Settings → ব্যাকআপ: cloud copy status, "এখনই অনলাইনে রাখুন", and the auto on/off switch. */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Cloud, CloudUpload } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { useOnline } from '@/hooks/use-online';
-import { CloudConflictError, cloudAutoEnabled, getCloudMeta, lastCloudError, saveOnline, setCloudAuto, type CloudMeta } from '@/lib/cloudBackup';
+import { CloudConflictError, cloudAutoEnabled, cloudBase, getCloudMeta, resolveAutoConflict, lastCloudError, saveOnline, setCloudAuto, type CloudMeta } from '@/lib/cloudBackup';
 import { formatBanglaDateTime } from '@/lib/format';
 import { khataStats } from '@/lib/khataStats';
 import { KhataCompare } from '@/components/settings/KhataCompare';
@@ -20,12 +20,24 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<CloudMeta | null>(null);
   const [failed, setFailed] = useState(() => (typeof window === 'undefined' ? null : lastCloudError()));
+  const entriesRef = useRef(0);
+  useEffect(() => {
+    entriesRef.current = data ? khataStats(data).entries : 0;
+  }, [data]);
 
   useEffect(() => {
     if (!signedIn || !online) return;
     let alive = true;
     getCloudMeta()
-      .then((m) => alive && (setSavedAt(m.exists ? (m.savedAt ?? null) : null), setChecked(true)))
+      .then((m) => {
+        if (!alive) return;
+        setSavedAt(m.exists ? (m.savedAt ?? null) : null);
+        setChecked(true);
+        // The online khata is bigger than this phone's and not the one this phone last saw: show the
+        // choice right away (the auto save stopped so it would not be wiped).
+        if (m.exists && typeof m.revision === 'number' && m.revision !== cloudBase() &&
+            resolveAutoConflict(m, cloudBase(), entriesRef.current).kind === 'keep_online') setConflict(m);
+      })
       .catch(() => alive && setChecked(true));
     return () => {
       alive = false;
@@ -70,7 +82,7 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
 
   // owner (29/11): one short line + one green button; details folded
   return (
-    <div className="space-y-2 rounded-2xl bg-white p-3">
+    <div id="cloud-backup" className="space-y-2 scroll-mt-24 rounded-2xl bg-white p-3">
       <div className="flex items-center gap-2.5">
         <Cloud className="h-5 w-5 shrink-0 text-success" />
         <p className="min-w-0 flex-1 text-sm">

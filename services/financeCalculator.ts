@@ -14,6 +14,7 @@ import type {
   PurchaseRecord,
   RecordStatus,
   SaleRecord,
+  StockMovement,
   UnifiedLedgerItem,
 } from '@/types/domain';
 import { formatBanglaShortDate, getChannelShortLabel, getLocalDateKey } from '@/lib/format';
@@ -324,7 +325,8 @@ export function buildUnifiedLedger(
   purchases: PurchaseRecord[],
   dueTransactions: DueTransaction[],
   expenses: ExpenseRecord[],
-  parties: Party[]
+  parties: Party[],
+  stockMovements: StockMovement[] = []
 ): UnifiedLedgerItem[] {
   const partyMap = new Map(parties.map((p) => [p.id, p]));
   const items: UnifiedLedgerItem[] = [];
@@ -451,6 +453,30 @@ export function buildUnifiedLedger(
       status: e.status,
       date: e.date,
       badgeText: getChannelShortLabel(e.paymentMethod),
+    });
+  }
+
+  for (const m of stockMovements) {
+    if (m.reason !== 'transfer') continue;
+    const pName = m.partyName || (m.partyId ? partyMap.get(m.partyId)?.name : undefined) || 'অজানা পার্টি';
+    const qty = Math.abs(m.deltaQty);
+    const unit = m.unit || 'টি';
+    items.push({
+      id: `ledger-transfer-${m.id}`,
+      sourceType: 'transfer',
+      sourceId: m.id,
+      title: pName,
+      subtitle: `পণ্য ট্রান্সফার · ${m.productName}${m.note ? ` · ${m.note}` : ''}`,
+      partyId: m.partyId ?? null,
+      partyName: pName,
+      amount: 0,
+      moneyEffect: 0,
+      paymentMethod: null,
+      status: 'active',
+      date: m.date,
+      badgeText: 'ট্রান্সফার',
+      qty,
+      unit,
     });
   }
 

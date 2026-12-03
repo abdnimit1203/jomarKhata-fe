@@ -55,6 +55,8 @@ export const EXPENSE_CATEGORIES = [
 
 export const PRODUCT_UNITS = [
   'পিস',
+  'সিলিন্ডার',
+  'পাতা',
   'কেজি',
   'লিটার',
   'প্যাকেট',
@@ -65,6 +67,8 @@ export const PRODUCT_UNITS = [
 ] as const;
 
 export const PRODUCT_CATEGORIES = [
+  'গ্যাস সিলিন্ডার ও এলপিজি',
+  'ওষুধ ও ফার্মেসি',
   'মুদি ও খাদ্যসামগ্রী',
   'তেল ও মসলা',
   'পানীয় ও নাস্তা',

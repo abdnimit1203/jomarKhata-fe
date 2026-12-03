@@ -1,16 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, History } from 'lucide-react';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import {
+  dateInputToIso,
   formatBanglaNumber,
+  formatDateInputDisplay,
   parseNumericInput,
   PRODUCT_CATEGORIES,
   PRODUCT_UNITS,
+  toDateInputValue,
 } from '@/lib/format';
+import { DateInput } from '@/components/ui/DateInput';
+import { STOCK_ADD_REASONS, STOCK_REMOVE_REASONS, stockHistory } from '@/lib/stockHistory';
 import type { Party, PartyRole, Product } from '@/types/domain';
 import { SimpleSelect } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented';
@@ -191,17 +196,19 @@ export function StockAdjustSheet({
   const [direction, setDirection] = useState<'add' | 'remove'>('add');
   const [qtyRaw, setQtyRaw] = useState('');
   const [note, setNote] = useState('');
+  const [dateValue, setDateValue] = useState(() => toDateInputValue(new Date()));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!product) return null;
   const qty = Math.max(0, parseNumericInput(qtyRaw));
+  const reasons = direction === 'remove' ? STOCK_REMOVE_REASONS : STOCK_ADD_REASONS;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (qty <= 0) return;
     setIsSubmitting(true);
     try {
-      await actions.adjustProductStock(product.id, direction === 'add' ? qty : -qty, note.trim() || undefined);
+      await actions.adjustProductStock(product.id, direction === 'add' ? qty : -qty, note.trim() || undefined, dateInputToIso(dateValue));
       onClose();
     } finally {
       setIsSubmitting(false);
@@ -245,16 +252,125 @@ export function StockAdjustSheet({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs text-ink-muted">কারণ (ঐচ্ছিক)</label>
+          <label className="mb-1.5 block text-xs text-ink-muted">কারণ (ঐচ্ছিক)</label>
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {reasons.map((r) => (
+              <button
+                key={r}
+                type="button"
+                aria-pressed={note === r}
+                onClick={() => setNote(note === r ? '' : r)}
+                className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${
+                  note === r ? 'border-primary-ink bg-secondary text-primary-ink' : 'border-border-strong bg-white text-ink-muted'
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
           <input
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="যেমন: নতুন চালান এসেছে / নষ্ট পণ্য বাদ"
+            placeholder="যেমন: ভাই ৬টা নিয়ে গেছে"
             className="h-11 w-full rounded-xl border border-border-strong bg-surface px-3.5 text-sm text-ink focus:border-primary-ink focus:bg-white focus:outline-none"
           />
+          {direction === 'remove' && (
+            <p className="mt-1.5 text-xs leading-snug text-ink-muted">
+              টাকা পাবেন? তাহলে এখানে নয় — বিক্রি হিসেবে লিখুন (না দিলে বাকি)।
+            </p>
+          )}
+        </div>
+
+        <div>
+          <span className="mb-1.5 block text-xs font-semibold text-ink-muted">তারিখ</span>
+          <DateInput value={dateValue} onChange={setDateValue} aria-label="স্টক বদলের তারিখ" />
         </div>
       </form>
+    </ModalSheet>
+  );
+}
+
+/**
+ * "ইতিহাস" (owner, 2026-12-03): one product's stock by date — when it was bought, sold, or taken
+ * out without a sale (e.g. the brother took 6). Read-only.
+ */
+export function StockHistorySheet({
+  open,
+  product,
+  onClose,
+}: {
+  open: boolean;
+  product: Product;
+  onClose: () => void;
+}) {
+  const { data, openSheet } = useJomarkhata();
+  const live = data?.products.find((p) => p.id === product.id) ?? product;
+  const { rows, totals, transferred } = stockHistory(data?.stockMovements ?? [], product.id);
+  const qty = (n: number) => `${formatBanglaNumber(n)} ${live.unit}`;
+
+  return (
+    <ModalSheet
+      open={open}
+      onClose={onClose}
+      title={`${live.name} — ইতিহাস`}
+      subtitle={`এখন স্টক ${qty(live.stockQty)}`}
+      footer={
+        <button
+          type="button"
+          onClick={() => openSheet({ type: 'stock_adjust', product: live })}
+          className="flex h-12 w-full items-center justify-center rounded-2xl bg-primary-gradient text-base font-semibold text-on-primary"
+        >
+          স্টক যোগ / কমান
+        </button>
+      }
+    >
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { label: 'মোট কেনা', value: totals.bought, cls: 'text-success' },
+            { label: 'মোট বিক্রি', value: totals.sold, cls: 'text-primary-ink' },
+            { label: 'হাতে যোগ', value: totals.addedByHand, cls: 'text-success' },
+            { label: 'বিক্রি ছাড়া বাদ', value: totals.removedByHand, cls: 'text-danger' },
+            ...(transferred > 0
+              ? [{ label: 'মোট ট্রান্সফার', value: transferred, cls: 'text-warning-ink' }]
+              : []),
+          ].map((t) => (
+            <div key={t.label} className="rounded-2xl bg-white p-3 shadow-card">
+              <p className="text-xs text-ink-muted">{t.label}</p>
+              <p className={`text-base font-bold tabular-nums ${t.cls}`}>{qty(t.value)}</p>
+            </div>
+          ))}
+        </div>
+
+        {rows.length === 0 ? (
+          <div className="rounded-2xl bg-canvas p-5 text-center">
+            <History className="mx-auto h-7 w-7 text-ink-subtle" />
+            <p className="mt-2 text-sm font-medium text-ink">এখনো কোনো কেনা, বিক্রি বা স্টক বদল নেই</p>
+          </div>
+        ) : (
+          <ul className="space-y-2" data-testid="stock-history">
+            {rows.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-3 rounded-2xl bg-white p-3 shadow-card">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-ink">
+                    {r.label} <span className="font-normal text-ink-muted">· {formatDateInputDisplay(r.date)}</span>
+                  </p>
+                  {r.note && <p className="truncate text-xs text-ink-muted">{r.note}</p>}
+                </div>
+                <p
+                  className={`shrink-0 text-base font-bold tabular-nums ${
+                    r.tone === 'fix' ? 'text-ink-muted' : r.deltaQty > 0 ? 'text-success' : 'text-danger'
+                  }`}
+                >
+                  {r.deltaQty > 0 ? '+' : '−'}
+                  {qty(Math.abs(r.deltaQty))}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </ModalSheet>
   );
 }

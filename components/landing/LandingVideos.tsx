@@ -72,7 +72,7 @@ export function LandingVideos() {
       <p className="mt-2 text-base text-ink-muted">এক মিনিটের ছোট ভিডিও। বাংলায়, সহজ করে।</p>
       <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
         {videos.map((v, i) => (
-          <VideoCard key={v.url} v={v} n={i} />
+          <VideoCard key={`${i}-${v.url}`} v={v} n={i} />
         ))}
       </div>
     </section>

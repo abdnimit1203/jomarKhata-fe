@@ -36,6 +36,7 @@ import {
   PartyFormSheet,
   ProductFormSheet,
   StockAdjustSheet,
+  StockHistorySheet,
 } from '@/components/sheets/ProductAndPartySheets';
 import { TransactionDetailSheet } from '@/components/sheets/TransactionDetailSheet';
 import { DashboardView } from '@/components/views/DashboardView';
@@ -545,6 +546,14 @@ export function AppShell() {
       {activeSheet.type === 'stock_adjust' && (
         <StockAdjustSheet
           key={activeSheet.product.id}
+          open
+          product={activeSheet.product}
+          onClose={closeSheet}
+        />
+      )}
+      {activeSheet.type === 'stock_history' && (
+        <StockHistorySheet
+          key={`history-${activeSheet.product.id}`}
           open
           product={activeSheet.product}
           onClose={closeSheet}

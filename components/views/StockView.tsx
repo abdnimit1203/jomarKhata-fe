@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Edit3, Package, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { AlertTriangle, Edit3, History, Package, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { ShowMore, usePaged } from '@/components/ui/ShowMore';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { EmptyState } from '@/components/ui/StateBlocks';
@@ -169,6 +169,14 @@ export function StockView() {
                   >
                     <SlidersHorizontal className="h-3.5 w-3.5" />
                     <span>স্টক যোগ / কমান</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openSheet({ type: 'stock_history', product: prod })}
+                    className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-surface-muted px-3.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-surface-muted"
+                  >
+                    <History className="h-3.5 w-3.5" />
+                    <span>ইতিহাস</span>
                   </button>
                   <button
                     type="button"

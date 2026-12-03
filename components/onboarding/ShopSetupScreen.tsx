@@ -12,7 +12,14 @@ import { CloudRestoreOffer } from './CloudRestoreOffer';
 import { ReqStar } from '@/components/ui/RequiredHint';
 import { PhoneInput } from '@/components/ui/PhoneInput';
 
-const BUSINESS_TYPES = ['মুদি দোকান', 'সাধারণ খুচরা', 'পাইকারি', 'অন্যান্য'];
+const BUSINESS_TYPES = [
+  'গ্যাস সিলিন্ডার দোকান',
+  'ফার্মেসি / ওষুধের দোকান',
+  'মুদি দোকান',
+  'সাধারণ খুচরা',
+  'পাইকারি',
+  'অন্যান্য',
+];
 
 const inputClass =
   'h-12 w-full rounded-2xl border border-border-strong bg-white px-4 text-base text-ink placeholder:text-ink-subtle focus:border-primary-ink focus:outline-none';

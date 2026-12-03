@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Minus, Plus, Search, AlertCircle, Package } from 'lucide-react';
+import { Minus, Plus, Search, AlertCircle, Package, ArrowRightLeft, CheckCircle2, Circle } from 'lucide-react';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { PaymentChannelPicker } from '@/components/ui/PaymentChannelPicker';
@@ -13,6 +13,7 @@ import type { EntryMode, PaymentChannel, SaleLineItem, SaleRecord } from '@/type
 import { PartyPicker } from '@/components/ui/PartyPicker';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { ReqStar, RequiredHint } from '@/components/ui/RequiredHint';
+import { EntryModeCards, initialEntryMode, rememberEntryMode } from '@/components/ui/EntryModeCards';
 
 interface SaleFormSheetProps {
   open: boolean;
@@ -25,7 +26,10 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
   const initialFirstItem = editSale?.mode === 'quick' ? editSale.items[0] : undefined;
   const initialUseBreakdown = Boolean(initialFirstItem && initialFirstItem.qty > 1);
 
-  const [mode, setMode] = useState<EntryMode>(() => editSale?.mode ?? 'quick');
+  const [mode, setMode] = useState<EntryMode>(
+    () => editSale?.mode ?? initialEntryMode('sale', (data?.products ?? []).filter((p) => p.isActive).length)
+  );
+  const [isTransfer, setIsTransfer] = useState(false);
   const [quickDirectAmount, setQuickDirectAmount] = useState(() =>
     editSale?.mode === 'quick' && !initialUseBreakdown ? String(editSale.subtotal) : ''
   );
@@ -171,6 +175,34 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
     e.preventDefault();
     setFormError(null);
 
+    if (isTransfer) {
+      if (!partyId) {
+        setFormError('কার কাছে ট্রান্সফার করছেন, আগে বাছুন।');
+        return;
+      }
+      if (selectedItems.length === 0 || selectedItems.some((i) => !(i.qty > 0))) {
+        setFormError('অন্তত একটি পণ্য ও সঠিক পরিমাণ লিখুন।');
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        await actions.recordStockTransfer({
+          partyId,
+          items: selectedItems
+            .filter((i): i is SaleLineItem & { productId: string } => Boolean(i.productId))
+            .map((i) => ({ productId: i.productId, qty: i.qty })),
+          note: note.trim() || undefined,
+          date: dateInputToIso(dateValue),
+        });
+        onClose();
+      } catch (err) {
+        setFormError(err instanceof Error ? err.message : 'ট্রান্সফার সংরক্ষণ করা যায়নি।');
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     if (total <= 0) {
       setFormError('বিক্রির মোট টাকা শূন্যের বেশি হতে হবে।');
       return;
@@ -225,6 +257,7 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
         await actions.editSale(editSale.id, payload, editReason);
       } else {
         await actions.createSale(payload);
+        rememberEntryMode('sale', mode);
       }
       onClose();
     } catch (err) {
@@ -242,45 +275,75 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
       subtitle="পণ্য ছাড়াই সহজ বিক্রি অথবা স্টক থেকে বিক্রি"
       footer={
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-ink-muted">মোট বিল</span>
-            <div className="flex items-center gap-3 tabular-nums">
-              <span className="text-lg font-bold text-ink">{formatTaka(total)}</span>
-              {dueAmount > 0 && (
-                <span className="text-xs font-semibold text-danger">
-                  বাকি {formatTaka(dueAmount)}
-                </span>
-              )}
+          {isTransfer ? (
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-ink-muted">মোট পণ্য</span>
+              <span className="text-base font-bold text-ink tabular-nums">
+                {formatBanglaNumber(selectedItems.reduce((s, i) => s + i.qty, 0))} টি ({formatBanglaNumber(selectedItems.length)} ধরন)
+              </span>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-ink-muted">মোট বিল</span>
+              <div className="flex items-center gap-3 tabular-nums">
+                <span className="text-lg font-bold text-ink">{formatTaka(total)}</span>
+                {dueAmount > 0 && (
+                  <span className="text-xs font-semibold text-danger">
+                    বাকি {formatTaka(dueAmount)}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
           <button
             type="submit"
             form="sale-form"
-            disabled={isSubmitting || total <= 0}
+            disabled={isSubmitting || (isTransfer ? !partyId || selectedItems.length === 0 : total <= 0)}
             className="flex h-12 w-full items-center justify-center rounded-2xl bg-primary-gradient text-base font-semibold text-on-primary shadow-sm transition-colors hover:brightness-[0.97] active:scale-[0.99] disabled:opacity-50"
           >
             {isSubmitting
               ? 'সংরক্ষণ হচ্ছে...'
-              : editSale
-                ? 'সংশোধন সংরক্ষণ করুন'
-                : 'বিক্রি সংরক্ষণ করুন'}
+              : isTransfer
+                ? 'ট্রান্সফার সংরক্ষণ করুন'
+                : editSale
+                  ? 'সংশোধন সংরক্ষণ করুন'
+                  : 'বিক্রি সংরক্ষণ করুন'}
           </button>
         </div>
       }
     >
       <form id="sale-form" onSubmit={handleSubmit} className="space-y-4">
         <RequiredHint />
-        <SegmentedControl
-          aria-label="বিক্রির ধরন"
-          variant="track"
-          fullWidth={true}
-          value={mode}
-          onValueChange={setMode}
-          options={[
-            { value: 'quick', label: 'সহজ বিক্রি (দ্রুত)' },
-            { value: 'product', label: 'পণ্য থেকে বিক্রি' },
-          ]}
-        />
+        <EntryModeCards kind="sale" value={isTransfer ? ('transfer' as EntryMode) : mode} onChange={(m) => { setIsTransfer(false); setMode(m); }} />
+        {!editSale && (data?.products ?? []).some((p) => p.isActive) && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsTransfer(true);
+              setMode('product');
+            }}
+            className={`relative flex w-full items-center justify-between rounded-2xl border-2 px-3.5 py-2.5 text-left transition-colors ${
+              isTransfer ? 'border-primary-ink bg-secondary' : 'border-border-strong bg-white hover:bg-surface-muted'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <ArrowRightLeft className={`h-5 w-5 shrink-0 ${isTransfer ? 'text-primary-ink' : 'text-ink-muted'}`} />
+              <div>
+                <p className={`text-sm font-bold ${isTransfer ? 'text-primary-ink' : 'text-ink'}`}>
+                  পণ্য ট্রান্সফার (টাকা ছাড়া)
+                </p>
+                <p className="text-xs text-ink-muted">
+                  অন্য দোকান / ভাইকে স্টক থেকে মাল দিন — বিক্রিতে যোগ হবে না
+                </p>
+              </div>
+            </div>
+            {isTransfer ? (
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-primary-ink" />
+            ) : (
+              <Circle className="h-5 w-5 shrink-0 text-ink-subtle" />
+            )}
+          </button>
+        )}
 
         {formError && (
           <div className="flex items-start gap-2 rounded-2xl bg-danger-soft p-3 text-xs font-medium text-danger">
@@ -289,7 +352,7 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
           </div>
         )}
 
-        {mode === 'quick' ? (
+        {mode === 'quick' && !isTransfer ? (
           <div className="space-y-3.5 rounded-2xl bg-canvas p-4">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-ink-muted">
@@ -410,13 +473,15 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
           </div>
         )}
 
-        {mode === 'product' && selectedItems.length > 0 && (
+        {(mode === 'product' || isTransfer) && selectedItems.length > 0 && (
           <div className="space-y-2 rounded-2xl border border-border bg-white p-3">
-            <p className="text-sm font-semibold text-ink-muted">বাছাই করা পণ্য — পরিমাণ ও দাম বদলানো যায়</p>
+            <p className="text-sm font-semibold text-ink-muted">
+              {isTransfer ? 'বাছাই করা পণ্য — পরিমাণ দিন' : 'বাছাই করা পণ্য — পরিমাণ ও দাম বদলানো যায়'}
+            </p>
             {selectedItems.map((item) => (
               <div key={item.productId ?? item.name} className="grid grid-cols-12 items-end gap-2">
                 <p className="col-span-12 truncate text-sm font-semibold text-ink">{item.name}</p>
-                <label className="col-span-4 text-xs text-ink-muted">
+                <label className={`${isTransfer ? 'col-span-12' : 'col-span-4'} text-xs text-ink-muted`}>
                   পরিমাণ
                   <NumericInput
                     value={rawEdits[`q:${item.productId}`] ?? String(item.qty)}
@@ -427,17 +492,21 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
                     suffix={item.unit ?? ''}
                   />
                 </label>
-                <label className="col-span-4 text-xs text-ink-muted">
-                  দাম (প্রতি)
-                  <NumericInput
-                    value={rawEdits[`p:${item.productId}`] ?? String(item.unitPrice)}
-                    onChange={(raw, n) => {
-                      setRawEdits((r) => ({ ...r, [`p:${item.productId}`]: raw }));
-                      updateItem(item.productId, { unitPrice: n });
-                    }}
-                  />
-                </label>
-                <p className="col-span-4 pb-3 text-right text-sm font-bold tabular-nums text-ink">{formatTaka(item.lineTotal)}</p>
+                {!isTransfer && (
+                  <>
+                    <label className="col-span-4 text-xs text-ink-muted">
+                      দাম (প্রতি)
+                      <NumericInput
+                        value={rawEdits[`p:${item.productId}`] ?? String(item.unitPrice)}
+                        onChange={(raw, n) => {
+                          setRawEdits((r) => ({ ...r, [`p:${item.productId}`]: raw }));
+                          updateItem(item.productId, { unitPrice: n });
+                        }}
+                      />
+                    </label>
+                    <p className="col-span-4 pb-3 text-right text-sm font-bold tabular-nums text-ink">{formatTaka(item.lineTotal)}</p>
+                  </>
+                )}
               </div>
             ))}
           </div>
@@ -467,7 +536,7 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
         </div>
 
         {/* Other optional details stay folded so the form is short (owner: simple for shopkeepers). */}
-        {showMore ? (
+        {!isTransfer && (showMore ? (
           <div className="space-y-3 rounded-2xl border border-border bg-white p-4">
             <div>
               <label className="mb-1 block text-sm font-semibold text-ink-muted">ছাড় (ঐচ্ছিক)</label>
@@ -511,8 +580,9 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
           >
             + আরও তথ্য (ছাড়, বিবরণ — ঐচ্ছিক)
           </button>
-        )}
+        ))}
 
+        {!isTransfer && (
         <div className="space-y-3 rounded-2xl border border-border bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-ink-muted">টাকা আদায়</span>
@@ -549,24 +619,31 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
             />
           )}
         </div>
+        )}
 
         <div
           className={`space-y-2.5 rounded-2xl border p-4 ${
-            dueAmount > 0 && !partyId
+            (isTransfer || dueAmount > 0) && !partyId
               ? 'border-danger-border bg-danger-soft/60'
               : 'border-border bg-white'
           }`}
         >
           <PartyPicker
-            label={dueAmount > 0 ? 'কাস্টমার (বাকির জন্য বাধ্যতামূলক) *' : 'কাস্টমার (ঐচ্ছিক)'}
+            label={
+              isTransfer
+                ? 'কার কাছে ট্রান্সফার করছেন? *'
+                : dueAmount > 0
+                  ? 'কাস্টমার (বাকির জন্য বাধ্যতামূলক) *'
+                  : 'কাস্টমার (ঐচ্ছিক)'
+            }
             value={partyId}
             onChange={setPartyId}
-            role="customer"
-            emptyLabel={dueAmount > 0 ? undefined : 'নগদ ক্রেতা (নাম ছাড়া)'}
-            invalid={dueAmount > 0 && !partyId}
+            role={isTransfer ? undefined : 'customer'}
+            emptyLabel={isTransfer || dueAmount > 0 ? undefined : 'নগদ ক্রেতা (নাম ছাড়া)'}
+            invalid={(isTransfer || dueAmount > 0) && !partyId}
           />
 
-          {dueAmount > 0 && !partyId && (
+          {!isTransfer && dueAmount > 0 && !partyId && (
             <p className="text-xs text-danger">
               বাকি টাকা ({formatTaka(dueAmount)}) অজানা ক্রেতার নামে রাখা যাবে না। অনুগ্রহ করে কাস্টমার নির্বাচন করুন।
             </p>

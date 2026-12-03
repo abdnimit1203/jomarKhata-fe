@@ -1,18 +1,20 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Minus, Plus, Search, AlertCircle, Package } from 'lucide-react';
+import { Minus, Plus, Search, AlertCircle, Package, PackagePlus, X } from 'lucide-react';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { PaymentChannelPicker } from '@/components/ui/PaymentChannelPicker';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { computeEntryTotals } from '@/services/financeCalculator';
-import { dateInputToIso, formatBanglaNumber, formatTaka, parseNumericInput, toDateInputValue } from '@/lib/format';
+import { PRODUCT_UNITS, dateInputToIso, formatBanglaNumber, formatTaka, parseNumericInput, toDateInputValue } from '@/lib/format';
 import { DateInput } from '@/components/ui/DateInput';
-import type { EntryMode, PaymentChannel, PurchaseLineItem, PurchaseRecord } from '@/types/domain';
+import type { EntryMode, PaymentChannel, Product, PurchaseLineItem, PurchaseRecord } from '@/types/domain';
 import { PartyPicker } from '@/components/ui/PartyPicker';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { ReqStar, RequiredHint } from '@/components/ui/RequiredHint';
+import { EntryModeCards, initialEntryMode, rememberEntryMode } from '@/components/ui/EntryModeCards';
+import { SimpleSelect } from '@/components/ui/select';
 
 interface PurchaseFormSheetProps {
   open: boolean;
@@ -22,7 +24,9 @@ interface PurchaseFormSheetProps {
 
 export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormSheetProps) {
   const { data, actions } = useJomarkhata();
-  const [mode, setMode] = useState<EntryMode>(() => editPurchase?.mode ?? 'quick');
+  const [mode, setMode] = useState<EntryMode>(
+    () => editPurchase?.mode ?? initialEntryMode('purchase', (data?.products ?? []).filter((p) => p.isActive).length)
+  );
   const [quickAmount, setQuickAmount] = useState(() =>
     editPurchase?.mode === 'quick' ? String(editPurchase.total) : ''
   );
@@ -86,6 +90,66 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
         return { ...i, qty, unitPrice, lineTotal: Math.round(qty * unitPrice) };
       })
     );
+  };
+
+  /** Put a product in the cart (qty 1), e.g. one just made with "নতুন পণ্য" below. */
+  const addToCart = (prod: Product) => {
+    setSelectedItems((prev) =>
+      prev.some((i) => i.productId === prod.id)
+        ? prev
+        : [...prev, { productId: prod.id, name: prod.name, unit: prod.unit, qty: 1, unitPrice: prod.purchasePrice, lineTotal: prod.purchasePrice }]
+    );
+  };
+
+  // "নতুন পণ্য" right inside the purchase (owner, 2026-12-03): no need to leave and add it first.
+  // Made with stock 0 — this purchase is what adds the stock, so it is never counted twice.
+  const [newOpen, setNewOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newUnit, setNewUnit] = useState<string>(PRODUCT_UNITS[0]);
+  const [newBuyRaw, setNewBuyRaw] = useState('');
+  const [newSellRaw, setNewSellRaw] = useState('');
+  const [newError, setNewError] = useState<string | null>(null);
+  const [newBusy, setNewBusy] = useState(false);
+
+  const openNewProduct = () => {
+    setNewName(productSearch.trim());
+    setNewUnit(PRODUCT_UNITS[0]);
+    setNewBuyRaw('');
+    setNewSellRaw('');
+    setNewError(null);
+    setNewOpen(true);
+  };
+
+  const saveNewProduct = async () => {
+    setNewError(null);
+    const name = newName.trim();
+    if (!name) {
+      setNewError('পণ্যের নাম লিখুন।');
+      return;
+    }
+    if ((data?.products ?? []).some((p) => p.isActive && p.name.trim().toLowerCase() === name.toLowerCase())) {
+      setNewError('এই নামে পণ্য আগেই আছে — ওপরের তালিকা থেকে বাছুন।');
+      return;
+    }
+    setNewBusy(true);
+    try {
+      const prod = await actions.createProduct({
+        name,
+        category: 'অন্যান্য',
+        unit: newUnit,
+        purchasePrice: Math.round(Math.max(0, parseNumericInput(newBuyRaw))),
+        sellingPrice: Math.round(Math.max(0, parseNumericInput(newSellRaw))),
+        stockQty: 0,
+        lowStockThreshold: 5,
+      });
+      addToCart(prod);
+      setProductSearch('');
+      setNewOpen(false);
+    } catch (err) {
+      setNewError(err instanceof Error ? err.message : 'পণ্য যোগ করা যায়নি।');
+    } finally {
+      setNewBusy(false);
+    }
   };
 
   const handleToggleProduct = (productId: string, delta: number) => {
@@ -167,6 +231,7 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
         await actions.editPurchase(editPurchase.id, payload, editReason);
       } else {
         await actions.createPurchase(payload);
+        rememberEntryMode('purchase', mode);
       }
       onClose();
     } catch (err) {
@@ -181,7 +246,7 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
       open={open}
       onClose={onClose}
       title={editPurchase ? `ক্রয় সংশোধন (${editPurchase.billNo})` : 'নতুন ক্রয় (কেনা)'}
-      subtitle="সরাসরি মালামাল কেনা অথবা স্টকে পণ্য যোগ করুন"
+      subtitle="মাল কিনলে এখানে লিখুন"
       footer={
         <div className="space-y-2.5">
           <div className="flex items-center justify-between text-sm">
@@ -208,17 +273,7 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
     >
       <form id="purchase-form" onSubmit={handleSubmit} className="space-y-4">
         <RequiredHint />
-        <SegmentedControl
-          aria-label="কেনার ধরন"
-          variant="track"
-          fullWidth={true}
-          value={mode}
-          onValueChange={setMode}
-          options={[
-            { value: 'quick', label: 'সহজ কেনা' },
-            { value: 'product', label: 'স্টকে পণ্য কেনা' },
-          ]}
-        />
+        <EntryModeCards kind="purchase" value={mode} onChange={setMode} />
 
         {formError && (
           <div className="flex items-start gap-2 rounded-2xl bg-danger-soft p-3 text-xs font-medium text-danger">
@@ -264,9 +319,11 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
             </div>
 
             {filteredProducts.length === 0 ? (
-              <div className="rounded-2xl bg-canvas p-5 text-center">
+              <div className="rounded-2xl bg-canvas p-4 text-center">
                 <Package className="mx-auto h-7 w-7 text-ink-subtle" />
-                <p className="mt-2 text-sm font-medium text-ink">কোনো পণ্য নেই</p>
+                <p className="mt-2 text-sm font-medium text-ink">
+                  {productSearch.trim() ? 'এই নামে কোনো পণ্য নেই' : 'এখনো কোনো পণ্য যোগ করা হয়নি'}
+                </p>
               </div>
             ) : (
               <div className="max-h-56 space-y-2 overflow-y-auto pr-0.5">
@@ -313,6 +370,73 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
                   );
                 })}
               </div>
+            )}
+
+            {newOpen ? (
+              <div className="space-y-3 rounded-2xl border-2 border-primary-ink bg-white p-3" data-testid="new-product-inline">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-bold text-ink">নতুন পণ্য</p>
+                  <button
+                    type="button"
+                    onClick={() => setNewOpen(false)}
+                    aria-label="বন্ধ করুন"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-muted hover:bg-surface-muted"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-ink-muted">পণ্যের নাম <ReqStar /></label>
+                  <input
+                    type="text"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="যেমন: গ্যাস সিলিন্ডার ১২ কেজি"
+                    autoFocus
+                    className="h-11 w-full rounded-xl border border-border-strong bg-white px-3.5 text-sm text-ink focus:border-primary-ink focus:outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-ink-muted">একক</label>
+                    <SimpleSelect
+                      aria-label="একক"
+                      value={newUnit}
+                      onValueChange={setNewUnit}
+                      options={PRODUCT_UNITS.map((u) => ({ value: u, label: u }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-ink-muted">কেনা দাম (প্রতি)</label>
+                    <NumericInput value={newBuyRaw} onChange={(raw) => setNewBuyRaw(raw)} placeholder="০" />
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-ink-muted">বিক্রির দাম (ঐচ্ছিক)</label>
+                  <NumericInput value={newSellRaw} onChange={(raw) => setNewSellRaw(raw)} placeholder="০" />
+                </div>
+                {newError && <p className="text-xs font-semibold text-danger">{newError}</p>}
+                <button
+                  type="button"
+                  onClick={saveNewProduct}
+                  disabled={newBusy}
+                  className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-primary-gradient text-sm font-bold text-on-primary disabled:opacity-50"
+                >
+                  <PackagePlus className="h-4 w-4" />
+                  {newBusy ? 'যোগ হচ্ছে...' : 'পণ্য যোগ করে কেনায় রাখুন'}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={openNewProduct}
+                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-primary-ink bg-white px-3 py-2 text-sm font-bold text-primary-ink"
+              >
+                <PackagePlus className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 truncate">
+                  {productSearch.trim() ? `“${productSearch.trim()}” নতুন পণ্য হিসেবে যোগ করুন` : 'নতুন পণ্য যোগ করুন'}
+                </span>
+              </button>
             )}
           </div>
         )}

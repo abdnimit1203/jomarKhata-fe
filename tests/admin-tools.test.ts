@@ -64,3 +64,14 @@ describe('app-wide fixes', () => {
     expect(read('components/ui/segmented.tsx')).toMatch(/overflow-x-auto px-0\.5 pt-1 pb-1\.5/);
   });
 });
+
+describe('settings deletes ask first (owner, 2026-12-03)', () => {
+  it('plan, video and QR "মুছুন" open a হ্যাঁ / না dialog instead of deleting at once', () => {
+    const src = read('components/admin/AdminSettings.tsx');
+    expect(src).toMatch(/<ConfirmDialog/);
+    expect(src.match(/setPendingDelete\(\{ kind: '(plan|video|qr)'/g)?.length).toBe(3);
+    // nothing filters a list or clears a QR straight from a button click
+    expect(src).not.toMatch(/onClick=\{\(\) => setS\(\{ \.\.\.s, (plans|tutorialVideos): s\.\w+\.filter/);
+    expect(src).not.toMatch(/onClick=\{\(\) => void setQr\(m, null\)\}/);
+  });
+});
