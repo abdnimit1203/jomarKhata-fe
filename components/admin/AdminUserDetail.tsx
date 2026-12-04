@@ -38,6 +38,99 @@ interface Detail {
   referred: AdminUserRow[];
   history: LogRow[];
 }
+interface CopyRow {
+  id: string;
+  reason: 'day' | 'reset' | 'admin';
+  savedAt: string;
+  entries: number;
+  pieces: number;
+}
+const COPY_REASON: Record<string, string> = { day: 'দিনের হিসাব', reset: 'খাতা নতুন করে শুরুর আগে', admin: 'ফেরত আনার আগে' };
+
+/**
+ * "আগের হিসাব" for one user (FE-1 Q15, step 3): the admin brings an earlier copy back. It becomes the
+ * user's khata on every device (a reset); the khata before is kept in the same list (undo).
+ */
+function EarlierCopiesAdmin({ accountId }: { accountId: string }) {
+  const tr = useTr();
+  const fd = useFmtDate();
+  const num = useNum();
+  const [copies, setCopies] = useState<CopyRow[] | null>(null);
+  const [ask, setAsk] = useState<CopyRow | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const base = `/admin/users/${encodeURIComponent(accountId)}/copies`;
+  useEffect(() => {
+    adminFetch<{ copies: CopyRow[] }>(base)
+      .then((r) => setCopies(r.copies))
+      .catch((e: unknown) => setMsg(e instanceof Error ? e.message : tr('লোড করা যায়নি।')));
+  }, [base, tr]);
+  const time = (iso: string) => `${fd(iso)} ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  return (
+    <section className="overflow-hidden rounded-2xl bg-white shadow-card">
+      <h2 className="border-b border-border px-4 py-3 text-sm font-bold">{tr('আগের হিসাব')}</h2>
+      {msg && <p className="px-4 pt-3 text-sm font-semibold">{msg}</p>}
+      {!copies ? null : copies.length === 0 ? (
+        <p className="px-4 py-6 text-center text-sm text-ink-muted">{tr('এখনও কোনো আগের হিসাব নেই।')}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className={TABLE}>
+            <thead>
+              <tr>
+                <th className={TH}>{tr('তারিখ')}</th>
+                <th className={TH}>{tr('কোনটা')}</th>
+                <th className={TH}>{tr('এন্ট্রি')}</th>
+                <th className={TH} />
+              </tr>
+            </thead>
+            <tbody>
+              {copies.map((c) => (
+                <tr key={c.id}>
+                  <td className={`${TD} text-xs`}>{time(c.savedAt)}</td>
+                  <td className={`${TD} text-xs`}>{tr(COPY_REASON[c.reason] ?? c.reason)}</td>
+                  <td className={`${TD} text-xs`}>
+                    {num(c.entries)}
+                    {c.pieces ? ` (+${num(c.pieces)})` : ''}
+                  </td>
+                  <td className={`${TD} text-right`}>
+                    <button type="button" onClick={() => setAsk(c)} className="jk-neo text-xs">
+                      {tr('ফেরত দিন')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <ConfirmDialog
+        open={ask !== null}
+        title={tr('এই হিসাব ফেরত দেবেন?')}
+        description={ask ? `${time(ask.savedAt)} · ${tr(COPY_REASON[ask.reason] ?? ask.reason)} — ${tr('ইউজারের সব ডিভাইসে এই হিসাব চলে যাবে। এখনকার খাতাটাও এই তালিকায় থেকে যাবে, তাই পরে উল্টানো যাবে।')}` : ''}
+        confirmLabel={tr('হ্যাঁ, নিশ্চিত')}
+        cancelLabel={tr('না')}
+        tone="danger"
+        isSubmitting={busy}
+        onCancel={() => setAsk(null)}
+        onConfirm={async () => {
+          if (!ask) return;
+          setBusy(true);
+          try {
+            const r = await adminFetch<{ copies: CopyRow[] }>(`${base}/${ask.id}/restore`, { method: 'POST', body: {} });
+            setCopies(r.copies);
+            setMsg(tr('ফেরত দেওয়া হয়েছে। ইউজারের অ্যাপ পরের বার খুললেই এই হিসাব পাবে।'));
+          } catch (e) {
+            setMsg(e instanceof Error ? e.message : tr('করা যায়নি।'));
+          } finally {
+            setBusy(false);
+            setAsk(null);
+          }
+        }}
+      />
+    </section>
+  );
+}
+
 const ACTION: Record<string, string> = { extend: 'মেয়াদ বাড়ানো', set_date: 'তারিখ ঠিক করা', expire: 'মেয়াদ শেষ করা' };
 const input = 'h-10 w-full rounded-xl border border-border-strong bg-white px-3 text-sm focus:border-primary-ink focus:outline-none';
 
@@ -338,6 +431,8 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
           </div>
         )}
       </section>
+
+      <EarlierCopiesAdmin accountId={accountId} />
 
       <section className="overflow-hidden rounded-2xl bg-white shadow-card">
         <h2 className="border-b border-border px-4 py-3 text-sm font-bold">এই ইউজারের রেফারেলে এসেছে ({num(d.referred.length)})</h2>

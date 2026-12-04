@@ -2,6 +2,12 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### "আগের হিসাব": bring back an earlier khata (FE-1 Q15, `../docs/plans/EFFICIENT_SYNC_PLAN.md` step 3), 2026-12-04
+- **Settings → ব্যাকআপ ও নিরাপত্তা → "আগের হিসাব"** (signed in): a plain list of earlier copies (date · kind · entries). Tap one → it is shown next to this phone's khata → "হ্যাঁ, এটা আনুন" / "না". Yes: this phone's unsent entries go up first, then the copy replaces the khata here (a safety copy stays on the phone) and on every device. The khata it replaced appears in the same list, so a wrong choice can be undone.
+- **Admin → user page → "আগের হিসাব"**: the same list with "ফেরত দিন" (asks first; Telegram alert). The user's devices take it on their next round.
+- Needs BE `f52d6a1` (earlier copies kept once a day and before every reset, newest 7).
+- Tests: `tests/earlier-copies.test.ts` (5).
+
 ### Lighter outbox on the phone (`../docs/plans/EFFICIENT_SYNC_PLAN.md` step 2), 2026-12-04
 - `ledgerTransaction` no longer copies every written row into `syncQueue` (measured 04/12: the outbox was ~55% of a khata's size). It only marks "table/id" in `pendingRows`; the mark goes once the row is online.
 - **Dexie v5** empties the old `syncQueue` once (its items were only copies of rows that stay in their own tables, never sent anywhere). Restoring an old file backup skips its outbox items; new file backups carry an empty outbox.

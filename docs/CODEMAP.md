@@ -30,6 +30,13 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
   - `ready`
 - **Demo:** `enterDemo` / `exitDemo`; `resetDemoData` works only in demo mode.
 
+## "আগের হিসাব" — earlier copies (FE-1 Q15, efficient sync step 3, 04/12)
+- **BE keeps them** (`routes/copies.ts`, `KhataCopy`): the online copy of an earlier Dhaka day (`day`, when a new day's first full copy arrives), the khata just before every reset (`reset`, with its pieces) and before an admin bring-back (`admin`). Newest 7; the old single `previous` moved in.
+- **Settings → `components/settings/EarlierCopies.tsx`** (inside `BackupSection`, signed in only): list (date · reason · entries) → tap → `KhataCompare` → হ্যাঁ / না. Yes = `syncOnline()` first (unsent entries up, so the replaced khata is kept whole = undo), `applyNewerCloudCopy(text)` (safety copy), `khataWasReset()`, background round (reset epoch → every device). No "ব্যাকআপ"/"অনলাইন" words (tested).
+- **`lib/earlierCopies.ts`:** `listEarlierCopies`, `downloadEarlierCopy(id)` = full copy + its pieces joined (`joinPiece`) → backup text.
+- **Admin:** user page → "আগের হিসাব" (`EarlierCopiesAdmin` in `AdminUserDetail.tsx`) → "ফেরত দিন" (confirm) → `POST /admin/users/:accountId/copies/:id/restore` (server-side reset; the copy's pieces re-sent as new pieces; Telegram alert).
+- Tests: `tests/earlier-copies.test.ts`; BE `tests/api.test.ts` ("earlier copies").
+
 ## Outbox = `pendingRows` (lighter outbox, 04/12)
 - **Every ledger mutation marks its written rows + audit log rows in `pendingRows`** (`db/ledgerOutbox.ts`): `{key:'table/id', table, id, at}`, no row copy. `lib/deltaSync.ts` sends them and removes the marks. `pendingSyncCount` = marks without audit rows; "হিসাব কোথায় রাখা আছে" (`SyncStatusSheet`) lists them; a record shows "ফোনে সংরক্ষিত" while marked, "অনলাইনে সংরক্ষিত" after (and only once this device syncs with an account).
 - **`syncQueue` (the old S9 outbox) is empty since Dexie v5** and never written; old file backups' outbox items are skipped on restore. The S9 engine (`lib/sync/`) was removed (never ran; replaced by efficient sync).

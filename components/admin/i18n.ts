@@ -205,6 +205,17 @@ const EN: Record<string, string> = {
   'অ্যাপ খুলেছে': 'Opened app',
   'শেষ এন্ট্রি': 'Last entry',
   'অনলাইনে রেখেছে': 'Saved online',
+  // earlier copies (2026-12-04)
+  'আগের হিসাব': 'Earlier copies',
+  'এখনও কোনো আগের হিসাব নেই।': 'No earlier copies yet.',
+  'কোনটা': 'Kind',
+  'ফেরত দিন': 'Bring back',
+  'দিনের হিসাব': 'End of a day',
+  'খাতা নতুন করে শুরুর আগে': 'Before a reset',
+  'ফেরত আনার আগে': 'Before a bring-back',
+  'এই হিসাব ফেরত দেবেন?': 'Bring this copy back?',
+  'ইউজারের সব ডিভাইসে এই হিসাব চলে যাবে। এখনকার খাতাটাও এই তালিকায় থেকে যাবে, তাই পরে উল্টানো যাবে।': "It becomes the user's khata on every device. The current khata stays in this list, so it can be undone.",
+  'ফেরত দেওয়া হয়েছে। ইউজারের অ্যাপ পরের বার খুললেই এই হিসাব পাবে।': 'Brought back. The user gets it the next time the app opens.',
   // devices (2026-12-03)
   'ডিভাইস': 'Devices',
   'অ্যাপ': 'App',

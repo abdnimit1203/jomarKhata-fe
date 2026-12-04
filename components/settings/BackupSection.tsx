@@ -12,6 +12,7 @@ import {
 } from "@/lib/format";
 import { RestoreFlow } from "./RestoreFlow";
 import { CloudBackupBox } from "./CloudBackupBox";
+import { EarlierCopies } from "./EarlierCopies";
 
 export function backupFileName(shopName: string) {
   // \p{M} keeps Bengali vowel signs (কার) and hasanta, so "ব্যাকআপ" stays readable in the file name.
@@ -182,6 +183,7 @@ export function BackupSection({
       )}
 
       <CloudBackupBox onLogin={onLogin} />
+      <EarlierCopies />
 
       {/* owner (29/11): small side-by-side buttons, each its own colour; extras folded */}
       <div className="grid grid-cols-2 gap-2">
