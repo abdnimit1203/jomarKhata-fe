@@ -2,6 +2,8 @@
  * S3: first run, demo separation and the legacy-data choice (AP-1, AP-2, AP-3, D15).
  * Rule under test: user data is never silently deleted, overwritten or mixed with demo data.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { bootApp, bootEmptyShop, closeApp, dumpAllTables } from './helpers/app';
@@ -42,6 +44,8 @@ describe('new shop setup (empty khata by default, D3)', () => {
     const app = await bootApp();
     await expect(app.service.createShop({ ...shop, shopName: '  ' })).rejects.toThrow('দোকানের নাম');
     await expect(app.service.createShop({ ...shop, phone: '12345' })).rejects.toThrow('মোবাইল');
+    // owner, 2026-12-04: owner's name is required too
+    await expect(app.service.createShop({ ...shop, ownerName: ' ' })).rejects.toThrow('মালিকের নাম');
     await expect(app.service.createShop({ ...shop, phone: '০১৮১২৩৪৫৬৭৮' })).resolves.toBeTruthy(); // Bengali digits OK
   });
 
@@ -196,5 +200,15 @@ describe('first-run UI wiring (static)', () => {
   it('settings no longer offers a demo khata (owner, 29/11: the real khata starts empty)', () => {
     const settings = read('components/views/SettingsView.tsx');
     expect(settings).not.toMatch(/ডেমো খাতা দেখুন|ডেমো খাতা রিসেট/);
+  });
+});
+
+describe('shop setup: required details + "change later" note (owner, 2026-12-04)', () => {
+  it('shop name, owner name and mobile are marked required; the note says where to change them', () => {
+    const src = fs.readFileSync(path.join(process.cwd(), 'components/onboarding/ShopSetupScreen.tsx'), 'utf8');
+    expect(src).toMatch(/মালিকের নাম <ReqStar \/>/);
+    expect(src).toMatch(/দোকানির মোবাইল নম্বর <ReqStar \/>/);
+    expect(src).toMatch(/মালিকের নাম লিখুন/);
+    expect(src).toMatch(/পরে যেকোনো সময় বদলাতে পারবেন: সেটিংস → দোকানের তথ্য/);
   });
 });

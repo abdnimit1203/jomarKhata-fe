@@ -2,6 +2,11 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Shop setup: owner's name required, "change later" note, 2026-12-04
+- Opening a khata now needs **দোকানের নাম, মালিকের নাম and মোবাইল নম্বর** (all marked *). Mobile was already required; the owner's name is new (screen + service `createShop`). Existing shops are not affected; Settings keeps the owner's name optional.
+- A blue note under the details: "এই তথ্যগুলো পরে যেকোনো সময় বদলাতে পারবেন: সেটিংস → দোকানের তথ্য।"
+- Tests: `tests/first-run.test.ts` (+2).
+
 ### Stock transfer (0-taka), gas/pharmacy categories & business types, Ledger PDF download, 2026-12-03
 - **Stock transfer (`transfer`):** `SaleFormSheet` now has a 3rd option **পণ্য ট্রান্সফার (টাকা ছাড়া)** for giving stock to another party/shop (e.g. a brother's shop) without creating a 0-taka sale or affecting cash/dues (`transferStock` in `services/jomarkhataService.ts`, `recordStockTransfer` in `context/JomarkhataContext.tsx`, `reason: 'transfer'` with `partyId`/`partyName` on `StockMovement`).
 - **Transfer histories everywhere:** shown in product `StockHistorySheet` (`lib/stockHistory.ts`, `ProductAndPartySheets.tsx`), on the party's page in `DuesView.tsx`, in `ReportsView.tsx`, and as a dedicated **ট্রান্সফার** filter chip in `LedgerView.tsx` (`buildUnifiedLedger` in `services/financeCalculator.ts`).

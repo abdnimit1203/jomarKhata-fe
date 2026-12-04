@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowLeft, Store } from 'lucide-react';
+import { ArrowLeft, Info, Store } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { Button } from '@/components/ui/Button';
@@ -25,8 +25,9 @@ const inputClass =
   'h-12 w-full rounded-2xl border border-border-strong bg-white px-4 text-base text-ink placeholder:text-ink-subtle focus:border-primary-ink focus:outline-none';
 
 /**
- * S3 shop setup: starts an EMPTY real khata (D3). Only the shop name is required now;
- * owner name / mobile help later (account linking, মনে করানো). Opening balances are optional.
+ * S3 shop setup: starts an EMPTY real khata (D3). Required (owner, 2026-12-04): shop name, owner's
+ * name and mobile — the owner needs them to find and help the shop. A note says all of it can be
+ * changed later in সেটিংস → দোকানের তথ্য. Opening balances are optional.
  */
 export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
   const { actions } = useJomarkhata();
@@ -46,6 +47,7 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
     e.preventDefault();
     setError(null);
     if (!shopName.trim()) return setError('দোকানের নাম লিখুন।');
+    if (!ownerName.trim()) return setError('মালিকের নাম লিখুন।');
     // the owner needs the shopkeeper's number (admin, support): required, 11 digits
     if (!phone.trim()) return setError('দোকানির মোবাইল নম্বর দিন।');
     if (!isValidBdMobile(phone)) return setError('সঠিক মোবাইল নম্বর লিখুন — ১১ সংখ্যা, ০১ দিয়ে শুরু।');
@@ -110,13 +112,14 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
             </div>
             <div>
               <label htmlFor="setup-owner" className="mb-1.5 block text-sm font-semibold text-ink">
-                মালিকের নাম
+                মালিকের নাম <ReqStar />
               </label>
               <input
                 id="setup-owner"
                 className={inputClass}
                 value={ownerName}
                 onChange={(e) => setOwnerName(e.target.value)}
+                placeholder="যেমন: আব্দুর রহিম"
                 autoComplete="name"
               />
             </div>
@@ -135,6 +138,10 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
                 options={BUSINESS_TYPES.map((t) => ({ value: t, label: t }))}
               />
             </div>
+            <p className="flex items-start gap-2 rounded-2xl bg-secondary p-3 text-sm font-semibold text-primary-ink">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>এই তথ্যগুলো পরে যেকোনো সময় বদলাতে পারবেন: সেটিংস → দোকানের তথ্য।</span>
+            </p>
           </section>
 
           <section className="space-y-3 rounded-3xl bg-white p-5 shadow-card">

@@ -276,6 +276,7 @@ export const jomarkhataService = {
     const db = getRealDb();
     const shopName = input.shopName.trim();
     if (!shopName) throw new Error('দোকানের নাম লিখুন।');
+    if (!input.ownerName.trim()) throw new Error('মালিকের নাম লিখুন।');
     if (!normalizeBdMobile(input.phone).length || !validPhone(input.phone)) throw new Error(PHONE_ERROR);
     const now = new Date().toISOString();
     const profile: BusinessProfile = {
