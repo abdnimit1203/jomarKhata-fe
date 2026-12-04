@@ -156,8 +156,9 @@ describe('wiring', () => {
   const read = (p: string) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   it('runner checks on open and when the app comes back, never while a sheet is open', () => {
     const runner = read('components/support/CloudBackupRunner.tsx');
-    expect(runner).toMatch(/pullIfNewer\(/);
-    expect(runner).toMatch(/sheetOpenRef\.current\) return/);
+    // efficient sync 2ঘ: a sync round (pull + push) on open; never writes while a form is open
+    expect(runner).toMatch(/syncOnline\(\{ busy: \(\) => sheetOpenRef\.current \}\)/);
+    expect(runner).toMatch(/if \(!sheetOpenRef\.current\) void round\(\)/);
     expect(runner).toMatch(/visibilityState === 'visible'/);
   });
   it('the pull keeps the screen and the restore safety copy (service restoreBackup)', () => {

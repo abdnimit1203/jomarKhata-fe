@@ -293,13 +293,17 @@ describe('"এখনো অনলাইনে রাখা হয়নি" bar 
 
 describe('wiring: runner, settings and logout follow the same rule', () => {
   const read = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-  it('every save joins on a clash; nothing forces by itself', () => {
+  it('every save is a sync round (joins, efficient sync 2ঘ); nothing forces by itself', () => {
     for (const f of ['components/support/CloudBackupRunner.tsx', 'components/settings/CloudBackupBox.tsx', 'components/views/SettingsView.tsx']) {
       const src = read(f);
-      expect(src, f).toMatch(/saveOnlineSafely\([\s\S]{0,200}join: joinDepsFrom\(actions\.applyNewerCloudCopy/);
+      expect(src, f).toMatch(/\.syncOnline\(/);
+      expect(src, f).not.toMatch(/saveOnline(Safely|IfChanged)?\(/);
       expect(src, f).not.toContain('force: true');
     }
-    expect(read('components/support/CloudBackupRunner.tsx')).toMatch(/decision === 'both_changed'[\s\S]{0,120}runRef\.current\(true\)/);
+    // "এই ফোনের খাতা রাখুন" (another account) = a reset on purpose, not a forced whole-copy save
+    const choice = read('components/settings/CloudChoice.tsx');
+    expect(choice).toMatch(/khataWasReset\(\);\s*const r = await actions\.syncOnline\(\)/);
+    expect(choice).not.toContain('force: true');
   });
   it('the choice is only for another account; two buttons, each with yes/no; ✕ for this session', () => {
     const choice = read('components/settings/CloudChoice.tsx');

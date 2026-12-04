@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import { CloudDownload, FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
 import { downloadCloudBackup, khataWasReset, markInSync, type CloudMeta } from "@/lib/cloudBackup";
+import { forgetSyncState } from "@/lib/deltaSync";
 import { khataStats, previewEntries } from "@/lib/khataStats";
 import { KhataCompare, isPhoneNewer } from "@/components/settings/KhataCompare";
 import { useJomarkhata } from "@/context/JomarkhataContext";
@@ -114,8 +115,12 @@ export function RestoreFlow({
       await actions.restoreBackup(text, password || undefined);
       // from the cloud: this phone now matches that copy (so later newer copies can be pulled in
       // automatically) · from a file: unknown, so ask before the next online save
-      if (cloudMeta) markInSync(cloudMeta.revision ?? 0, await actions.buildCloudBackupJson());
-      else khataWasReset(); // a file chosen on purpose: it becomes the online khata too (no join)
+      if (cloudMeta) {
+        markInSync(cloudMeta.revision ?? 0, await actions.buildCloudBackupJson());
+        forgetSyncState(); // efficient sync: the next round starts from this copy (joins in full)
+        // the full copy holds entries up to the last daily copy: bring in the newer pieces right away
+        void actions.syncOnline().catch(() => undefined);
+      } else khataWasReset(); // a file chosen on purpose: it becomes the online khata too (no join)
       reset();
       onDone?.();
     } catch (err) {

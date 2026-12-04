@@ -1,20 +1,23 @@
 'use client';
 
 /**
- * Automatic cloud backup: ~20 seconds after the khata changes (and on start), if signed in, online,
- * in the real khata and auto backup is on → upload a fresh copy. Silent; failures retry on the next
- * change, when the internet comes back, or when the app is opened again.
+ * Automatic online copy: ~20 seconds after the khata changes (and on start / back to the front), if
+ * signed in, online, in the real khata and auto is on → one sync round. Silent; failures retry on
+ * the next change, when the internet comes back, or when the app is opened again.
  *
  * Less traffic (owner, 2026-12-02):
- * - nothing is uploaded when the khata is the same as the last online copy (`saveOnlineIfChanged`);
- * - auto uploads keep AUTO_GAP_MS (20 min) apart, so a busy hour makes about three uploads, not twenty;
+ * - nothing is sent when nothing changed (no pending rows);
+ * - auto sends keep AUTO_GAP_MS (20 min) apart, so a busy hour makes about three uploads, not twenty;
  * - when the app goes to the background (closed / switched away) a pending change is saved at once;
  * - entries that have waited a day without going online show a small "এখন রাখুন" bar.
  *
- * FE-1 step ka (owner, 2026-12-04): when the online copy is not the one this phone last matched
- * (another phone, another account, or a bigger online khata), auto saving STOPS and the bar asks
- * "কোন খাতা রাখবেন?" (CloudChoice). Never forced. ✕ hides it for this session only; it comes back
- * when the app is opened again. Writing entries on the phone is never blocked.
+ * Efficient sync 2ঘ (owner, 2026-12-04, docs/plans/EFFICIENT_SYNC_PLAN.md): every round is
+ * `actions.syncOnline` (lib/deltaSync.ts): only changed rows travel, as pieces; other devices' pieces
+ * are joined in (ADR 0001). The whole khata goes online only once a day, after a reset, or on a
+ * device's first round.
+ *
+ * Another account's khata on this device (Q5): the round stops and the bar asks "কোন খাতা রাখবেন?"
+ * (CloudChoice). ✕ hides it for this session only. Writing entries on the phone is never blocked.
  */
 import { useEffect, useRef, useState } from 'react';
 import { CloudUpload, X } from 'lucide-react';
@@ -24,15 +27,12 @@ import {
   autoUploadWaitMs,
   cloudAutoEnabled,
   cloudReminderDue,
+  getCloudMeta,
   lastInSyncAt,
-  joinDepsFrom,
-  pullIfNewer,
-  saveOnlineSafely,
   type CloudMeta,
   type ConflictReason,
 } from '@/lib/cloudBackup';
 import { khataStats } from '@/lib/khataStats';
-import { khataWriteCount } from '@/db/writeCounter';
 import { CloudChoice } from '@/components/settings/CloudChoice';
 
 const DELAY_MS = 20_000;
@@ -40,11 +40,11 @@ const DELAY_MS = 20_000;
 export function CloudBackupRunner() {
   const { data, mode, auth, actions, activeSheet, showToast } = useJomarkhata();
   const sheetOpen = activeSheet.type !== 'none';
-  const dirty = useRef(true); // first run after opening the app (skipped if nothing changed)
+  const dirty = useRef(true); // first run after opening the app
   const busy = useRef(false);
   const signedIn = auth.status === 'authenticated';
-  // The online save stopped and asks "কোন খাতা রাখবেন?" (FE-1 Q1/Q2/Q5). Auto saving and pulling
-  // stay off until the owner chooses (here or in settings → CLOUD_BASE_EVENT clears it).
+  // Another account's khata on this device (Q5): the round stops and asks "কোন খাতা রাখবেন?".
+  // Auto sync stays off until the owner chooses (here or in settings → CLOUD_BASE_EVENT clears it).
   const [question, setQuestion] = useState<{ cloud: CloudMeta; reason: ConflictReason } | null>(null);
   const conflict = question !== null;
   // ✕ on the bar: hidden for this session only (Q8). A new app start mounts this again.
@@ -52,7 +52,7 @@ export function CloudBackupRunner() {
   // Re-check the reminder after each attempt (it reads the last save time from storage).
   const [, setTick] = useState(0);
   const [saving, setSaving] = useState(false);
-  /** What one save attempt did, so the "এখন রাখুন" button can say it (it used to stay silent). */
+  /** What one round did, so the "এখন রাখুন" button can say it. */
   type RunResult = 'saved' | 'same' | 'skipped' | 'failed' | 'stopped';
   const runRef = useRef<(urgent: boolean) => Promise<RunResult>>(async () => 'skipped');
 
@@ -66,56 +66,63 @@ export function CloudBackupRunner() {
     dirty.current = true;
   }, [data]);
 
-  // Multi-device step 1 (owner, 2026-12-03): when the app opens or comes back to the front, check the
-  // online copy first. Newer there and nothing new on this phone → bring it in (e.g. the shop name
-  // changed on the PC). Never while a form/sheet is open, so nothing changes under the owner's hands.
   const sheetOpenRef = useRef(sheetOpen);
   const actionsRef = useRef(actions);
   useEffect(() => {
     sheetOpenRef.current = sheetOpen;
     actionsRef.current = actions;
   }, [sheetOpen, actions]);
+
+  /**
+   * One sync round (efficient sync 2ঘ, `actions.syncOnline`): other devices' entries come in, this
+   * device's changed rows go out. Never writes while a form is open (→ tried again later).
+   */
+  const round = async (): Promise<RunResult> => {
+    if (busy.current || !navigator.onLine) return 'skipped';
+    busy.current = true;
+    dirty.current = false;
+    let result: RunResult = 'failed';
+    try {
+      const r = await actionsRef.current.syncOnline({ busy: () => sheetOpenRef.current });
+      if (r.result === 'ask') {
+        const cloud = await getCloudMeta().catch((): CloudMeta => ({ exists: true }));
+        setQuestion({ cloud, reason: 'other_account' });
+        dirty.current = true;
+        result = 'stopped';
+      } else if (r.result === 'changed_meanwhile') {
+        dirty.current = true; // a new entry (or an open form) while entries came in: next time
+        result = 'skipped';
+      } else {
+        result = r.pushed > 0 || r.full ? 'saved' : 'same';
+      }
+    } catch {
+      dirty.current = true; // offline / server busy: try again later
+    } finally {
+      busy.current = false;
+      setTick((n) => n + 1);
+    }
+    return result;
+  };
+
+  // When the app opens or comes back to the front: a round at once (e.g. the PC wrote meanwhile),
+  // without waiting for the gap between automatic sends.
   useEffect(() => {
     if (!signedIn || mode !== 'real' || conflict) return;
-    let stopped = false;
-    const check = async () => {
-      if (stopped || busy.current || !navigator.onLine || sheetOpenRef.current) return;
-      busy.current = true;
-      let decision: Awaited<ReturnType<typeof pullIfNewer>> | null = null;
-      try {
-        decision = await pullIfNewer(
-          () => actionsRef.current.buildCloudBackupJson(),
-          (text, unchangedSince) => {
-            // a form opened during the download: don't change the khata under the owner's hands
-            if (sheetOpenRef.current) return Promise.reject(Object.assign(new Error('form open'), { name: 'PhoneChangedError' }));
-            return actionsRef.current.applyNewerCloudCopy(text, { unchangedSince });
-          },
-          khataWriteCount,
-        );
-      } catch {
-        /* offline / server busy: checked again next time the app comes to the front */
-      } finally {
-        busy.current = false;
-      }
-      // newer elsewhere AND new entries here (e.g. PC + phone): join them now (ADR 0001), not later
-      if (decision === 'both_changed' && !stopped) {
-        dirty.current = true;
-        void runRef.current(true);
-      }
+    const check = () => {
+      if (!sheetOpenRef.current) void round();
     };
-    void check();
-    const onVisible = () => document.visibilityState === 'visible' && void check();
+    check();
+    const onVisible = () => document.visibilityState === 'visible' && check();
     document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      stopped = true;
-      document.removeEventListener('visibilitychange', onVisible);
-    };
+    return () => document.removeEventListener('visibilitychange', onVisible);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn, mode, conflict]);
 
+  // After a change: a round ~20 s later, at most one automatic send per AUTO_GAP_MS (20 min).
   useEffect(() => {
     if (!signedIn || mode !== 'real' || !data || conflict) return;
     let gapTimer: number | undefined;
-    /** urgent = app is closing or the owner tapped "এখন রাখুন": skip the gap between uploads. */
+    /** urgent = app is closing or the owner tapped "এখন রাখুন": skip the gap. */
     const run = async (urgent: boolean): Promise<RunResult> => {
       if (!dirty.current || busy.current || !navigator.onLine || (!urgent && !cloudAutoEnabled())) return 'skipped';
       const wait = urgent ? 0 : autoUploadWaitMs();
@@ -124,31 +131,7 @@ export function CloudBackupRunner() {
         gapTimer = window.setTimeout(() => void run(false), wait);
         return 'skipped';
       }
-      busy.current = true;
-      dirty.current = false;
-      let result: RunResult = 'failed';
-      try {
-        const r = await saveOnlineSafely(() => actions.buildCloudBackupJson(), data, {
-          onlyIfChanged: true,
-          join: joinDepsFrom(actions.applyNewerCloudCopy, () => sheetOpenRef.current),
-        });
-        if (r.result === 'ask') {
-          setQuestion({ cloud: r.cloud, reason: r.reason });
-          dirty.current = true;
-          result = 'stopped';
-        } else if (r.result === 'changed_meanwhile') {
-          dirty.current = true; // a new entry (or an open form) during the join: next time
-          result = 'skipped';
-        } else {
-          result = r.result === 'same' ? 'same' : 'saved';
-        }
-      } catch {
-        dirty.current = true; // offline / server busy: try again later
-      } finally {
-        busy.current = false;
-        setTick((n) => n + 1);
-      }
-      return result;
+      return round();
     };
     runRef.current = run;
     const onOnline = () => void run(false);
@@ -162,7 +145,8 @@ export function CloudBackupRunner() {
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onHide);
     };
-  }, [signedIn, mode, actions, data, conflict]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn, mode, data, conflict]);
 
   if (question) {
     if (hidden) return null;

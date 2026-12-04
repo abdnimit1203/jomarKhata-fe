@@ -665,16 +665,21 @@ export const jomarkhataService = {
     text: string,
     password?: string,
     /** Auto pull (plan 1ঘ): cancel with PhoneChangedError if the khata was written to since this count. */
-    opts: { unchangedSince?: number } = {},
+    /**
+     * keepPending (efficient sync, another device's reset): this device's unsent rows were put on top
+     * of the new copy and still have to go online. Otherwise a replaced khata has nothing pending.
+     */
+    opts: { unchangedSince?: number; keepPending?: boolean } = {},
   ): Promise<AppDataSnapshot> {
     if (getActiveDbMode() !== 'real') throw new Error('ডেমো খাতায় ব্যাকআপ ফিরিয়ে আনা যায় না। আগে আসল খাতায় যান।');
     const { data } = await timed('restore: parse+validate', () => parseBackup(text, password));
     await timed('restore: safety copy', () => this.saveSafetyCopy('restore'));
     const db = getRealDb();
-    await timed('restore: write', () => db.transaction('rw', [...shopTables(db), db.appMeta], async () => {
+    await timed('restore: write', () => db.transaction('rw', [...shopTables(db), db.appMeta, db.pendingRows], async () => {
       // first thing inside the transaction: no write can slip in between this check and the clear
       if (opts.unchangedSince !== undefined && khataWriteCount() !== opts.unchangedSince) throw new PhoneChangedError();
       for (const t of shopTables(db)) await t.clear();
+      if (!opts.keepPending) await db.pendingRows.clear();
       await db.businessProfile.put(data.businessProfile as unknown as BusinessProfile);
       for (const t of BACKUP_TABLES) {
         const rows = data[t] as Array<Record<string, unknown>>;
@@ -690,6 +695,13 @@ export const jomarkhataService = {
   },
 
   // ---- efficient sync step 2গ (docs/plans/EFFICIENT_SYNC_PLAN.md) ----
+
+  /** The real khata as backup data for efficient sync, or null when there is no shop yet. */
+  async readKhataForSync(): Promise<BackupData | null> {
+    const real = getRealDb();
+    if (!(await real.businessProfile.get('default'))) return null;
+    return this.readBackupData(real);
+  },
 
   /** Rows the owner changed on this device that are not online yet (real khata). */
   async readPendingRows(): Promise<PendingRow[]> {

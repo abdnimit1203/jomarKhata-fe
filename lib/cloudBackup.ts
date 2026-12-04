@@ -185,6 +185,25 @@ export function resetPending(): boolean {
 /** Fired whenever this phone's cloud base changes (restore, save, forced save). */
 export const CLOUD_BASE_EVENT = 'jk-cloud-base';
 
+/**
+ * Efficient sync (2ঘ): after a sync round. `sent` = something went online (counts for the gap
+ * between auto sends and "শেষ: …"); `inSync` = nothing left to send (the "not online yet" bar goes).
+ */
+export function noteSyncRound(sent: boolean, inSync: boolean) {
+  if (sent) {
+    store.set(LAST_KEY, new Date().toISOString());
+    store.set(LOCAL_AT_KEY, String(Date.now()));
+  }
+  if (inSync) markInSyncNow();
+  store.set(ERR_KEY, null);
+}
+
+/** A failed sync round, shown in settings (like a failed upload). */
+export function noteCloudError(err: unknown) {
+  const message = err instanceof Error ? err.message : 'অনলাইনে রাখা যায়নি।';
+  store.set(ERR_KEY, JSON.stringify({ at: new Date().toISOString(), message }));
+}
+
 /** Last failed upload (shown in settings instead of failing silently). */
 export function lastCloudError(): { at: string; message: string } | null {
   const v = store.get(ERR_KEY);

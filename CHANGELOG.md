@@ -2,6 +2,13 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Lighter online copy, step 2ঘ: switched on (`../docs/plans/EFFICIENT_SYNC_PLAN.md`), 2026-12-04
+- The app now sends only changed rows: the runner, Settings → "এখন রাখুন" and logout run one sync round (`actions.syncOnline` → `deltaSync`). A round runs when the app opens / comes back to the front (other devices' entries come in at once) and ~20 s after a change (sends at least 20 min apart; at once when the app is closed). The whole khata goes online only on a device's first round, once a day, or after a reset.
+- "এই ফোনের খাতা রাখুন" (another account's khata) is now a reset (new epoch) instead of a forced whole-copy save. A copy brought in from online (Settings or the choice) starts the next round from that copy and brings in newer pieces right away.
+- A restore clears the device's pending rows (except when another device's reset keeps this device's unsent rows on top).
+- **Deploy order:** BE `8d1294c` (step 2খ) must be live before this FE goes to `main`.
+- Tests: wiring tests updated (`cloud-pull`, `online-copy-safety`), `tests/pending-rows.test.ts` +2.
+
 ### Lighter online copy, step 2গ: only changed rows (`../docs/plans/EFFICIENT_SYNC_PLAN.md`), 2026-12-04
 Built and tested; **not switched on yet** (the auto runner still sends whole copies until step 2ঘ). Nothing changes for users in this step except the database upgrade.
 - **Dexie v4: `pendingRows`** (`{key:'table/id', table, id, at}`, additive, starts empty). Written only inside `ledgerTransaction` (each written ledger row + its audit log rows), so restore, joins and pulled rows never become pending. Moving legacy data to demo clears it.

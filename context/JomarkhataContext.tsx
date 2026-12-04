@@ -4,7 +4,9 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { SheetGuardContext } from '@/lib/sheet-guard';
 import { toFriendlyError } from '@/lib/errors';
 import { guardActions, writes } from '@/lib/actions';
-import { khataWasReset, setCloudAccount } from '@/lib/cloudBackup';
+import { khataWasReset, noteCloudError, setCloudAccount } from '@/lib/cloudBackup';
+import { deltaSync, type DeltaSummary } from '@/lib/deltaSync';
+import { khataWriteCount } from '@/db/writeCounter';
 import { timed } from '@/lib/perf';
 import { decideAccess, type AccessDecision, type CachedSubscription } from '@/lib/access-policy';
 import { authFromSession, LOCAL_AUTH, type AuthState } from '@/lib/auth';
@@ -193,6 +195,13 @@ interface JomarkhataContextValue {
      * toast. `unchangedSince` (auto pull): refuse with PhoneChangedError if anything was written since.
      */
     applyNewerCloudCopy: (text: string, opts?: { message?: string; unchangedSince?: number; quiet?: boolean }) => Promise<void>;
+    /**
+     * Efficient sync (EFFICIENT_SYNC_PLAN 2ঘ): one round of `deltaSync` for the real khata (bring in
+     * other devices' pieces, send this device's changed rows, daily full copy). `busy()` = a form is
+     * open: nothing is written under the owner's hands (→ `changed_meanwhile`, tried again later).
+     * Throws when offline / the server fails (remembered for Settings).
+     */
+    syncOnline: (opts?: { busy?: () => boolean }) => Promise<DeltaSummary>;
     clearKhata: () => Promise<void>;
     getLastBackupAt: () => Promise<string | null>;
     getSyncStatus: () => Promise<{ counts: Record<string, number>; items: SyncQueueItem[] }>;
@@ -618,6 +627,31 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
         applyStartup({ phase: 'ready', mode: 'real', snapshot: snap });
         // quiet: a join of two devices' entries (ADR 0001): the owner just sees one khata, no message
         if (!opts.quiet) showToast(opts.message ?? 'অন্য ডিভাইসে করা নতুন হিসাব এই ফোনে আনা হয়েছে।', 'info');
+      },
+      // Not `writes()`: entries from other devices must arrive even when read-only.
+      syncOnline: async (opts: { busy?: () => boolean } = {}) => {
+        const busy = opts.busy ?? (() => false);
+        const formOpen = () => Object.assign(new Error('form open'), { name: 'PhoneChangedError' });
+        try {
+          return await deltaSync({
+            readLocal: () => svc.readKhataForSync(),
+            readPending: () => svc.readPendingRows(),
+            clearPending: (sent) => svc.clearPendingRows(sent),
+            applyRows: async (change, unchangedSince) => {
+              if (busy()) throw formOpen();
+              setData(await svc.applyRowChange(change, unchangedSince));
+            },
+            applyFull: async (text, unchangedSince) => {
+              if (busy()) throw formOpen();
+              const snap = await svc.restoreBackup(text, undefined, { unchangedSince, keepPending: true });
+              applyStartup({ phase: 'ready', mode: 'real', snapshot: snap });
+            },
+            writeCount: khataWriteCount,
+          });
+        } catch (err) {
+          noteCloudError(err);
+          throw err;
+        }
       },
       clearKhata: writes(async () => {
         const snap = await svc.clearKhata();

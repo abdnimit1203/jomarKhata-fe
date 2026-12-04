@@ -34,6 +34,7 @@ import {
   gzipBase64,
   isPhoneChanged,
   khataFromOtherAccount,
+  noteSyncRound,
   resetPending,
   token,
   uploadFullCopy,
@@ -127,6 +128,13 @@ function saveState(s: Omit<SyncState, 'account'>) {
 }
 function clearState() {
   writeStore(null);
+}
+/**
+ * The whole khata on this device was replaced from outside a sync round (a copy chosen in
+ * Settings, "অনলাইনের খাতা আনুন"): the next round joins in full again instead of trusting `seq`.
+ */
+export function forgetSyncState() {
+  clearState();
 }
 
 /** Dhaka (UTC+6) calendar day, like the server's daily rotation. */
@@ -469,6 +477,7 @@ export async function deltaSync(deps: DeltaDeps): Promise<DeltaSummary> {
       const push = await pushPending(deps);
       sum.pushed += push.pushed;
       await dailyFullCopy(deps, Math.max(pull.head, push.head), today, sum);
+      noteSyncRound(sum.pushed > 0 || sum.full, (await deps.readPending()).length === 0);
       return done('synced');
     } catch (err) {
       if (attempt >= 2) throw err;

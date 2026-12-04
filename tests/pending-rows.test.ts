@@ -3,6 +3,8 @@
  * only (the owner's own entries, with the audit log), never by restore / pulled rows; sending forgets
  * only rows not written again; pulled rows are written only when nothing was written meanwhile.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bootEmptyShop, closeApp } from './helpers/app';
 import { buildRealisticShop } from './helpers/shop';
@@ -65,5 +67,28 @@ describe('pendingRows (real database)', () => {
     await expect(app.service.applyRowChange({ put: { sales: [{ ...row, note: 'x' }] }, del: {} }, mark)).rejects.toMatchObject({ name: 'PhoneChangedError' });
     expect((await app.db.sales.get(sale.id))?.note).toBe('PC থেকে');
     closeApp(app);
+  });
+
+  it('a restore clears pending rows, except when another device’s reset keeps this device’s unsent rows', async () => {
+    const app = await bootEmptyShop();
+    await buildRealisticShop(app);
+    const json = await app.service.buildCloudBackupJson();
+    const n = await app.db.pendingRows.count();
+    await app.service.restoreBackup(json, undefined, { keepPending: true });
+    expect(await app.db.pendingRows.count()).toBe(n);
+    await app.service.restoreBackup(json);
+    expect(await app.db.pendingRows.count()).toBe(0);
+    closeApp(app);
+  });
+});
+
+describe('wiring (efficient sync 2ঘ)', () => {
+  it('the context runs deltaSync with the real service: changed rows only, reset keeps pending, form open waits', () => {
+    const ctx = fs.readFileSync(path.join(process.cwd(), 'context/JomarkhataContext.tsx'), 'utf8');
+    const block = /syncOnline: async[\s\S]*?\n {6}\},/.exec(ctx)![0];
+    expect(block).toMatch(/svc\.applyRowChange\(change, unchangedSince\)/);
+    expect(block).toMatch(/keepPending: true/);
+    expect(block.match(/if \(busy\(\)\) throw formOpen\(\)/g)).toHaveLength(2);
+    expect(block).toMatch(/noteCloudError\(err\)/);
   });
 });

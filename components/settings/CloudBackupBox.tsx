@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Cloud, CloudUpload } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { useOnline } from '@/hooks/use-online';
-import { CLOUD_BASE_EVENT, cloudAutoEnabled, joinDepsFrom, khataFromOtherAccount, getCloudMeta, lastCloudBackupAt, lastCloudError, saveOnlineSafely, setCloudAuto, type CloudMeta, type ConflictReason } from '@/lib/cloudBackup';
+import { CLOUD_BASE_EVENT, cloudAutoEnabled, khataFromOtherAccount, getCloudMeta, lastCloudBackupAt, lastCloudError, setCloudAuto, type CloudMeta, type ConflictReason } from '@/lib/cloudBackup';
 import { formatBanglaDateTime } from '@/lib/format';
 import { khataStats } from '@/lib/khataStats';
 import { CloudChoice } from '@/components/settings/CloudChoice';
@@ -75,8 +75,10 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
   const now = async () => {
     setBusy(true);
     try {
-      const r = await saveOnlineSafely(() => actions.buildCloudBackupJson(), data, { join: joinDepsFrom(actions.applyNewerCloudCopy) });
-      if (r.result === 'ask') setConflict({ cloud: r.cloud, reason: r.reason });
+      // efficient sync 2ঘ: one round (bring in other devices' entries, send this device's)
+      const r = await actions.syncOnline();
+      if (r.result === 'ask') setConflict({ cloud: await getCloudMeta().catch((): CloudMeta => ({ exists: true })), reason: 'other_account' });
+      else if (r.result === 'changed_meanwhile') showToast('একটু পরে আবার চাপুন।', 'info');
       else {
         setSavedAt(lastCloudBackupAt());
         setConflict(null);

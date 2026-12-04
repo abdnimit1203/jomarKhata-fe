@@ -12,7 +12,8 @@ import React, { useState } from 'react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { KhataCompare } from '@/components/settings/KhataCompare';
-import { downloadCloudBackup, markInSync, saveOnline, type CloudMeta, type ConflictReason } from '@/lib/cloudBackup';
+import { downloadCloudBackup, khataWasReset, markInSync, type CloudMeta, type ConflictReason } from '@/lib/cloudBackup';
+import { forgetSyncState } from '@/lib/deltaSync';
 import { khataStats } from '@/lib/khataStats';
 
 export const CHOICE_HEADLINE: Record<ConflictReason, string> = {
@@ -28,7 +29,10 @@ export function CloudChoice({ cloud, reason, onDone }: { cloud: CloudMeta; reaso
   const keepPhone = async () => {
     setBusy(true);
     try {
-      await saveOnline(() => actions.buildCloudBackupJson(), data, { force: true });
+      // this phone's khata replaces the account's online khata: a reset (new epoch), never joined
+      khataWasReset();
+      const r = await actions.syncOnline();
+      if (r.result !== 'synced') throw new Error('অনলাইনে রাখা যায়নি। একটু পরে আবার চাপুন।');
       showToast('এই ফোনের খাতা রাখা হলো ✓');
       onDone?.();
     } catch (e) {
@@ -45,6 +49,8 @@ export function CloudChoice({ cloud, reason, onDone }: { cloud: CloudMeta; reaso
       const { text, meta } = await downloadCloudBackup();
       await actions.applyNewerCloudCopy(text, { message: 'অ্যাকাউন্টের খাতা আনা হলো। আগের খাতার একটা নিরাপদ কপি ফোনে রাখা আছে।' });
       markInSync(meta.revision ?? cloud.revision ?? 0, await actions.buildCloudBackupJson());
+      forgetSyncState(); // the next round starts from this copy
+      void actions.syncOnline().catch(() => undefined); // and brings in the pieces after it now
       onDone?.();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'অনলাইন থেকে আনা যায়নি। নেট দেখে আবার চাপুন।', 'error');
