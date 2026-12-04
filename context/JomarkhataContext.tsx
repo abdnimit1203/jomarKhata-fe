@@ -5,7 +5,7 @@ import { SheetGuardContext } from '@/lib/sheet-guard';
 import { toFriendlyError } from '@/lib/errors';
 import { guardActions, writes } from '@/lib/actions';
 import { khataWasReset, noteCloudError, setCloudAccount } from '@/lib/cloudBackup';
-import { deltaSync, type DeltaSummary } from '@/lib/deltaSync';
+import { deltaSync, syncState, type DeltaSummary } from '@/lib/deltaSync';
 import { khataWriteCount } from '@/db/writeCounter';
 import { timed } from '@/lib/perf';
 import { decideAccess, type AccessDecision, type CachedSubscription } from '@/lib/access-policy';
@@ -42,7 +42,7 @@ import type {
   Product,
   PurchaseRecord,
   SaleRecord,
-  SyncQueueItem,
+  PendingRow,
 } from '@/types/domain';
 
 export interface ToastMessage {
@@ -204,7 +204,7 @@ interface JomarkhataContextValue {
     syncOnline: (opts?: { busy?: () => boolean }) => Promise<DeltaSummary>;
     clearKhata: () => Promise<void>;
     getLastBackupAt: () => Promise<string | null>;
-    getSyncStatus: () => Promise<{ counts: Record<string, number>; items: SyncQueueItem[] }>;
+    getSyncStatus: () => Promise<{ count: number; items: PendingRow[] }>;
     getRecordSyncState: (entityId: string) => Promise<'local' | 'synced' | 'needs_review'>;
     getSafetyCopy: () => Promise<{ reason: string; createdAt: string; json: string } | null>;
     createShop: (input: NewShopInput) => Promise<void>;
@@ -695,7 +695,8 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
       inspectBackup: async (text: string, password?: string) => svc.inspectBackup(text, password),
       getLastBackupAt: () => svc.getLastBackupAt(),
       getSyncStatus: () => svc.getSyncStatus(),
-      getRecordSyncState: (entityId: string) => svc.getRecordSyncState(entityId),
+      // not online yet → "ফোনে সংরক্ষিত"; otherwise online once this device syncs with an account
+      getRecordSyncState: async (entityId: string) => ((await svc.isRecordPending(entityId)) || !syncState() ? 'local' : 'synced'),
       getSafetyCopy: () => svc.getSafetyCopy(),
     };
   }, [refresh, showToast, applyStartup, setSelectedPartyId]);

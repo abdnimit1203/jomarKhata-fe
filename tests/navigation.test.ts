@@ -44,7 +44,8 @@ describe('top bar', () => {
     expect(read('hooks/use-online.ts')).toMatch(/navigator\.onLine/);
     // Since S9 the pill opens the সিঙ্ক অবস্থা sheet, which carries the honest wording.
     const sheet = read('components/layout/SyncStatusSheet.tsx');
-    expect(sheet).toMatch(/অনলাইন কপি এখনও চালু হয়নি/);
+    // online only when signed in (efficient sync, 04/12); otherwise it says so plainly
+    expect(sheet).toContain('অনলাইনে রাখা বন্ধ');
     expect(shell).not.toMatch(/অনলাইনে সংরক্ষিত/);
   });
 });

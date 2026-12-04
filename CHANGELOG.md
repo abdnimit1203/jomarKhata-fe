@@ -2,6 +2,13 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Lighter outbox on the phone (`../docs/plans/EFFICIENT_SYNC_PLAN.md` step 2), 2026-12-04
+- `ledgerTransaction` no longer copies every written row into `syncQueue` (measured 04/12: the outbox was ~55% of a khata's size). It only marks "table/id" in `pendingRows`; the mark goes once the row is online.
+- **Dexie v5** empties the old `syncQueue` once (its items were only copies of rows that stay in their own tables, never sent anywhere). Restoring an old file backup skips its outbox items; new file backups carry an empty outbox.
+- "হিসাব কোথায় রাখা আছে" now tells the truth: signed in → "সব হিসাব অনলাইনেও আছে" or "N টি পরিবর্তন এখনো অনলাইনে যায়নি"; signed out → "অনলাইনে রাখা বন্ধ" (it used to say the online copy wasn't switched on yet). A record shows "অনলাইনে সংরক্ষিত" once it is online.
+- Removed the never-used S9 sync engine (`lib/sync/`, `tests/sync.test.ts`).
+- Tests: `outbox-coverage` now checks pending marks; `pending-rows` +4; schema lock → v5.
+
 ### Lighter online copy, step 2ঘ: switched on (`../docs/plans/EFFICIENT_SYNC_PLAN.md`), 2026-12-04
 - The app now sends only changed rows: the runner, Settings → "এখন রাখুন" and logout run one sync round (`actions.syncOnline` → `deltaSync`). A round runs when the app opens / comes back to the front (other devices' entries come in at once) and ~20 s after a change (sends at least 20 min apart; at once when the app is closed). The whole khata goes online only on a device's first round, once a day, or after a reset.
 - "এই ফোনের খাতা রাখুন" (another account's khata) is now a reset (new epoch) instead of a forced whole-copy save. A copy brought in from online (Settings or the choice) starts the next round from that copy and brings in newer pieces right away.

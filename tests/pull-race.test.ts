@@ -70,13 +70,13 @@ describe('auto pull vs. a new entry during the download', () => {
 });
 
 describe('online copy size (EFFICIENT_SYNC_PLAN step 1)', () => {
-  it('the online copy carries no outbox; the file backup still does', async () => {
+  it('neither the online copy nor a file backup carries an outbox (lighter outbox, v5)', async () => {
     const { phone } = await setup();
     await phone.service.createSale(quickSale('চা'));
     const cloud = JSON.parse(await phone.service.buildCloudBackupJson());
     expect(cloud.data.syncQueue).toEqual([]);
     expect(cloud.data.sales).toHaveLength(1);
     const file = JSON.parse(await phone.service.exportBackupJson());
-    expect(file.data.syncQueue.length).toBeGreaterThan(0);
+    expect(file.data.syncQueue).toEqual([]);
   });
 });

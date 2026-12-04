@@ -1,6 +1,6 @@
 # Backend contract
 
-This is what the `jomarKhata-be` repository must provide so the existing frontend can switch on accounts, cloud sync and subscriptions. The frontend side is already built and tested against this contract with fakes. See `lib/auth.ts`, `lib/sync/engine.ts` and `lib/access-policy.ts`.
+This is what the `jomarKhata-be` repository must provide so the existing frontend can switch on accounts, cloud sync and subscriptions. The frontend side is already built and tested against this contract with fakes. See `lib/auth.ts`, `lib/deltaSync.ts` and `lib/access-policy.ts`.
 
 **Stack decisions:** Express + MongoDB Atlas hold all data; Firebase is used **only** for authentication (D30). The super admin works from a separate panel, with roles checked on the server (D31).
 
@@ -53,7 +53,7 @@ The response is `{ results: [{ opId, status: 'ok' | 'conflict' | 'error', error?
 
 **Client rule:** an item becomes `synced` only on an `ok` acknowledgement. Nothing is ever deleted from the outbox.
 
-**Client hook:** implement `SyncTransport` (`lib/sync/engine.ts`), return it from `getSyncTransport()`, and start `startSyncRunner` after login.
+**Superseded (04/12):** the app syncs with change pieces instead (`POST/GET /me/changes`, `PUT /me/backup` with `upto/epoch`; `lib/deltaSync.ts`, `../docs/plans/EFFICIENT_SYNC_PLAN.md`). The per-op outbox and `SyncTransport` described here were removed.
 
 ## 4. Claiming the local khata on first login
 

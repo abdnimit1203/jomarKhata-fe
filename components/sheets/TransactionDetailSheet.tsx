@@ -30,7 +30,7 @@ export function TransactionDetailSheet({
   const self = { type: 'transaction_detail' as const, sourceType, sourceId };
   const [confirmVoidOpen, setConfirmVoidOpen] = useState(false);
   const [isVoiding, setIsVoiding] = useState(false);
-  // Per-record cloud state (S9, plan 7.7). Until the backend exists this is always "local".
+  // Per-record cloud state: "local" while it waits to go online (pendingRows), "synced" after.
   const [syncState, setSyncState] = useState<'local' | 'synced' | 'needs_review'>('local');
   useEffect(() => {
     void actions.getRecordSyncState(sourceId).then(setSyncState);

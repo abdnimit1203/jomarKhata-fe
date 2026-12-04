@@ -18,7 +18,7 @@ const shop = {
 };
 
 describe('new shop setup (empty khata by default, D3)', () => {
-  it('creates an empty real khata with workspace meta, audit and outbox entries', async () => {
+  it('creates an empty real khata with workspace meta, audit and a pending mark for the profile', async () => {
     const app = await bootApp();
     const snap = await app.service.createShop(shop);
     expect(snap.businessProfile).toMatchObject({ shopName: 'মায়ের দোয়া স্টোর', ownerName: 'করিম' });
@@ -28,7 +28,7 @@ describe('new shop setup (empty khata by default, D3)', () => {
     const ws = await app.db.appMeta.get('workspace');
     expect(ws?.value).toMatchObject({ origin: 'setup' });
     expect(await app.db.auditLogs.where('entityType').equals('business_profile').count()).toBe(1);
-    expect(await app.db.syncQueue.count()).toBe(1);
+    expect((await app.db.pendingRows.toArray()).map((p) => p.table).sort()).toEqual(['auditLogs', 'businessProfile']);
     expect((await app.service.bootstrap()).phase).toBe('ready');
   });
 
@@ -122,10 +122,10 @@ describe('demo mode lives in its own database (AP-2)', () => {
   it('demo data never enters the real outbox', async () => {
     const app = await bootApp();
     await app.service.createShop(shop);
-    const outboxBefore = await app.db.syncQueue.count();
+    const outboxBefore = await app.db.pendingRows.count();
     await app.service.enterDemo();
     await app.service.createParty({ name: 'ডেমো', phone: '', role: 'customer', openingDue: 100 });
-    expect(await app.db.syncQueue.count()).toBe(outboxBefore);
+    expect(await app.db.pendingRows.count()).toBe(outboxBefore);
   });
 });
 

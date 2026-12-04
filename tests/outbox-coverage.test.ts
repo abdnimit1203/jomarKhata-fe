@@ -1,8 +1,8 @@
 /**
- * Architecture review 2026-12-01, candidate 1: every ledger row an action writes must reach the
- * outbox with its FINAL state, in the same transaction. Before db/ledgerOutbox.ts, edits queued
- * only the root record (editSale skipped its money movement, due, stock and party rows).
- * Nothing here is visible to the shopkeeper; the sync engine is not running yet.
+ * Architecture review 2026-12-01, candidate 1: every ledger row an action writes must be marked for
+ * going online, in the same transaction. Before db/ledgerOutbox.ts, edits queued only the root record
+ * (editSale skipped its money movement, due, stock and party rows). Since the lighter outbox (v5,
+ * 04/12) the mark is `pendingRows` ("table/id" + a fresh `at`); the row itself is read when sending.
  */
 import { describe, expect, it } from 'vitest';
 import type { CreateSaleInput } from '@/services/jomarkhataService';
@@ -20,28 +20,26 @@ async function snapshot(app: App): Promise<Map<string, string>> {
   return out;
 }
 
-/** Outbox items added since `seen`, in the order they were written (the table is keyed by random id). */
-async function newItems(app: App, seen: Set<string>) {
-  const all = (await app.db.syncQueue.toArray()).filter((i) => !seen.has(i.id));
-  return all.sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
+/** `at` of every pending mark ("table/id" → at). */
+async function marks(app: App): Promise<Map<string, string>> {
+  return new Map((await app.db.pendingRows.toArray()).map((p) => [p.key, p.at]));
 }
 
-/** Runs `action`, then checks every changed ledger row has an outbox item carrying its final state. */
+/** Runs `action`, then checks every changed ledger row got a fresh pending mark. */
 async function expectFullOutbox(app: App, label: string, action: () => Promise<unknown>) {
   const before = await snapshot(app);
-  const seen = new Set((await app.db.syncQueue.toArray()).map((i) => i.id));
+  const seen = await marks(app);
   await action();
   const after = await snapshot(app);
-  const items = await newItems(app, seen);
+  const now = await marks(app);
   const changed = [...after].filter(([k, v]) => before.get(k) !== v);
   expect(changed.length, `${label}: nothing changed?`).toBeGreaterThan(0);
-  for (const [key, json] of changed) {
-    const id = key.slice(key.indexOf(':') + 1);
-    const last = items.filter((i) => i.entityId === id).at(-1);
-    expect(last, `${label}: ${key} not queued`).toBeTruthy();
-    expect(JSON.parse(last!.payload), `${label}: ${key} queued with a stale payload`).toEqual(JSON.parse(json));
-    expect(last!.entityType).toBe(LEDGER_ENTITY[key.slice(0, key.indexOf(':'))]);
+  for (const [key] of changed) {
+    const mark = key.replace(':', '/');
+    expect(now.has(mark), `${label}: ${key} not marked`).toBe(true);
+    expect(now.get(mark), `${label}: ${key} mark not renewed`).not.toBe(seen.get(mark));
   }
+  expect(await app.db.syncQueue.count(), `${label}: the old outbox is not written`).toBe(0);
 }
 
 const quick = (total: number, extra: Partial<CreateSaleInput> = {}): CreateSaleInput => ({
@@ -103,9 +101,10 @@ describe('outbox follows every ledger write', () => {
     const app = await bootEmptyShop();
     const c = await app.service.createParty({ name: 'রহিম', phone: '', role: 'customer' });
     for (let i = 0; i < 5; i++) await app.service.recordDueEntry({ partyId: c.id, entryType: 'manual_due_given', amount: 10 });
-    const seen = new Set((await app.db.syncQueue.toArray()).map((i) => i.id));
+    const seen = await marks(app);
     await app.service.recordDueEntry({ partyId: c.id, entryType: 'manual_due_given', amount: 10 });
-    const items = await newItems(app, seen);
-    expect(items.filter((i) => i.entityType === 'due_transaction')).toHaveLength(1);
+    const now = await marks(app);
+    const renewed = [...now].filter(([k, at]) => k.startsWith('dueTransactions/') && seen.get(k) !== at);
+    expect(renewed).toHaveLength(1);
   });
 });

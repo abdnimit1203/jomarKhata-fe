@@ -35,7 +35,7 @@ async function addProduct(stockQty = 10) {
 }
 
 describe('sales — create', () => {
-  it('fully paid walk-in sale: one IN money movement, no due, audit + outbox entries', async () => {
+  it('fully paid walk-in sale: one IN money movement, no due, audit + pending marks', async () => {
     const created = await app.service.createSale(quickSale(500));
     const s = await assertLedgerInvariants(app);
 
@@ -46,8 +46,8 @@ describe('sales — create', () => {
     expect(s.dueTransactions).toHaveLength(0);
     expect(app.calc.computeCurrentBalances(s.businessProfile, s.parties, s.moneyMovements, s.products).cashInHand).toBe(1500);
     expect(s.auditLogs.filter((a) => a.entityId === created.id && a.action === 'create')).toHaveLength(1);
-    const outbox = await app.db.syncQueue.toArray();
-    expect(outbox.map((o) => o.entityType).sort()).toEqual(['money_movement', 'sale']);
+    const pending = await app.db.pendingRows.toArray();
+    expect(pending.map((o) => o.table).sort()).toEqual(['auditLogs', 'moneyMovements', 'sales']);
   });
 
   it('partial sale to a customer: paid part to the chosen channel, rest becomes পাবো', async () => {
@@ -60,7 +60,7 @@ describe('sales — create', () => {
 
   it('credit without a customer is rejected and writes nothing (atomic)', async () => {
     await expect(app.service.createSale(quickSale(800, { paidAmount: 0 }))).rejects.toThrow();
-    for (const t of ['sales', 'moneyMovements', 'dueTransactions', 'auditLogs', 'syncQueue'] as const) {
+    for (const t of ['sales', 'moneyMovements', 'dueTransactions', 'auditLogs', 'pendingRows'] as const) {
       expect(await app.db[t].count(), t).toBe(0);
     }
   });

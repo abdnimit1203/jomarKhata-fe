@@ -22,14 +22,14 @@ import type {
 export const JOMARKHATA_DB_NAME = 'jomarkhata_db';
 /** Demo data lives in its own database (AP-2), so it can never mix with or upload as real data. */
 export const JOMARKHATA_DEMO_DB_NAME = 'jomarkhata_demo';
-export const JOMARKHATA_DB_VERSION = 4;
+export const JOMARKHATA_DB_VERSION = 5;
 
 /**
  * Versioned Dexie + IndexedDB Database for জমারখাতা (Jomarkhata).
  * - Uses stable UUID record IDs across all tables for future offline-first sync with Jomarkhata BE.
  * - `moneyMovements` is the single source of truth for all cash/bKash/Nagad/bank inflows and outflows.
  * - `auditLogs` is append-only at the application layer.
- * - `syncQueue` records pending local mutations for future backend sync (strictly local in Phase 1).
+ * - `syncQueue`: the old outbox, empty since v5 (kept for the schema). `pendingRows` marks what is not online yet.
  */
 export class JomarkhataDB extends Dexie {
   businessProfile!: Table<BusinessProfile, string>;
@@ -82,6 +82,15 @@ export class JomarkhataDB extends Dexie {
 
     // v4 (EFFICIENT_SYNC_PLAN step 2গ, additive): rows changed here and not yet online. Starts empty.
     this.version(4).stores({ pendingRows: 'key' });
+
+    // v5 (lighter outbox, 04/12): `syncQueue` is no longer written (pendingRows replaced it). Its items
+    // were only full COPIES of rows that stay in their own tables, and were never sent anywhere, so
+    // they are emptied once. Schema unchanged (the table stays, empty).
+    this.version(5)
+      .stores({})
+      .upgrade(async (tx) => {
+        await tx.table('syncQueue').clear();
+      });
 
     // AP-8: remember written keys so a save re-reads only what changed.
     trackChanges(this);

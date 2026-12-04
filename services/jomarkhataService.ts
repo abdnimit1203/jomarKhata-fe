@@ -3,7 +3,6 @@ import {
   getDemoDb,
   getJomarkhataDb,
   getRealDb,
-  normalizeOutboxItem,
   setActiveDbMode,
   type JomarkhataDB,
 } from '@/db/jomarkhataDb';
@@ -47,7 +46,6 @@ import type {
   SaleLineItem,
   SaleRecord,
   StockMovement,
-  SyncQueueItem,
 } from '@/types/domain';
 
 /** A newer online copy was NOT brought in: the khata got a new entry while it was downloading. */
@@ -133,6 +131,11 @@ function shopTables(db: JomarkhataDB) {
     db.auditLogs,
     db.syncQueue,
   ];
+}
+
+/** Changes on this device not online yet (entries and their linked rows; audit log rows not counted). */
+function countPending(db: JomarkhataDB): Promise<number> {
+  return db.pendingRows.filter((p) => p.table !== 'auditLogs').count();
 }
 
 async function getMeta<T>(db: JomarkhataDB, key: string): Promise<T | undefined> {
@@ -481,7 +484,7 @@ export const jomarkhataService = {
       db.expenses.orderBy('date').reverse().toArray(),
       db.stockMovements.orderBy('date').reverse().toArray(),
       db.auditLogs.orderBy('timestamp').reverse().toArray(),
-      db.syncQueue.where('status').noneOf(['synced']).count(),
+      countPending(db),
     ]);
 
     if (!businessProfile) {
@@ -524,7 +527,7 @@ export const jomarkhataService = {
     const tables = (Object.keys(SNAPSHOT_TABLES) as SnapshotTable[]).filter((t) => changes.keys.has(t));
     const [businessProfile, pendingSyncCount, ...fresh] = await Promise.all([
       changes.keys.has('businessProfile') ? db.businessProfile.get('default') : prev.snap.businessProfile,
-      changes.keys.has('syncQueue') ? db.syncQueue.where('status').noneOf(['synced']).count() : prev.snap.pendingSyncCount,
+      changes.keys.has('pendingRows') ? countPending(db) : prev.snap.pendingSyncCount,
       ...tables.map((t) => db.table(t).bulkGet([...changes.keys.get(t)!])),
     ]);
     if (!businessProfile) throw new Error('বিজনেস প্রোফাইল লোড করা যায়নি।');
@@ -577,25 +580,17 @@ export const jomarkhataService = {
     return buildBackupFile(data, JOMARKHATA_DB_VERSION);
   },
 
-  /** Outbox overview for the সিঙ্ক অবস্থা screen (read-only). */
-  async getSyncStatus(): Promise<{ counts: Record<string, number>; items: SyncQueueItem[] }> {
-    const db = getJomarkhataDb();
-    const all = await db.syncQueue.toArray();
-    const counts: Record<string, number> = { pending: 0, syncing: 0, synced: 0, failed: 0, needs_review: 0 };
-    for (const i of all) counts[i.status ?? 'pending'] = (counts[i.status ?? 'pending'] ?? 0) + 1;
-    const items = all
-      .filter((i) => i.status !== 'synced')
-      .sort((a, b) => b.queuedAt.localeCompare(a.queuedAt))
-      .slice(0, 50);
-    return { counts, items };
+  /** "হিসাব কোথায় রাখা আছে": changes not online yet, newest first (read-only). */
+  async getSyncStatus(): Promise<{ count: number; items: PendingRow[] }> {
+    const all = (await getJomarkhataDb().pendingRows.toArray()).filter((p) => p.table !== 'auditLogs');
+    const items = all.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
+    return { count: all.length, items };
   },
 
-  /** Cloud state of one record: today always "local" (no backend), later synced / needs review. */
-  async getRecordSyncState(entityId: string): Promise<'local' | 'synced' | 'needs_review'> {
-    const ops = await getJomarkhataDb().syncQueue.where('entityId').equals(entityId).toArray();
-    if (ops.some((o) => o.status === 'needs_review')) return 'needs_review';
-    if (ops.length > 0 && ops.every((o) => o.status === 'synced')) return 'synced';
-    return 'local';
+  /** True when this record (any table) changed on this device and is not online yet. */
+  async isRecordPending(entityId: string): Promise<boolean> {
+    const db = getJomarkhataDb();
+    return (await db.pendingRows.filter((p) => p.id === entityId).count()) > 0;
   },
 
   /** Last server-verified subscription (backend phase). Local mode has none → never restricted. */
@@ -683,7 +678,8 @@ export const jomarkhataService = {
       await db.businessProfile.put(data.businessProfile as unknown as BusinessProfile);
       for (const t of BACKUP_TABLES) {
         const rows = data[t] as Array<Record<string, unknown>>;
-        await db.table(t).bulkPut(t === 'syncQueue' ? rows.map((r) => ({ ...r, ...normalizeOutboxItem(r) })) : rows);
+        if (t === 'syncQueue') continue; // the old outbox (copies of rows) is not kept any more (v5)
+        await db.table(t).bulkPut(rows);
       }
       if (!(await getMeta(db, 'workspace'))) {
         const workspace: WorkspaceMeta = { workspaceId: generateId(), createdAt: new Date().toISOString(), origin: 'setup' };

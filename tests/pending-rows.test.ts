@@ -91,4 +91,51 @@ describe('wiring (efficient sync 2ঘ)', () => {
     expect(block.match(/if \(busy\(\)\) throw formOpen\(\)/g)).toHaveLength(2);
     expect(block).toMatch(/noteCloudError\(err\)/);
   });
+
+  it('the status screens tell the current truth: on the phone always; online only when signed in', () => {
+    const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
+    const sheet = read('components/layout/SyncStatusSheet.tsx');
+    expect(sheet).not.toMatch(/অনলাইন কপি এখনও চালু হয়নি/);
+    expect(sheet).toMatch(/signedIn \?/);
+    expect(sheet).toContain('অনলাইনে রাখা বন্ধ');
+    expect(read('components/layout/NavSheets.tsx')).not.toMatch(/অনলাইন এখনও চালু হয়নি/);
+    expect(read('components/sheets/TransactionDetailSheet.tsx')).toMatch(/: 'ফোনে সংরক্ষিত'/);
+  });
+});
+
+describe('lighter outbox (v5)', () => {
+  it('no ledger write fills syncQueue any more; the status counts pending entries, not audit rows', async () => {
+    const app = await bootEmptyShop();
+    await buildRealisticShop(app);
+    expect(await app.db.syncQueue.count()).toBe(0);
+    const st = await app.service.getSyncStatus();
+    const all = await app.db.pendingRows.toArray();
+    expect(st.count).toBe(all.filter((p) => p.table !== 'auditLogs').length);
+    expect(st.count).toBeGreaterThan(0);
+    expect((await app.service.loadAllData()).pendingSyncCount).toBe(st.count);
+    closeApp(app);
+  });
+
+  it('an old file backup with outbox items restores without them', async () => {
+    const app = await bootEmptyShop();
+    await buildRealisticShop(app);
+    const { buildBackupFile } = await import('@/lib/backup');
+    const data = await app.service.readBackupData();
+    data.syncQueue = [{ id: 'q1', entityType: 'sale', entityId: 'x', operation: 'upsert', payload: '{}', queuedAt: new Date().toISOString(), syncStatus: 'pending' }];
+    await app.service.restoreBackup(await buildBackupFile(data, 4));
+    expect(await app.db.syncQueue.count()).toBe(0);
+    closeApp(app);
+  });
+
+  it('a save still reloads only the changed rows (pending marks never force a full re-read)', async () => {
+    const app = await bootEmptyShop();
+    const { takeChanges } = await import('@/db/changeTracker');
+    await app.service.loadAllData();
+    takeChanges(app.db);
+    await app.service.createExpense({ category: 'ভাড়া', title: 'বিদ্যুৎ', amount: 100, paymentMethod: 'cash' });
+    const changes = takeChanges(app.db);
+    expect([...changes.whole]).toEqual([]);
+    expect(changes.keys.has('pendingRows')).toBe(true);
+    closeApp(app);
+  });
 });

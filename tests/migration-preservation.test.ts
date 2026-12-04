@@ -54,12 +54,12 @@ const V3_SCHEMA: Record<string, string> = {
 const V4_SCHEMA: Record<string, string> = { ...V3_SCHEMA, pendingRows: 'key' };
 
 describe('schema lock (any change must be a deliberate, additive migration)', () => {
-  it('database name is unchanged; version is 4 (AP-3 appMeta, AP-4 outbox v2, 2গ pendingRows)', async () => {
+  it('database name is unchanged; version is 5 (AP-3 appMeta, AP-4 outbox v2, 2গ pendingRows, v5 outbox emptied)', async () => {
     const app = await bootApp();
     expect(app.dbModule.JOMARKHATA_DB_NAME).toBe('jomarkhata_db');
-    expect(app.dbModule.JOMARKHATA_DB_VERSION).toBe(4);
+    expect(app.dbModule.JOMARKHATA_DB_VERSION).toBe(5);
     await app.db.open();
-    expect(app.db.verno).toBe(4);
+    expect(app.db.verno).toBe(5);
   });
 
   it('tables, primary keys and indexes = v1 schema + appMeta + outbox indexes + pendingRows (nothing removed)', async () => {
@@ -136,8 +136,8 @@ describe('existing installs: data written by an older build of the app', () => {
 
     // 2. The current app opens the same storage.
     const app = await bootApp(factory);
-    const start = await app.service.bootstrap(); // upgrades v1 -> v4 on open
-    expect(app.db.verno).toBe(4);
+    const start = await app.service.bootstrap(); // upgrades v1 -> v5 on open
+    expect(app.db.verno).toBe(5);
     expect(start.phase).toBe('legacy_choice'); // D15: the owner decides; nothing changed yet
     expect(start.snapshot?.businessProfile.shopName).toBe('পুরোনো দোকান');
     for (const t of app.db.tables) {
@@ -176,7 +176,7 @@ describe('first run after S3 (AP-1/AP-2): no auto-seed; demo is a separate datab
 });
 
 describe('outbox v2 upgrade (AP-4, shipped as Dexie v3)', () => {
-  it('a v2 database written by the previous build upgrades in place: every record kept, outbox items gain v2 fields', async () => {
+  it('a v2 database written by the previous build upgrades in place: every record kept; the old outbox copies are emptied (v5)', async () => {
     const factory = new IDBFactory();
     // 1. The previous build (v2) wrote a shop with outbox items that have no v2 fields.
     const old = new Dexie('jomarkhata_db', { indexedDB: factory, IDBKeyRange });
@@ -195,15 +195,12 @@ describe('outbox v2 upgrade (AP-4, shipped as Dexie v3)', () => {
     // 2. The current app opens it.
     const app = await bootApp(factory);
     await app.db.open();
-    expect(app.db.verno).toBe(4);
-    const items = (await app.db.syncQueue.toArray()).sort((x, y) => x.id.localeCompare(y.id));
-    expect(items).toHaveLength(2);
-    items.forEach((item, i) => {
-      expect(item).toMatchObject(before[i] as object); // all original fields kept
-      expect(item).toMatchObject({ status: 'pending', retryCount: 0, opId: item.id, tenantId: null, lastError: null });
-    });
-    expect(items[0].baseRevision).toBe(3); // taken from the payload
-    expect((await app.service.loadAllData()).pendingSyncCount).toBe(2);
+    expect(app.db.verno).toBe(5);
+    // v5 (lighter outbox): the items were only copies of rows; they are emptied, the khata is kept
+    expect(before).toHaveLength(2);
+    expect(await app.db.syncQueue.count()).toBe(0);
+    expect((await app.db.businessProfile.get('default'))?.shopName).toBe('পুরোনো');
+    expect((await app.service.loadAllData()).pendingSyncCount).toBe(0);
   });
 });
 
@@ -222,39 +219,19 @@ describe('backup export (v2 since S8)', () => {
   });
 });
 
-describe('sync outbox behaviour (S9 / AP-4)', () => {
-  it('normal operations only ever append to the outbox; nothing is removed', async () => {
-    const app = await bootEmptyShop();
-    let last = 0;
-    const check = async () => {
-      const n = await app.db.syncQueue.count();
-      expect(n).toBeGreaterThanOrEqual(last);
-      last = n;
-    };
-    const { cust } = await buildRealisticShop(app);
-    await check();
-    await app.service.recordDueEntry({ partyId: cust.id, entryType: 'manual_due_given', amount: 10 });
-    await check();
-    const items = await app.db.syncQueue.toArray();
-    expect(items.every((i) => i.syncStatus === 'pending')).toBe(true);
-  });
-
-  it('AP-4 fixed: voiding a sale also queues its linked money movement, due, party and stock reversal', async () => {
+describe('pending marks (lighter outbox, replaces the S9 outbox)', () => {
+  it('AP-4 kept: voiding a sale also marks its linked money movement, due, party and stock reversal', async () => {
     const app = await bootEmptyShop();
     const { sale } = await buildRealisticShop(app);
+    await app.db.pendingRows.clear();
     await app.service.voidSale(sale.id, 'test');
-    const ops = await app.db.syncQueue.toArray();
-    expect(ops.filter((o) => o.entityId === sale.id && o.operation === 'void')).toHaveLength(1);
-    if (sale.moneyMovementId) {
-      expect(ops.filter((o) => o.entityId === sale.moneyMovementId).map((o) => o.operation).sort()).toEqual(['upsert', 'void']);
-    }
-    if (sale.dueTransactionId) {
-      expect(ops.some((o) => o.entityId === sale.dueTransactionId && o.operation === 'void')).toBe(true);
-    }
+    const keys = new Set((await app.db.pendingRows.toArray()).map((p) => p.key));
+    expect(keys.has(`sales/${sale.id}`)).toBe(true);
+    if (sale.moneyMovementId) expect(keys.has(`moneyMovements/${sale.moneyMovementId}`)).toBe(true);
+    if (sale.dueTransactionId) expect(keys.has(`dueTransactions/${sale.dueTransactionId}`)).toBe(true);
+    if (sale.partyId) expect(keys.has(`parties/${sale.partyId}`)).toBe(true);
     const reversals = (await app.db.stockMovements.where('sourceId').equals(sale.id).toArray()).filter((m) => m.reason === 'void_reversal');
-    for (const r of reversals) expect(ops.some((o) => o.entityId === r.id && o.entityType === 'stock_movement')).toBe(true);
-    // every op carries the v2 fields and a unique idempotency key
-    expect(new Set(ops.map((o) => o.opId)).size).toBe(ops.length);
-    expect(ops.every((o) => o.status === 'pending' && o.retryCount === 0)).toBe(true);
+    for (const r of reversals) expect(keys.has(`stockMovements/${r.id}`)).toBe(true);
+    expect(await app.db.syncQueue.count()).toBe(0);
   });
 });

@@ -2,29 +2,24 @@
  * Ledger write module (architecture review 2026-12-01, candidate 1).
  *
  * Interface: `ledgerTransaction(db, tables, body)`. Run every ledger mutation through it. Inside one
- * Dexie transaction it runs `body`, then puts every ledger row that `body` wrote into the outbox
- * (`syncQueue`) with its FINAL state read back from the database. A method can no longer forget a
- * linked row (money movement, due transaction, stock movement, product, party), and can no longer
- * queue a stale copy: the outbox follows what was actually written.
+ * Dexie transaction it runs `body`, then marks every ledger row that `body` wrote, and every audit
+ * log row it added, as pending in `pendingRows` ("table/id" + a fresh `at`): what this device still
+ * has to put online (efficient sync, lib/deltaSync.ts). A method can't forget a linked row (money
+ * movement, due transaction, stock movement, product, party): the marks follow what was written.
  *
- * How: a DBCore middleware remembers, per Dexie transaction, which ledger rows were written and
- * which outbox items were added. At the end of `body` each written row ends up with exactly ONE
- * outbox item for this action (an explicit `enqueueSyncMutation` item is overwritten with the final
- * state; extra explicit items for the same row are removed).
+ * Lighter outbox (EFFICIENT_SYNC_PLAN step 2, 04/12): this used to copy each written row in full into
+ * `syncQueue` (more than half of a khata's size). `pendingRows` keeps only "table/id"; the row is
+ * read when sending and the mark is removed once it is online. `syncQueue` is no longer written.
  *
- * Efficient sync step 2গ (04/12): the same written rows, plus the audit log rows, are also marked in
- * `pendingRows` ("table/id", a fresh `at`): what this device still has to put online. Only here:
- * restore, join and pulled pieces write outside ledgerTransaction, so they never become pending.
- *
- * Offline-first rules kept: one transaction per user action; the outbox is written in the same
- * transaction as the data, so both commit or neither does. Restore/clear/seed do NOT use this.
+ * Offline-first rules kept: one transaction per user action; the marks are written in the same
+ * transaction as the data, so both commit or neither does. Restore/clear/seed/pulled rows do NOT use
+ * this, so they never become pending.
  */
 import Dexie from 'dexie';
 import type { DBCoreMutateRequest, Table } from 'dexie';
 import type { PendingRow, SyncQueueItem } from '@/types/domain';
-import { generateId } from '@/lib/format';
 
-/** Ledger table → outbox entity type. Tables not listed here are never queued. */
+/** Ledger tables (→ their old outbox entity type). Rows of other tables are never marked, except audit logs. */
 export const LEDGER_ENTITY: Record<string, SyncQueueItem['entityType']> = {
   businessProfile: 'business_profile',
   parties: 'party',
@@ -37,29 +32,17 @@ export const LEDGER_ENTITY: Record<string, SyncQueueItem['entityType']> = {
   stockMovements: 'stock_movement',
 };
 
-interface TxLog {
-  /** "table/id" → [table, id] of every ledger row written in this transaction */
-  written: Map<string, [string, string]>;
-  /** entity id → outbox item ids added for it in this transaction */
-  queued: Map<string, string[]>;
-  /** ids of audit log rows added in this transaction (pending, never queued in the outbox) */
-  audits: Set<string>;
-}
-
-/** Audit log rows go online too (pendingRows), but never into the outbox. */
+/** Audit log rows go online too. */
 const AUDIT_TABLE = 'auditLogs';
+
+/** "table/id" → [table, id] of every ledger / audit row written in one transaction */
+type TxLog = Map<string, [string, string]>;
+const logs = new WeakMap<object, TxLog>();
+
 let atCounter = 0;
 /** A new value on every write (equality only): time + a counter for writes in the same millisecond. */
 function freshAt(): string {
   return `${new Date().toISOString()}#${++atCounter}`;
-}
-
-const logs = new WeakMap<object, TxLog>();
-
-function logFor(trans: object): TxLog {
-  let log = logs.get(trans);
-  if (!log) logs.set(trans, (log = { written: new Map(), queued: new Map(), audits: new Set() }));
-  return log;
 }
 
 function idsOf(req: DBCoreMutateRequest): unknown[] {
@@ -77,7 +60,7 @@ export function installLedgerOutbox(db: Dexie) {
         ...down,
         table(name) {
           const table = down.table(name);
-          if (!(name in LEDGER_ENTITY) && name !== 'syncQueue' && name !== AUDIT_TABLE) return table;
+          if (!(name in LEDGER_ENTITY) && name !== AUDIT_TABLE) return table;
           return {
             ...table,
             mutate(req) {
@@ -85,20 +68,9 @@ export function installLedgerOutbox(db: Dexie) {
               // receives. Outside a transaction there is nothing to log.
               const trans = Dexie.currentTransaction as object | null;
               if (trans && (req.type === 'add' || req.type === 'put')) {
-                const log = logFor(trans);
-                if (name === 'syncQueue') {
-                  for (const v of req.values) {
-                    const item = v as { entityId?: unknown; id?: unknown } | null;
-                    if (typeof item?.entityId !== 'string' || typeof item.id !== 'string') continue;
-                    const list = log.queued.get(item.entityId) ?? [];
-                    if (!list.includes(item.id)) list.push(item.id);
-                    log.queued.set(item.entityId, list);
-                  }
-                } else if (name === AUDIT_TABLE) {
-                  for (const id of idsOf(req)) if (typeof id === 'string') log.audits.add(id);
-                } else {
-                  for (const id of idsOf(req)) if (typeof id === 'string') log.written.set(`${name}/${id}`, [name, id]);
-                }
+                let log = logs.get(trans);
+                if (!log) logs.set(trans, (log = new Map()));
+                for (const id of idsOf(req)) if (typeof id === 'string') log.set(`${name}/${id}`, [name, id]);
               }
               return table.mutate(req);
             },
@@ -109,50 +81,27 @@ export function installLedgerOutbox(db: Dexie) {
   });
 }
 
-async function flushOutbox(db: Dexie, trans: object): Promise<void> {
+async function markPending(db: Dexie, trans: object): Promise<void> {
   const log = logs.get(trans);
   if (!log) return;
-  const outbox = db.table('syncQueue');
   const pending: PendingRow[] = [];
-  const mark = (table: string, id: string) => pending.push({ key: `${table}/${id}`, table, id, at: freshAt() });
-  for (const id of log.audits) mark(AUDIT_TABLE, id);
-  for (const [table, id] of log.written.values()) {
-    const row = (await db.table(table).get(id)) as { status?: string; revision?: unknown } | undefined;
-    if (!row) continue;
-    mark(table, id);
-    const [keep, ...extra] = log.queued.get(id) ?? [];
-    if (extra.length) await outbox.bulkDelete(extra);
-    const opId = keep ?? generateId();
-    await outbox.put({
-      id: opId,
-      entityType: LEDGER_ENTITY[table],
-      entityId: id,
-      operation: row.status === 'voided' ? 'void' : 'upsert',
-      payload: JSON.stringify(row),
-      queuedAt: new Date().toISOString(),
-      syncStatus: 'pending',
-      opId,
-      tenantId: null,
-      baseRevision: typeof row.revision === 'number' ? row.revision : null,
-      status: 'pending',
-      retryCount: 0,
-      lastAttemptAt: null,
-      lastError: null,
-    } satisfies SyncQueueItem);
+  for (const [key, [table, id]] of log) {
+    if (table !== AUDIT_TABLE && !(await db.table(table).get(id))) continue;
+    pending.push({ key, table, id, at: freshAt() });
   }
   if (pending.length) await db.table('pendingRows').bulkPut(pending);
   logs.delete(trans);
 }
 
 /**
- * One user action = one transaction. `tables` = the tables `body` touches; the audit log and the
- * outbox (and `pendingRows`) are added automatically. Returns what `body` returns.
+ * One user action = one transaction. `tables` = the tables `body` touches; the audit log and
+ * `pendingRows` are added automatically. Returns what `body` returns.
  */
 export async function ledgerTransaction<T>(db: Dexie, tables: Table[], body: () => Promise<T>): Promise<T> {
-  const all = [...new Set<Table>([...tables, db.table('auditLogs'), db.table('syncQueue'), db.table('pendingRows')])];
+  const all = [...new Set<Table>([...tables, db.table('auditLogs'), db.table('pendingRows')])];
   return db.transaction('rw', all, async (tx) => {
     const result = await body();
-    await flushOutbox(db, tx as unknown as object);
+    await markPending(db, tx as unknown as object);
     return result;
   });
 }

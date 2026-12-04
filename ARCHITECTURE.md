@@ -65,7 +65,7 @@ Dexie's query cache is disabled (`cache: 'disabled'`). The app doesn't use liveQ
 - **Every multi-table mutation runs inside one `db.transaction('rw', …)`.** It writes the record, its linked rows, an audit log entry and an outbox item.
 - **Every record has a stable UUID `id`,** ISO timestamps and a `revision` counter.
 - **Startup is read-only** (`bootstrap()`). It never seeds, writes or deletes.
-- **The outbox (`syncQueue`) is append-only.** The sync engine (`lib/sync/engine.ts`) sits behind a `SyncTransport` interface and marks an item synced only when the server acknowledges it. **There's no transport until the backend exists, so nothing is sent.** See `docs/BACKEND_CONTRACT.md`.
+- **The outbox is `pendingRows`** (since 04/12): each ledger write marks "table/id" (no row copy); efficient sync (`lib/deltaSync.ts`) sends the rows as pieces and removes the marks. The old `syncQueue` outbox is empty since Dexie v5. See `../docs/plans/EFFICIENT_SYNC_PLAN.md`.
 - **Backups (`lib/backup.ts`):** v2 with a checksum and optional AES-GCM password. Restore is validated and atomic, and saves a safety copy of the current data first.
 
 ---
