@@ -45,7 +45,7 @@ export function CloudChoice({ cloud, reason, onDone }: { cloud: CloudMeta; reaso
     setBusy(true);
     try {
       const { text, meta } = await downloadCloudBackup();
-      await actions.applyNewerCloudCopy(text, 'অনলাইনের খাতা আনা হলো। এই ফোনের আগের খাতার একটা নিরাপদ কপি ফোনে রাখা আছে।');
+      await actions.applyNewerCloudCopy(text, { message: 'অনলাইনের খাতা আনা হলো। এই ফোনের আগের খাতার একটা নিরাপদ কপি ফোনে রাখা আছে।' });
       markInSync(meta.revision ?? cloud.revision ?? 0, await actions.buildCloudBackupJson());
       onDone?.();
     } catch (e) {

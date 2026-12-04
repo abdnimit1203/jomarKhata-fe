@@ -297,19 +297,34 @@ export function phoneUnchangedSinceSync(json: string): boolean {
   return !!sum && base !== null && store.get(SIG_KEY) === `${base}:${sum}`;
 }
 
+/** Thrown by `apply` when the khata got a new entry while the copy was downloading (plan 1ঘ). */
+export function isPhoneChanged(err: unknown): boolean {
+  return err instanceof Error && err.name === 'PhoneChangedError';
+}
+
 /**
  * Check the online copy and, when it's safely newer, replace this phone's khata with it.
- * `apply` writes the downloaded backup text (restore keeps its automatic safety copy).
+ * `apply(text, unchangedSince)` writes the downloaded backup text (restore keeps its automatic
+ * safety copy) and must refuse (PhoneChangedError) if the khata was written to after
+ * `writeCount()` was read: on a slow net the shopkeeper may write an entry during the download
+ * (plan 1ঘ). Then nothing is replaced and the answer is `both_changed`.
  */
 export async function pullIfNewer(
   buildJson: () => Promise<string>,
-  apply: (text: string) => Promise<void>,
+  apply: (text: string, unchangedSince: number) => Promise<void>,
+  writeCount: () => number = () => 0,
 ): Promise<PullDecision> {
   const cloud = await getCloudMeta();
+  const mark = writeCount(); // before reading the khata: a write after this cancels the pull
   const decision = decidePull(cloud, cloudBase(), phoneUnchangedSinceSync(await buildJson()));
   if (decision !== 'pull') return decision;
   const { text, meta } = await downloadCloudBackup();
-  await apply(text);
+  try {
+    await apply(text, mark);
+  } catch (err) {
+    if (isPhoneChanged(err)) return 'both_changed';
+    throw err;
+  }
   markInSync(meta.revision ?? cloud.revision ?? 0, await buildJson());
   return 'pull';
 }

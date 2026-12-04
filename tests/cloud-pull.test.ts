@@ -116,6 +116,25 @@ describe("owner's example: shop name A → B on the PC, phone still A", () => {
     expect(cb.cloudBase()).toBe(6);
   });
 
+  it('a new entry during the download (plan 1ঘ): the replace is refused → both_changed, base unchanged', async () => {
+    const cb = await load();
+    server(5);
+    await cb.saveOnline(async () => file(A), data);
+    server(7);
+    let writes = 0;
+    const result = await cb.pullIfNewer(
+      async () => file(A),
+      async (_text, since) => {
+        expect(since).toBe(0);
+        writes++; // the shopkeeper saved a sale meanwhile
+        if (writes !== since) throw Object.assign(new Error('changed'), { name: 'PhoneChangedError' });
+      },
+      () => writes,
+    );
+    expect(result).toBe('both_changed');
+    expect(cb.cloudBase()).toBe(6);
+  });
+
   it('already up to date: no download', async () => {
     const cb = await load();
     server(5);
@@ -143,7 +162,7 @@ describe('wiring', () => {
   });
   it('the pull keeps the screen and the restore safety copy (service restoreBackup)', () => {
     const ctx = read('context/JomarkhataContext.tsx');
-    expect(ctx).toMatch(/applyNewerCloudCopy: async \(text: string, message\?: string\) => \{\s*const snap = await svc\.restoreBackup\(text\);/);
+    expect(ctx).toMatch(/applyNewerCloudCopy: async \(text: string, opts[^)]*\) => \{\s*const snap = await svc\.restoreBackup\(text, undefined, \{ unchangedSince: opts\.unchangedSince \}\);/);
     const block = /applyNewerCloudCopy: async[\s\S]*?\n {6}\},/.exec(ctx)![0];
     expect(block).not.toMatch(/setActiveRoute/);
   });

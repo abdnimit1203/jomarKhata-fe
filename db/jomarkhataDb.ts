@@ -1,5 +1,6 @@
 import { trackChanges } from './changeTracker';
 import { installLedgerOutbox } from './ledgerOutbox';
+import { installWriteCounter } from './writeCounter';
 import Dexie, { type Table } from 'dexie';
 import type {
   AppMetaRecord,
@@ -81,6 +82,7 @@ export class JomarkhataDB extends Dexie {
     trackChanges(this);
     // Review 2026-12-01: every ledger write inside ledgerTransaction() reaches the outbox.
     installLedgerOutbox(this);
+    installWriteCounter(this);
   }
 }
 

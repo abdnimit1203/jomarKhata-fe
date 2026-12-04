@@ -11,6 +11,7 @@ import { normalizeBdMobile, isValidBdMobile as validPhone } from '@/lib/phone';
 import { buildSeedDataset } from '@/db/seedData';
 import { takeChanges } from '@/db/changeTracker';
 import { ledgerTransaction } from '@/db/ledgerOutbox';
+import { khataWriteCount } from '@/db/writeCounter';
 import { mergeRows } from '@/lib/snapshot-merge';
 import { BACKUP_TABLES, buildBackupFile, parseBackup, type BackupData, type BackupPreview } from '@/lib/backup';
 import { JOMARKHATA_DB_VERSION } from '@/db/jomarkhataDb';
@@ -46,6 +47,14 @@ import type {
   StockMovement,
   SyncQueueItem,
 } from '@/types/domain';
+
+/** A newer online copy was NOT brought in: the khata got a new entry while it was downloading. */
+export class PhoneChangedError extends Error {
+  constructor() {
+    super('এর মধ্যে নতুন হিসাব লেখা হয়েছে, তাই আনা বাতিল।');
+    this.name = 'PhoneChangedError';
+  }
+}
 
 export interface AppDataSnapshot {
   businessProfile: BusinessProfile;
@@ -643,12 +652,19 @@ export const jomarkhataService = {
    * validate everything → automatic safety copy of the current data → apply in ONE transaction,
    * so it either fully succeeds or changes nothing. Never merges two shops.
    */
-  async restoreBackup(text: string, password?: string): Promise<AppDataSnapshot> {
+  async restoreBackup(
+    text: string,
+    password?: string,
+    /** Auto pull (plan 1ঘ): cancel with PhoneChangedError if the khata was written to since this count. */
+    opts: { unchangedSince?: number } = {},
+  ): Promise<AppDataSnapshot> {
     if (getActiveDbMode() !== 'real') throw new Error('ডেমো খাতায় ব্যাকআপ ফিরিয়ে আনা যায় না। আগে আসল খাতায় যান।');
     const { data } = await timed('restore: parse+validate', () => parseBackup(text, password));
     await timed('restore: safety copy', () => this.saveSafetyCopy('restore'));
     const db = getRealDb();
     await timed('restore: write', () => db.transaction('rw', [...shopTables(db), db.appMeta], async () => {
+      // first thing inside the transaction: no write can slip in between this check and the clear
+      if (opts.unchangedSince !== undefined && khataWriteCount() !== opts.unchangedSince) throw new PhoneChangedError();
       for (const t of shopTables(db)) await t.clear();
       await db.businessProfile.put(data.businessProfile as unknown as BusinessProfile);
       for (const t of BACKUP_TABLES) {

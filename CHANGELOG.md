@@ -2,6 +2,10 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Bringing in a newer online copy never wipes a new entry (architecture plan 1ঘ), 2026-12-04
+- On a slow net the auto pull downloads for a while; if the shopkeeper wrote an entry meanwhile, the replace used to wipe it. Now the pull remembers a write count (`db/writeCounter.ts`, a Dexie DBCore middleware that counts every write to the khata's tables) and `restoreBackup(text, undefined, { unchangedSince })` checks it as the FIRST step inside its own transaction → `PhoneChangedError`, nothing replaced, the pull answers `both_changed`. A form opened during the download also cancels it. Nothing new is shown to the user.
+- Tests: `tests/pull-race.test.ts` (5, real data layer incl. a sale at the same moment as the replace), `tests/cloud-pull.test.ts` (+1).
+
 ### Online copy safety — FE-1 step ka (two phones, other accounts), 2026-12-04
 Decisions: `../docs/plans/FE1_ONLINE_COPY_DECISIONS.md` (Q1, Q2, Q5, Q7–Q9). Replaces the 03/12 "this phone force-saves + one-phone note" rule.
 - **A real second phone never gets overwritten by itself any more.** When this phone had matched the online copy and the online copy changed since, auto saving stops and asks "কোন খাতা রাখবেন?". Only a phone that lost its online mark (base null) AND has at least as many entries goes online quietly; a bigger online khata is never wiped (`resolveAutoConflict` / `conflictAction` / `saveOnlineSafely` in `lib/cloudBackup.ts`).

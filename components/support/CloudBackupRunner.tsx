@@ -31,6 +31,7 @@ import {
   type ConflictReason,
 } from '@/lib/cloudBackup';
 import { khataStats } from '@/lib/khataStats';
+import { khataWriteCount } from '@/db/writeCounter';
 import { CloudChoice } from '@/components/settings/CloudChoice';
 
 const DELAY_MS = 20_000;
@@ -82,7 +83,12 @@ export function CloudBackupRunner() {
       try {
         await pullIfNewer(
           () => actionsRef.current.buildCloudBackupJson(),
-          (text) => actionsRef.current.applyNewerCloudCopy(text),
+          (text, unchangedSince) => {
+            // a form opened during the download: don't change the khata under the owner's hands
+            if (sheetOpenRef.current) return Promise.reject(Object.assign(new Error('form open'), { name: 'PhoneChangedError' }));
+            return actionsRef.current.applyNewerCloudCopy(text, { unchangedSince });
+          },
+          khataWriteCount,
         );
       } catch {
         /* offline / server busy: checked again next time the app comes to the front */
