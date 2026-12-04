@@ -149,7 +149,9 @@ function renumber(d: BackupData, table: string, field: string, prefix: string) {
     }
     const fresh = `${prefix}-${++max}`;
     seen.add(fresh);
-    renamed.set(r.id, { ...r, [field]: fresh, updatedAt: new Date().toISOString() });
+    // updatedAt is NOT bumped: every device renumbers the same way (sorted by createdAt, id), and a
+    // fresh time would wrongly beat a real edit made elsewhere a moment earlier.
+    renamed.set(r.id, { ...r, [field]: fresh });
   }
   if (renamed.size) d[table] = rows(d, table).map((r) => renamed.get(r.id) ?? r);
 }

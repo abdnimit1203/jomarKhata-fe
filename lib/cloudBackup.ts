@@ -64,6 +64,12 @@ const SIG_KEY = 'jk_cloud_sig';
  */
 const ACCOUNT_KEY = 'jk_cloud_account';
 const LEGACY_ACCOUNT = '?';
+/**
+ * Account that was signed in when the owner RESET this khata on purpose ("খাতা খালি করুন", a file
+ * restore, a new shop). Its next online save replaces that account's online khata instead of joining
+ * it (joining would bring the cleared entries back). Signed out at the reset → '' → a normal join.
+ */
+const RESET_KEY = 'jk_cloud_reset';
 /** This phone's clock when the last upload finished (for the gap between auto uploads). */
 const LOCAL_AT_KEY = 'jk_cloud_local_at';
 /**
@@ -148,6 +154,20 @@ export function setCloudBase(revision: number | null) {
   }
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') window.dispatchEvent(new Event(CLOUD_BASE_EVENT));
 }
+/**
+ * The owner reset this khata on purpose (clear / file restore / new shop): it no longer matches any
+ * online copy, and its next online save REPLACES the signed-in account's online khata (no join).
+ */
+export function khataWasReset() {
+  setCloudBase(null);
+  store.set(RESET_KEY, account ?? '');
+}
+
+/** This khata was reset while signed in to the current account and is not online yet. */
+export function resetPending(): boolean {
+  return !!account && store.get(RESET_KEY) === account;
+}
+
 /** Fired whenever this phone's cloud base changes (restore, save, forced save). */
 export const CLOUD_BASE_EVENT = 'jk-cloud-base';
 
@@ -324,6 +344,11 @@ export async function saveOnlineSafely(
   opts: { onlyIfChanged?: boolean; join?: JoinDeps } = {},
 ): Promise<{ result: 'saved' | 'same' | JoinResult } | { result: 'ask'; cloud: CloudMeta; reason: ConflictReason }> {
   try {
+    // reset on purpose while signed in to this account: replace its online khata, never join
+    if (resetPending()) {
+      await saveOnline(buildJson, data, { force: true });
+      return { result: 'saved' };
+    }
     const saved = opts.onlyIfChanged ? await saveOnlineIfChanged(buildJson, data) : await saveOnline(buildJson, data);
     return { result: saved === null ? 'same' : 'saved' };
   } catch (err) {
@@ -432,6 +457,7 @@ async function upload(json: string, data: AppDataSnapshot, opts: { force?: boole
     store.set(LOCAL_AT_KEY, String(Date.now()));
     markInSyncNow();
     store.set(ERR_KEY, null);
+    store.set(RESET_KEY, null); // the online khata now is this one
     const sum = backupChecksum(json);
     store.set(SIG_KEY, sum ? `${res.revision}:${sum}` : null);
     setCloudBase(res.revision);

@@ -188,6 +188,36 @@ describe('PC + phone write without internet (ADR 0001)', () => {
   });
 });
 
+describe('khata reset on purpose (clear / file restore / new shop)', () => {
+  it('signed in: the next save REPLACES the online khata; cleared entries never come back', async () => {
+    startServer();
+    const ph = await device('JK-1', ['s1', 's2', 's3']);
+    await ph.save();
+    const pc = await device('JK-1');
+    pc.khata = ['s1', 's2', 's3'];
+    await pc.do(async (c) => c.markInSync(1, await fileOf(pc.khata)));
+    ph.khata = [];
+    await ph.do((c) => c.khataWasReset()); // "খাতা খালি করুন"
+    ph.write('new1');
+    expect(await ph.save()).toBe('saved');
+    expect(online()).toEqual(['new1']);
+    expect(await ph.save()).toBe('same'); // and then back to normal
+    expect(await pc.pull()).toBe('pull'); // an unchanged PC simply takes the new khata
+    expect(pc.khata).toEqual(['new1']);
+  });
+
+  it('reset while signed out (e.g. a new shop before login): no replace, the usual join', async () => {
+    startServer();
+    const old = await device('JK-1', ['s1']);
+    await old.save();
+    const p = await device(null, ['n1']);
+    await p.do((c) => c.khataWasReset());
+    await p.switchTo('JK-1');
+    expect(await p.save()).toBe('joined');
+    expect(online()).toEqual(['n1', 's1']);
+  });
+});
+
 describe('another account on the same device (Q5)', () => {
   it("account X's khata never mixes with account Y's, even with the same revision number", async () => {
     startServer();

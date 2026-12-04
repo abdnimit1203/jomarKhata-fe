@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { SheetGuardContext } from '@/lib/sheet-guard';
 import { toFriendlyError } from '@/lib/errors';
 import { guardActions, writes } from '@/lib/actions';
-import { setCloudAccount, setCloudBase } from '@/lib/cloudBackup';
+import { khataWasReset, setCloudAccount } from '@/lib/cloudBackup';
 import { timed } from '@/lib/perf';
 import { decideAccess, type AccessDecision, type CachedSubscription } from '@/lib/access-policy';
 import { authFromSession, LOCAL_AUTH, type AuthState } from '@/lib/auth';
@@ -602,7 +602,7 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
       // Writes that replace the whole screen state instead of a simple reload.
       createShop: writes(async (input: NewShopInput) => {
         const snap = await svc.createShop(input);
-        setCloudBase(null); // a brand-new khata: never overwrite an online copy without asking
+        khataWasReset(); // a brand-new khata: replaces this account's online khata (never joined with it)
         applyStartup({ phase: 'ready', mode: 'real', snapshot: snap });
         showToast(`${snap.businessProfile.shopName}-এর খাতা শুরু হলো।`);
       }),
@@ -621,7 +621,7 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
       },
       clearKhata: writes(async () => {
         const snap = await svc.clearKhata();
-        setCloudBase(null);
+        khataWasReset(); // cleared on purpose: the old entries must not come back from online
         setData(snap);
         showToast('খাতা খালি করা হয়েছে। আগের হিসাবের একটি কপি এই ফোনে রাখা আছে।', 'info');
       }),
