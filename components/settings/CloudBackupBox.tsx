@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Cloud, CloudUpload } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { useOnline } from '@/hooks/use-online';
-import { CLOUD_BASE_EVENT, cloudAutoEnabled, cloudBase, conflictAction, getCloudMeta, lastCloudBackupAt, lastCloudError, saveOnlineSafely, setCloudAuto, type CloudMeta, type ConflictReason } from '@/lib/cloudBackup';
+import { CLOUD_BASE_EVENT, cloudAutoEnabled, joinDepsFrom, khataFromOtherAccount, getCloudMeta, lastCloudBackupAt, lastCloudError, saveOnlineSafely, setCloudAuto, type CloudMeta, type ConflictReason } from '@/lib/cloudBackup';
 import { formatBanglaDateTime } from '@/lib/format';
 import { khataStats } from '@/lib/khataStats';
 import { CloudChoice } from '@/components/settings/CloudChoice';
@@ -44,12 +44,9 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
         if (!alive) return;
         setSavedAt(m.exists ? (m.savedAt ?? null) : null);
         setChecked(true);
-        // The online copy is not the one this phone last matched and the rule says ask: show the
-        // choice right away (the auto save has stopped too).
-        if (m.exists && typeof m.revision === 'number' && m.revision !== cloudBase()) {
-          const action = conflictAction(m, entriesRef.current);
-          if (action.kind === 'ask') setConflict({ cloud: m, reason: action.reason });
-        }
+        // This phone holds another account's khata and this account has one too: show the choice
+        // right away (the same account's devices are joined by themselves, ADR 0001).
+        if (m.exists && khataFromOtherAccount()) setConflict({ cloud: m, reason: 'other_account' });
       })
       .catch(() => alive && setChecked(true));
     return () => {
@@ -78,7 +75,7 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
   const now = async () => {
     setBusy(true);
     try {
-      const r = await saveOnlineSafely(() => actions.buildCloudBackupJson(), data);
+      const r = await saveOnlineSafely(() => actions.buildCloudBackupJson(), data, { join: joinDepsFrom(actions.applyNewerCloudCopy) });
       if (r.result === 'ask') setConflict({ cloud: r.cloud, reason: r.reason });
       else {
         setSavedAt(lastCloudBackupAt());

@@ -39,7 +39,7 @@ import { openBugReport } from "@/components/support/BugReport";
 import { useJomarkhata } from "@/context/JomarkhataContext";
 import { NumericInput } from "@/components/ui/NumericInput";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { saveOnlineSafely } from "@/lib/cloudBackup";
+import { joinDepsFrom, saveOnlineSafely } from "@/lib/cloudBackup";
 import { formatBanglaNumber, parseNumericInput } from "@/lib/format";
 import type { BusinessProfile } from "@/types/domain";
 import { PhoneInput } from "@/components/ui/PhoneInput";
@@ -244,7 +244,7 @@ export function SettingsView() {
     try {
       // same rule as the auto save (FE-1 step ka): never forced over another phone / account. When the
       // owner still has to choose, logout is allowed with a note (Q9).
-      const r = await saveOnlineSafely(() => actions.buildCloudBackupJson(), data);
+      const r = await saveOnlineSafely(() => actions.buildCloudBackupJson(), data, { join: joinDepsFrom(actions.applyNewerCloudCopy) });
       if (r.result === "ask") {
         setConfirmLogout(false);
         setLogoutFailed("এই ফোনের নতুন হিসাব অনলাইনে রাখা হয়নি, খাতা ফোনেই থাকবে।");

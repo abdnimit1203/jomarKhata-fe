@@ -26,6 +26,9 @@
  */
 import { ApiError, apiFetch } from './api';
 import { khataStats } from './khataStats';
+import { buildBackupFile, parseBackup } from './backup';
+import { mergeKhata } from './khataMerge';
+import { khataWriteCount } from '@/db/writeCounter';
 import type { AppDataSnapshot } from '@/services/jomarkhataService';
 import { currentIdToken } from './auth-firebase';
 import { APP_VERSION } from './version';
@@ -224,53 +227,106 @@ export function markInSync(revision: number, json: string) {
 
 /**
  * An online save was refused (409: the online copy isn't the one this phone last matched).
- * FE-1 step ka (owner, 2026-12-04):
- * - `overwrite`: only when this phone lost its online mark (base null: storage wiped, file restore,
- *   new khata) AND has at least as many entries as the online copy. That is the same owner's own
- *   older copy, so this phone's khata goes online quietly (Q2).
- * - `ask` (save stops, the owner chooses "কোন খাতা রাখবেন?"):
- *   - `other_phone`: this phone had matched the online copy and it moved on → a real second phone (Q1);
- *   - `other_account`: this phone's khata belongs to another account (Q5);
- *   - `online_bigger`: base null but the online khata has MORE entries → never wiped (Q2).
+ * ADR 0001 (owner, 2026-12-04, "one khata, nothing lost, never ask"), replacing FE-1 Q1/Q2/Q7:
+ * - `join`: the same account's khata changed elsewhere too (PC, another phone, a lost online mark):
+ *   join both record by record (`joinWithOnline`), quietly. Nothing is overwritten.
+ * - `ask` `other_account`: this phone's khata belongs to ANOTHER account (Q5). Never joined: two
+ *   different shops must not mix. The owner chooses "কোন খাতা রাখবেন?" (CloudChoice).
  */
-export type ConflictReason = 'other_phone' | 'other_account' | 'online_bigger';
-export type ConflictAction = { kind: 'overwrite' } | { kind: 'ask'; reason: ConflictReason };
+export type ConflictReason = 'other_account';
+export type ConflictAction = { kind: 'join' } | { kind: 'ask'; reason: ConflictReason };
 
-export function resolveAutoConflict(
-  cloud: CloudMeta,
-  base: number | null,
-  phoneEntries: number,
-  otherAccount = false,
-): ConflictAction {
-  if (otherAccount) return { kind: 'ask', reason: 'other_account' };
-  if (base !== null) return { kind: 'ask', reason: 'other_phone' };
-  if (typeof cloud.entries === 'number' && cloud.entries > phoneEntries) return { kind: 'ask', reason: 'online_bigger' };
-  return { kind: 'overwrite' };
+export function resolveAutoConflict(otherAccount: boolean): ConflictAction {
+  return otherAccount ? { kind: 'ask', reason: 'other_account' } : { kind: 'join' };
 }
 
-/** resolveAutoConflict with this phone's own state (base + account). Used by runner, logout and settings. */
-export function conflictAction(cloud: CloudMeta, phoneEntries: number): ConflictAction {
-  return resolveAutoConflict(cloud, cloudBase(), phoneEntries, khataFromOtherAccount());
+/** resolveAutoConflict with this phone's own state. Used by runner, logout and settings. */
+export function conflictAction(): ConflictAction {
+  return resolveAutoConflict(khataFromOtherAccount());
+}
+
+/** What the join needs from the app: put a khata text on this phone, refusing if written meanwhile. */
+export interface JoinDeps {
+  apply: (text: string, unchangedSince: number) => Promise<void>;
+  writeCount: () => number;
+}
+
+export type JoinResult = 'joined' | 'pulled' | 'changed_meanwhile';
+
+/**
+ * JoinDeps from the app context: put the text on this phone quietly (restore keeps a safety copy)
+ * and refuse when the khata was written to meanwhile. `busy()` = a form is open right now: don't
+ * change the khata under the owner's hands (counts as "changed meanwhile", tried again later).
+ */
+export function joinDepsFrom(
+  applyNewerCloudCopy: (text: string, opts: { unchangedSince?: number; quiet?: boolean }) => Promise<void>,
+  busy: () => boolean = () => false,
+): JoinDeps {
+  return {
+    writeCount: khataWriteCount,
+    apply: (text, unchangedSince) =>
+      busy()
+        ? Promise.reject(Object.assign(new Error('form open'), { name: 'PhoneChangedError' }))
+        : applyNewerCloudCopy(text, { unchangedSince, quiet: true }),
+  };
 }
 
 /**
- * Save this phone's khata; when refused, follow the rule above: overwrite quietly (Q2) or return
- * the question for the owner. Nothing is ever forced over a real second phone or another account.
+ * ADR 0001: download the online copy, join it with this phone's khata (`mergeKhata`), put the joined
+ * khata on this phone (one transaction, safety copy kept, refused if the shopkeeper wrote meanwhile)
+ * and online. Another device saving at the same moment → join again (up to 3 times).
+ * - pulled: this phone had nothing new → it simply takes the online copy.
+ * - changed_meanwhile: a new entry during the download → nothing changed; the next save tries again.
+ */
+export async function joinWithOnline(buildJson: () => Promise<string>, deps: JoinDeps): Promise<JoinResult> {
+  for (let attempt = 0; ; attempt++) {
+    const mark = deps.writeCount();
+    const localJson = await buildJson();
+    const { text: onlineText, meta } = await downloadCloudBackup();
+    const [local, online] = await Promise.all([parseBackup(localJson), parseBackup(onlineText)]);
+    const joined = mergeKhata(local.data, online.data);
+    const revision = meta.revision ?? 0;
+    try {
+      if (!joined.localAdded) {
+        await deps.apply(onlineText, mark);
+        markInSync(revision, await buildJson());
+        return 'pulled';
+      }
+      if (joined.onlineAdded) {
+        const dbVersion = (JSON.parse(localJson) as { dbVersion?: number }).dbVersion ?? 1;
+        await deps.apply(await buildBackupFile(joined.data, dbVersion), mark);
+      }
+    } catch (err) {
+      if (isPhoneChanged(err)) return 'changed_meanwhile';
+      throw err;
+    }
+    setCloudBase(revision); // this phone now holds everything of that online revision
+    try {
+      await saveOnline(buildJson, joined.data as unknown as AppDataSnapshot);
+      return 'joined';
+    } catch (err) {
+      if (!(err instanceof CloudConflictError) || attempt >= 2) throw err;
+    }
+  }
+}
+
+/**
+ * Save this phone's khata. When refused: join with the online copy (same account), or return the
+ * question for the owner (another account's khata). Nothing is ever forced over anything.
  */
 export async function saveOnlineSafely(
   buildJson: () => Promise<string>,
   data: AppDataSnapshot,
-  opts: { onlyIfChanged?: boolean } = {},
-): Promise<{ result: 'saved' | 'same' } | { result: 'ask'; cloud: CloudMeta; reason: ConflictReason }> {
+  opts: { onlyIfChanged?: boolean; join?: JoinDeps } = {},
+): Promise<{ result: 'saved' | 'same' | JoinResult } | { result: 'ask'; cloud: CloudMeta; reason: ConflictReason }> {
   try {
     const saved = opts.onlyIfChanged ? await saveOnlineIfChanged(buildJson, data) : await saveOnline(buildJson, data);
     return { result: saved === null ? 'same' : 'saved' };
   } catch (err) {
     if (!(err instanceof CloudConflictError)) throw err;
-    const action = conflictAction(err.cloud, khataStats(data).entries);
-    if (action.kind === 'ask') return { result: 'ask', cloud: err.cloud, reason: action.reason };
-    await saveOnline(buildJson, data, { force: true });
-    return { result: 'saved' };
+    const action = conflictAction();
+    if (action.kind === 'ask' || !opts.join) return { result: 'ask', cloud: err.cloud, reason: 'other_account' };
+    return { result: await joinWithOnline(buildJson, opts.join) };
   }
 }
 
@@ -280,8 +336,8 @@ export type PullDecision = 'pull' | 'none' | 'both_changed';
  * Multi-device step 1 (owner, 2026-12-03): "check for newer edits before using the phone".
  * - pull: the online copy is newer and this phone has NOTHING new since it last matched an online
  *   copy → replacing the phone's khata loses nothing.
- * - both_changed: newer online copy AND new entries here → leave it to the save guard (409 → the
- *   owner chooses) until the merge (step 2) exists. Never replace here.
+ * - both_changed: newer online copy AND new entries here → never replaced here; the runner then
+ *   saves, the server refuses (409) and the two are joined (`joinWithOnline`, ADR 0001).
  * - none: nothing newer online, never synced (base null), or no online copy.
  */
 export function decidePull(cloud: CloudMeta, base: number | null, phoneUnchanged: boolean): PullDecision {

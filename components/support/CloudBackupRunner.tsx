@@ -25,6 +25,7 @@ import {
   cloudAutoEnabled,
   cloudReminderDue,
   lastInSyncAt,
+  joinDepsFrom,
   pullIfNewer,
   saveOnlineSafely,
   type CloudMeta,
@@ -80,8 +81,9 @@ export function CloudBackupRunner() {
     const check = async () => {
       if (stopped || busy.current || !navigator.onLine || sheetOpenRef.current) return;
       busy.current = true;
+      let decision: Awaited<ReturnType<typeof pullIfNewer>> | null = null;
       try {
-        await pullIfNewer(
+        decision = await pullIfNewer(
           () => actionsRef.current.buildCloudBackupJson(),
           (text, unchangedSince) => {
             // a form opened during the download: don't change the khata under the owner's hands
@@ -94,6 +96,11 @@ export function CloudBackupRunner() {
         /* offline / server busy: checked again next time the app comes to the front */
       } finally {
         busy.current = false;
+      }
+      // newer elsewhere AND new entries here (e.g. PC + phone): join them now (ADR 0001), not later
+      if (decision === 'both_changed' && !stopped) {
+        dirty.current = true;
+        void runRef.current(true);
       }
     };
     void check();
@@ -121,13 +128,19 @@ export function CloudBackupRunner() {
       dirty.current = false;
       let result: RunResult = 'failed';
       try {
-        const r = await saveOnlineSafely(() => actions.buildCloudBackupJson(), data, { onlyIfChanged: true });
+        const r = await saveOnlineSafely(() => actions.buildCloudBackupJson(), data, {
+          onlyIfChanged: true,
+          join: joinDepsFrom(actions.applyNewerCloudCopy, () => sheetOpenRef.current),
+        });
         if (r.result === 'ask') {
           setQuestion({ cloud: r.cloud, reason: r.reason });
           dirty.current = true;
           result = 'stopped';
+        } else if (r.result === 'changed_meanwhile') {
+          dirty.current = true; // a new entry (or an open form) during the join: next time
+          result = 'skipped';
         } else {
-          result = r.result;
+          result = r.result === 'same' ? 'same' : 'saved';
         }
       } catch {
         dirty.current = true; // offline / server busy: try again later

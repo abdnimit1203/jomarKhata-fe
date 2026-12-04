@@ -192,7 +192,7 @@ interface JomarkhataContextValue {
      * Replace this phone's khata with an online copy (safety copy kept). `message` overrides the
      * toast. `unchangedSince` (auto pull): refuse with PhoneChangedError if anything was written since.
      */
-    applyNewerCloudCopy: (text: string, opts?: { message?: string; unchangedSince?: number }) => Promise<void>;
+    applyNewerCloudCopy: (text: string, opts?: { message?: string; unchangedSince?: number; quiet?: boolean }) => Promise<void>;
     clearKhata: () => Promise<void>;
     getLastBackupAt: () => Promise<string | null>;
     getSyncStatus: () => Promise<{ counts: Record<string, number>; items: SyncQueueItem[] }>;
@@ -613,10 +613,11 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
         showToast(`ব্যাকআপ থেকে “${snap.businessProfile.shopName}”-এর খাতা ফিরিয়ে আনা হয়েছে।`);
       }),
       // Not `writes()`: receiving a newer copy from another device must work even when read-only.
-      applyNewerCloudCopy: async (text: string, opts: { message?: string; unchangedSince?: number } = {}) => {
+      applyNewerCloudCopy: async (text: string, opts: { message?: string; unchangedSince?: number; quiet?: boolean } = {}) => {
         const snap = await svc.restoreBackup(text, undefined, { unchangedSince: opts.unchangedSince });
         applyStartup({ phase: 'ready', mode: 'real', snapshot: snap });
-        showToast(opts.message ?? 'অন্য ডিভাইসে করা নতুন হিসাব এই ফোনে আনা হয়েছে।', 'info');
+        // quiet: a join of two devices' entries (ADR 0001): the owner just sees one khata, no message
+        if (!opts.quiet) showToast(opts.message ?? 'অন্য ডিভাইসে করা নতুন হিসাব এই ফোনে আনা হয়েছে।', 'info');
       },
       clearKhata: writes(async () => {
         const snap = await svc.clearKhata();

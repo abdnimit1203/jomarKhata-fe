@@ -2,6 +2,13 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### One khata on every device: PC + phone entries are joined by themselves (ADR 0001), 2026-12-04
+Owner: "users only know one khata; nothing may be lost; never ask". Replaces the "কোন খাতা রাখবেন?" choice of FE-1 step ka for the same account.
+- **`lib/khataMerge.ts` (`mergeKhata`, pure):** joins two copies record by record. Union by id (nothing is hard-deleted); a clash on the same record → void wins, then higher `revision`, then later `updatedAt`, then the online copy; linked money/due/stock rows follow their sale/purchase/expense/due's winner (never half of each side); due running balances, party balances and stock are recomputed; duplicate invoice/bill numbers get the next free number.
+- **`joinWithOnline` / `saveOnlineSafely({ join })` in `lib/cloudBackup.ts`:** when the server refuses a save (409, same account), download the online copy, join, put the joined khata on this device quietly (restore = one transaction + safety copy, refused if a new entry came meanwhile → tried again later), then online. Retries up to 3 times if another device saves at the same moment. Runner, Settings → ব্যাকআপ and logout all use it; the runner also joins right after opening when both sides changed. No toast.
+- The bottom-bar choice (`CloudChoice`) now appears ONLY for another account's khata on this device (Q5), worded without "অনলাইন".
+- Tests: `tests/khata-merge.test.ts` (9, real data layer: owner's PC-rename + 10 offline phone sales, void vs edit, edit vs edit, a losing side's new money row, collections and stock on both, stability); `tests/online-copy-safety.test.ts` rewritten (13: PC + phone offline, entry during the join, lost mark, other account).
+
 ### Bringing in a newer online copy never wipes a new entry (architecture plan 1ঘ), 2026-12-04
 - On a slow net the auto pull downloads for a while; if the shopkeeper wrote an entry meanwhile, the replace used to wipe it. Now the pull remembers a write count (`db/writeCounter.ts`, a Dexie DBCore middleware that counts every write to the khata's tables) and `restoreBackup(text, undefined, { unchangedSince })` checks it as the FIRST step inside its own transaction → `PhoneChangedError`, nothing replaced, the pull answers `both_changed`. A form opened during the download also cancels it. Nothing new is shown to the user.
 - Tests: `tests/pull-race.test.ts` (5, real data layer incl. a sale at the same moment as the replace), `tests/cloud-pull.test.ts` (+1).

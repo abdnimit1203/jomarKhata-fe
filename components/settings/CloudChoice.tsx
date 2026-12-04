@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * "কোন খাতা রাখবেন?" (FE-1 Q7, owner 2026-12-04). Shown when an online save stopped because the
- * online copy is not the one this phone last matched (another phone, another account, or a bigger
- * online khata). Used by the bottom bar (CloudBackupRunner) and Settings → ব্যাকআপ, same rule both.
+ * "কোন খাতা রাখবেন?" (FE-1 Q5/Q7, owner 2026-12-04). Since ADR 0001 only for ANOTHER account's khata
+ * on this phone (the same account's devices are joined by themselves). Used by the bottom bar
+ * (CloudBackupRunner) and Settings → ব্যাকআপ.
  * - [এই ফোনের খাতা রাখুন]: this phone's khata goes online; the server keeps the replaced online copy.
  * - [অনলাইনের খাতা আনুন]: the online khata replaces this phone's (restore keeps a safety copy here).
  * Each asks yes/no first. Writing entries on the phone is never blocked meanwhile.
@@ -16,9 +16,7 @@ import { downloadCloudBackup, markInSync, saveOnline, type CloudMeta, type Confl
 import { khataStats } from '@/lib/khataStats';
 
 export const CHOICE_HEADLINE: Record<ConflictReason, string> = {
-  other_phone: '⚠️ অন্য একটা ফোনেও এই খাতায় লেখা হয়েছে।',
-  other_account: '⚠️ এই ফোনের খাতাটা অন্য একটা account-এর। এই account-এর অনলাইনেও একটা খাতা আছে।',
-  online_bigger: '⚠️ অনলাইনে এই ফোনের চেয়ে বেশি হিসাব আছে।',
+  other_account: '⚠️ এই ফোনে অন্য একটা অ্যাকাউন্টের খাতা আছে। এই অ্যাকাউন্টেরও একটা খাতা আছে।',
 };
 
 export function CloudChoice({ cloud, reason, onDone }: { cloud: CloudMeta; reason: ConflictReason; onDone?: () => void }) {
@@ -31,7 +29,7 @@ export function CloudChoice({ cloud, reason, onDone }: { cloud: CloudMeta; reaso
     setBusy(true);
     try {
       await saveOnline(() => actions.buildCloudBackupJson(), data, { force: true });
-      showToast('এই ফোনের খাতা অনলাইনে রাখা হলো। আগের অনলাইন খাতাটা সার্ভারে পুরোনো কপি হিসেবে আছে।');
+      showToast('এই ফোনের খাতা রাখা হলো ✓');
       onDone?.();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'অনলাইনে রাখা যায়নি। নেট দেখে আবার চাপুন।', 'error');
@@ -45,7 +43,7 @@ export function CloudChoice({ cloud, reason, onDone }: { cloud: CloudMeta; reaso
     setBusy(true);
     try {
       const { text, meta } = await downloadCloudBackup();
-      await actions.applyNewerCloudCopy(text, { message: 'অনলাইনের খাতা আনা হলো। এই ফোনের আগের খাতার একটা নিরাপদ কপি ফোনে রাখা আছে।' });
+      await actions.applyNewerCloudCopy(text, { message: 'অ্যাকাউন্টের খাতা আনা হলো। আগের খাতার একটা নিরাপদ কপি ফোনে রাখা আছে।' });
       markInSync(meta.revision ?? cloud.revision ?? 0, await actions.buildCloudBackupJson());
       onDone?.();
     } catch (e) {
@@ -62,10 +60,10 @@ export function CloudChoice({ cloud, reason, onDone }: { cloud: CloudMeta; reaso
       <KhataCompare
         phone={khataStats(data)}
         other={{ entries: cloud.entries, dataAt: cloud.dataAt ?? cloud.savedAt }}
-        otherLabel="অনলাইনে"
+        otherLabel="এই অ্যাকাউন্টে"
         warning="এই ফোনের খাতায় পরের এন্ট্রি আছে।"
       />
-      <p className="text-xs text-warning-ink">কোন খাতা রাখবেন? বাছাই না করা পর্যন্ত অনলাইনে রাখা বন্ধ থাকবে। ফোনে হিসাব লেখা চলবে।</p>
+      <p className="text-xs text-warning-ink">কোন খাতা রাখবেন? ফোনে হিসাব লেখা চলবে।</p>
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -81,14 +79,14 @@ export function CloudChoice({ cloud, reason, onDone }: { cloud: CloudMeta; reaso
           onClick={() => setConfirm('online')}
           className="h-11 rounded-xl bg-success px-2 text-sm font-bold text-on-primary disabled:opacity-60"
         >
-          অনলাইনের খাতা আনুন
+          অ্যাকাউন্টের খাতা আনুন
         </button>
       </div>
       <ConfirmDialog
         open={confirm === 'phone'}
         tone="primary"
         title="এই ফোনের খাতা রাখবেন?"
-        description="অনলাইনের খাতার জায়গায় এই ফোনের খাতা যাবে। অনলাইনের আগের খাতাটা সার্ভারে পুরোনো কপি হিসেবে থেকে যাবে।"
+        description="এই অ্যাকাউন্টে এই ফোনের খাতা থাকবে। অ্যাকাউন্টের আগের খাতাটা পরে ‘আগের হিসাব’ থেকে ফিরিয়ে আনা যাবে।"
         confirmLabel={busy ? 'রাখা হচ্ছে…' : 'হ্যাঁ, এই ফোনেরটা রাখুন'}
         cancelLabel="না"
         isSubmitting={busy}
@@ -98,9 +96,9 @@ export function CloudChoice({ cloud, reason, onDone }: { cloud: CloudMeta; reaso
       <ConfirmDialog
         open={confirm === 'online'}
         tone="primary"
-        title="অনলাইনের খাতা আনবেন?"
-        description="এই ফোনের খাতার জায়গায় অনলাইনের খাতা আসবে। এই ফোনের খাতার একটা নিরাপদ কপি ফোনেই রাখা থাকবে।"
-        confirmLabel={busy ? 'আনা হচ্ছে…' : 'হ্যাঁ, অনলাইনেরটা আনুন'}
+        title="অ্যাকাউন্টের খাতা আনবেন?"
+        description="এই ফোনের খাতার জায়গায় এই অ্যাকাউন্টের খাতা আসবে। এই ফোনের খাতার একটা নিরাপদ কপি ফোনেই রাখা থাকবে।"
+        confirmLabel={busy ? 'আনা হচ্ছে…' : 'হ্যাঁ, আনুন'}
         cancelLabel="না"
         isSubmitting={busy}
         onCancel={() => setConfirm(null)}
