@@ -16,6 +16,7 @@ import { mergeRows } from '@/lib/snapshot-merge';
 import { BACKUP_TABLES, buildBackupFile, parseBackup, type BackupData, type BackupPreview } from '@/lib/backup';
 import { JOMARKHATA_DB_VERSION } from '@/db/jomarkhataDb';
 import { timed } from '@/lib/perf';
+import type { RowChange } from '@/lib/deltaSync';
 import type { AuthUser } from '@/lib/auth';
 import type { CachedSubscription } from '@/lib/access-policy';
 import { computeEntryTotals, computePartyRunningTimeline, openingBalancesAt } from '@/services/financeCalculator';
@@ -39,6 +40,7 @@ import type {
   Party,
   PartyRole,
   PaymentChannel,
+  PendingRow,
   Product,
   PurchaseLineItem,
   PurchaseRecord,
@@ -358,8 +360,9 @@ export const jomarkhataService = {
       const n = await demo.table(t.name).count();
       if (n !== copy[t.name].length) throw new Error('ডেমোতে সরানো যাচাই করা যায়নি; কিছুই মোছা হয়নি।');
     }
-    await real.transaction('rw', shopTables(real), async () => {
+    await real.transaction('rw', [...shopTables(real), real.pendingRows], async () => {
       for (const t of shopTables(real)) await t.clear();
+      await real.pendingRows.clear(); // moved away: nothing of it may go online as this khata
     });
   },
 
@@ -684,6 +687,40 @@ export const jomarkhataService = {
       await setMeta(db, 'prefs', { activeMode: 'real' });
     }));
     return timed('restore: reload', () => this.loadAllData());
+  },
+
+  // ---- efficient sync step 2গ (docs/plans/EFFICIENT_SYNC_PLAN.md) ----
+
+  /** Rows the owner changed on this device that are not online yet (real khata). */
+  async readPendingRows(): Promise<PendingRow[]> {
+    return getRealDb().pendingRows.toArray();
+  },
+
+  /** After a send: forget the rows sent, except those written again meanwhile (their `at` moved on). */
+  async clearPendingRows(sent: PendingRow[]): Promise<void> {
+    const db = getRealDb();
+    await db.transaction('rw', db.pendingRows, async () => {
+      const now = await db.pendingRows.bulkGet(sent.map((p) => p.key));
+      const done = sent.filter((p, i) => now[i]?.at === p.at).map((p) => p.key);
+      if (done.length) await db.pendingRows.bulkDelete(done);
+    });
+  },
+
+  /**
+   * Write only the rows a join changed (pulled pieces, ADR 0001), in ONE transaction. Like the auto
+   * pull, refuses with PhoneChangedError when the owner wrote anything after `unchangedSince`.
+   * Not a ledger action: nothing becomes pending, no audit log (the entries came from elsewhere).
+   */
+  async applyRowChange(change: RowChange, unchangedSince: number): Promise<AppDataSnapshot> {
+    if (getActiveDbMode() !== 'real') throw new Error('ডেমো খাতায় অনলাইনের হিসাব আনা যায় না।');
+    const db = getRealDb();
+    await db.transaction('rw', shopTables(db), async () => {
+      if (khataWriteCount() !== unchangedSince) throw new PhoneChangedError();
+      if (change.businessProfile) await db.businessProfile.put(change.businessProfile as unknown as BusinessProfile);
+      for (const [t, rows] of Object.entries(change.put)) if (rows.length) await db.table(t).bulkPut(rows);
+      for (const [t, ids] of Object.entries(change.del)) if (ids.length) await db.table(t).bulkDelete(ids);
+    });
+    return this.loadAllData();
   },
 
   /**

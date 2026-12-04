@@ -30,7 +30,7 @@ export function installWriteCounter(db: Dexie) {
         ...down,
         table(name) {
           const table = down.table(name);
-          if (name === 'appMeta' || name === 'syncQueue') return table; // settings / outbox, not the khata
+          if (name === 'appMeta' || name === 'syncQueue' || name === 'pendingRows') return table; // settings / outbox, not the khata
           return {
             ...table,
             mutate(req) {

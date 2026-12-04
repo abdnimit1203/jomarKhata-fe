@@ -296,6 +296,19 @@ export interface AuditLog {
  * Local-only offline mutation outbox ready for future Jomarkhata BE sync.
  * Phase 1 records pending mutations locally; no mock cloud sync is performed.
  */
+/**
+ * A row this device changed and has not put online yet (EFFICIENT_SYNC_PLAN step 2গ, Dexie v4).
+ * Written ONLY inside ledgerTransaction (the owner's own entries), never by restore / join / pull.
+ * `at` changes on every write, so a row written again while it was being sent stays pending.
+ */
+export interface PendingRow {
+  /** "table/id" */
+  key: string;
+  table: string;
+  id: string;
+  at: string;
+}
+
 export type SyncItemStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'needs_review';
 
 export interface SyncQueueItem {

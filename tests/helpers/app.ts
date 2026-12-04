@@ -50,10 +50,14 @@ export async function bootEmptyShop(factory?: IDBFactory) {
   return app;
 }
 
-/** Dumps every table, including the sync outbox, sorted by id for stable comparison. */
+/**
+ * Dumps every table, including the sync outbox, sorted by id for stable comparison.
+ * Not `pendingRows` (2গ): which rows THIS device still has to put online is device state, not the khata.
+ */
 export async function dumpAllTables(app: App) {
   const out: Record<string, unknown[]> = {};
   for (const table of app.db.tables) {
+    if (table.name === 'pendingRows') continue;
     const rows = (await table.toArray()) as Array<{ id: string }>;
     out[table.name] = [...rows].sort((a, b) => String(a.id).localeCompare(String(b.id)));
   }

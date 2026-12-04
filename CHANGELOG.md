@@ -2,6 +2,13 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Lighter online copy, step 2গ: only changed rows (`../docs/plans/EFFICIENT_SYNC_PLAN.md`), 2026-12-04
+Built and tested; **not switched on yet** (the auto runner still sends whole copies until step 2ঘ). Nothing changes for users in this step except the database upgrade.
+- **Dexie v4: `pendingRows`** (`{key:'table/id', table, id, at}`, additive, starts empty). Written only inside `ledgerTransaction` (each written ledger row + its audit log rows), so restore, joins and pulled rows never become pending. Moving legacy data to demo clears it.
+- **`lib/deltaSync.ts` (`deltaSync(deps)`):** pull (`GET /me/changes`) → join each piece with `mergeKhata` → write only the changed rows (`applyRowChange`, one transaction, refused if the owner wrote meanwhile) → push pending rows + their linked rows as pieces (`POST /me/changes`, ≤200 rows each) → once a Dhaka day a full copy with `upto`. Epoch handling: another device's reset → its copy + only this device's unsent rows (cleared entries stay cleared); an old app's whole-copy save → full join. First run on a device = full join. Another account → ask, nothing sent.
+- `lib/cloudBackup.ts`: `uploadFullCopy` (PUT with `upto/epoch/reset`), downloads return `epoch/upto/seq`, `CloudConflictError.code/body`, exported `gzipBase64`/`gunzipBase64`/`token`/`cloudAccount`.
+- Tests: `tests/delta-sync.test.ts` (12: pieces, PC + phone offline, void follows, piece ≪ full copy, entry during pull, reset, old app, other account, daily full copy + new device), `tests/pending-rows.test.ts` (4, real DB); schema lock → v4.
+
 ### Lighter online copy, step 1 (`../docs/plans/EFFICIENT_SYNC_PLAN.md`), 2026-12-04
 - The online copy no longer carries the outbox (`syncQueue`): measured 04/12 it was ~55% of every upload (390 of 700 KB gzip per 1,000 entries) and is never sent anywhere (`buildCloudBackupJson`). File backups still include it.
 - Auto uploads at least 20 minutes apart (was 5, `AUTO_GAP_MS`). Closing the app and the "অনলাইনে রাখুন" / "এখন রাখুন" buttons still send at once.

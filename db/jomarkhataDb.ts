@@ -10,6 +10,7 @@ import type {
   DueTransaction,
   ExpenseRecord,
   MoneyMovement,
+  PendingRow,
   Party,
   Product,
   PurchaseRecord,
@@ -21,7 +22,7 @@ import type {
 export const JOMARKHATA_DB_NAME = 'jomarkhata_db';
 /** Demo data lives in its own database (AP-2), so it can never mix with or upload as real data. */
 export const JOMARKHATA_DEMO_DB_NAME = 'jomarkhata_demo';
-export const JOMARKHATA_DB_VERSION = 3;
+export const JOMARKHATA_DB_VERSION = 4;
 
 /**
  * Versioned Dexie + IndexedDB Database for জমারখাতা (Jomarkhata).
@@ -43,6 +44,7 @@ export class JomarkhataDB extends Dexie {
   auditLogs!: Table<AuditLog, string>;
   syncQueue!: Table<SyncQueueItem, string>;
   appMeta!: Table<AppMetaRecord, string>;
+  pendingRows!: Table<PendingRow, string>;
 
   constructor(name: string = JOMARKHATA_DB_NAME) {
     // S13: Dexie's query cache (for liveQuery, which this app doesn't use) clones every written row.
@@ -77,6 +79,9 @@ export class JomarkhataDB extends Dexie {
           .toCollection()
           .modify((item: Record<string, unknown>) => Object.assign(item, normalizeOutboxItem(item)));
       });
+
+    // v4 (EFFICIENT_SYNC_PLAN step 2গ, additive): rows changed here and not yet online. Starts empty.
+    this.version(4).stores({ pendingRows: 'key' });
 
     // AP-8: remember written keys so a save re-reads only what changed.
     trackChanges(this);

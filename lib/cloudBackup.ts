@@ -42,11 +42,21 @@ export interface CloudMeta {
   revision?: number;
   entries?: number;
   dataAt?: string | null;
+  /** efficient sync (step 2): the full copy's epoch, the last change piece it holds, the last piece online */
+  epoch?: number;
+  upto?: number;
+  seq?: number;
 }
 
 /** Another phone saved a newer copy since this phone last saw one. Nothing was overwritten. */
 export class CloudConflictError extends Error {
-  constructor(public cloud: CloudMeta, message: string) {
+  constructor(
+    public cloud: CloudMeta,
+    message: string,
+    /** The server's reason: `cloud_newer` (whole-copy save), `epoch` / `stale_snapshot` (efficient sync). */
+    public code: string = 'cloud_newer',
+    public body: Record<string, unknown> = {},
+  ) {
     super(message);
     this.name = 'CloudConflictError';
   }
@@ -112,6 +122,10 @@ const store = {
 
 /** The signed-in account (null = signed out). Set by the app context on sign-in / sign-out. */
 let account: string | null = null;
+/** The signed-in account's id, as the online copy knows it (null = signed out). */
+export function cloudAccount(): string | null {
+  return account;
+}
 
 /**
  * Tell the online copy which account is signed in. `how`:
@@ -182,13 +196,13 @@ export function lastCloudError(): { at: string; message: string } | null {
   }
 }
 
-async function token(): Promise<string> {
+export async function token(): Promise<string> {
   const t = await currentIdToken();
   if (!t) throw new Error('অনলাইন কপিের জন্য লগইন করুন।');
   return t;
 }
 
-async function gzipBase64(text: string): Promise<string | null> {
+export async function gzipBase64(text: string): Promise<string | null> {
   if (typeof CompressionStream === 'undefined') return null;
   const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
   const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
@@ -197,7 +211,7 @@ async function gzipBase64(text: string): Promise<string | null> {
   return btoa(bin);
 }
 
-async function gunzipBase64(b64: string): Promise<string> {
+export async function gunzipBase64(b64: string): Promise<string> {
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   return new Response(stream).text();
@@ -437,7 +451,29 @@ export function cloudReminderDue(
   return changed > saved && now - saved > CLOUD_REMINDER_MS;
 }
 
+/** Efficient sync (step 2): what a full copy holds and which epoch it extends. */
+export interface FullCopySync {
+  upto: number;
+  epoch: number;
+  reset?: boolean;
+}
+export interface FullCopySaved {
+  savedAt: string;
+  revision: number;
+  epoch: number;
+  upto: number;
+}
+
+/** Efficient sync: put the whole khata online as the new full copy (`upto` = last piece it holds). */
+export async function uploadFullCopy(json: string, data: AppDataSnapshot, sync: FullCopySync): Promise<FullCopySaved> {
+  return uploadRaw(json, data, { sync });
+}
+
 async function upload(json: string, data: AppDataSnapshot, opts: { force?: boolean }): Promise<string> {
+  return (await uploadRaw(json, data, opts)).savedAt;
+}
+
+async function uploadRaw(json: string, data: AppDataSnapshot, opts: { force?: boolean; sync?: FullCopySync }): Promise<FullCopySaved> {
   try {
     const gz = await gzipBase64(json);
     const stats = khataStats(data);
@@ -451,8 +487,9 @@ async function upload(json: string, data: AppDataSnapshot, opts: { force?: boole
       entries: stats.entries,
       dataAt: stats.dataAt,
       force: !!opts.force,
+      ...(opts.sync ? { upto: opts.sync.upto, epoch: opts.sync.epoch, reset: !!opts.sync.reset } : {}),
     };
-    const res = await apiFetch<{ savedAt: string; revision: number }>('/me/backup', { token: await token(), method: 'PUT', body });
+    const res = await apiFetch<{ savedAt: string; revision: number; epoch?: number; upto?: number }>('/me/backup', { token: await token(), method: 'PUT', body });
     store.set(LAST_KEY, res.savedAt);
     store.set(LOCAL_AT_KEY, String(Date.now()));
     markInSyncNow();
@@ -461,11 +498,11 @@ async function upload(json: string, data: AppDataSnapshot, opts: { force?: boole
     const sum = backupChecksum(json);
     store.set(SIG_KEY, sum ? `${res.revision}:${sum}` : null);
     setCloudBase(res.revision);
-    return res.savedAt;
+    return { savedAt: res.savedAt, revision: res.revision, epoch: res.epoch ?? 0, upto: res.upto ?? 0 };
   } catch (err) {
     if (err instanceof ApiError && err.status === 409) {
       const cloud = (err.body?.cloud as CloudMeta | undefined) ?? (await getCloudMeta().catch((): CloudMeta => ({ exists: true })));
-      throw new CloudConflictError(cloud, err.message);
+      throw new CloudConflictError(cloud, err.message, err.code, err.body ?? {});
     }
     const message = err instanceof Error ? err.message : 'অনলাইনে রাখা যায়নি।';
     store.set(ERR_KEY, JSON.stringify({ at: new Date().toISOString(), message }));
@@ -481,7 +518,13 @@ export async function getCloudMeta(): Promise<CloudMeta> {
 export async function downloadCloudBackup(): Promise<{ text: string; meta: CloudMeta }> {
   const r = await apiFetch<{ encoding: 'gzip-base64' | 'plain'; payload: string } & CloudMeta>('/me/backup', { token: await token() });
   const text = r.encoding === 'gzip-base64' ? await gunzipBase64(r.payload) : r.payload;
-  return { text, meta: { exists: true, savedAt: r.savedAt, revision: r.revision ?? 0, entries: r.entries, dataAt: r.dataAt ?? null, shopName: r.shopName } };
+  return {
+    text,
+    meta: {
+      exists: true, savedAt: r.savedAt, revision: r.revision ?? 0, entries: r.entries, dataAt: r.dataAt ?? null, shopName: r.shopName,
+      epoch: r.epoch ?? 0, upto: r.upto ?? 0, seq: r.seq ?? 0,
+    },
+  };
 }
 
 /** Per-phone switch (on by default). */

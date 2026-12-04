@@ -50,23 +50,25 @@ const V3_SCHEMA: Record<string, string> = {
   ...V2_SCHEMA,
   syncQueue: 'id, entityType, entityId, operation, syncStatus, queuedAt, status, opId',
 };
+/** v4 (EFFICIENT_SYNC_PLAN 2গ): rows not yet online (`pendingRows`), a new empty table. Nothing removed. */
+const V4_SCHEMA: Record<string, string> = { ...V3_SCHEMA, pendingRows: 'key' };
 
 describe('schema lock (any change must be a deliberate, additive migration)', () => {
-  it('database name is unchanged; version is 3 (AP-3 appMeta, AP-4 outbox v2)', async () => {
+  it('database name is unchanged; version is 4 (AP-3 appMeta, AP-4 outbox v2, 2গ pendingRows)', async () => {
     const app = await bootApp();
     expect(app.dbModule.JOMARKHATA_DB_NAME).toBe('jomarkhata_db');
-    expect(app.dbModule.JOMARKHATA_DB_VERSION).toBe(3);
+    expect(app.dbModule.JOMARKHATA_DB_VERSION).toBe(4);
     await app.db.open();
-    expect(app.db.verno).toBe(3);
+    expect(app.db.verno).toBe(4);
   });
 
-  it('tables, primary keys and indexes = v1 schema + appMeta + outbox indexes (nothing removed)', async () => {
+  it('tables, primary keys and indexes = v1 schema + appMeta + outbox indexes + pendingRows (nothing removed)', async () => {
     const app = await bootApp();
     await app.db.open();
     const actual = Object.fromEntries(
       app.db.tables.map((t) => [t.name, [t.schema.primKey.src, ...t.schema.indexes.map((i) => i.src)].join(', ')])
     );
-    expect(actual).toEqual(V3_SCHEMA);
+    expect(actual).toEqual(V4_SCHEMA);
   });
 });
 
@@ -134,13 +136,13 @@ describe('existing installs: data written by an older build of the app', () => {
 
     // 2. The current app opens the same storage.
     const app = await bootApp(factory);
-    const start = await app.service.bootstrap(); // upgrades v1 -> v3 on open
-    expect(app.db.verno).toBe(3);
+    const start = await app.service.bootstrap(); // upgrades v1 -> v4 on open
+    expect(app.db.verno).toBe(4);
     expect(start.phase).toBe('legacy_choice'); // D15: the owner decides; nothing changed yet
     expect(start.snapshot?.businessProfile.shopName).toBe('পুরোনো দোকান');
     for (const t of app.db.tables) {
       const rows = await t.toArray();
-      if (t.name === 'appMeta') expect(rows).toEqual([]);
+      if (t.name === 'appMeta' || t.name === 'pendingRows') expect(rows).toEqual([]);
       else if (t.name === 'syncQueue') rows.forEach((r, i) => expect(r).toMatchObject(legacyDump.syncQueue[i] as object));
       else expect(rows, t.name).toEqual(legacyDump[t.name]);
     }
@@ -193,7 +195,7 @@ describe('outbox v2 upgrade (AP-4, shipped as Dexie v3)', () => {
     // 2. The current app opens it.
     const app = await bootApp(factory);
     await app.db.open();
-    expect(app.db.verno).toBe(3);
+    expect(app.db.verno).toBe(4);
     const items = (await app.db.syncQueue.toArray()).sort((x, y) => x.id.localeCompare(y.id));
     expect(items).toHaveLength(2);
     items.forEach((item, i) => {
