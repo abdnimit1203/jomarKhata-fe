@@ -68,3 +68,15 @@ describe('auto pull vs. a new entry during the download', () => {
     expect(snap.sales.some((s) => s.items[0].name === 'চা')).toBe(false);
   });
 });
+
+describe('online copy size (EFFICIENT_SYNC_PLAN step 1)', () => {
+  it('the online copy carries no outbox; the file backup still does', async () => {
+    const { phone } = await setup();
+    await phone.service.createSale(quickSale('চা'));
+    const cloud = JSON.parse(await phone.service.buildCloudBackupJson());
+    expect(cloud.data.syncQueue).toEqual([]);
+    expect(cloud.data.sales).toHaveLength(1);
+    const file = JSON.parse(await phone.service.exportBackupJson());
+    expect(file.data.syncQueue.length).toBeGreaterThan(0);
+  });
+});

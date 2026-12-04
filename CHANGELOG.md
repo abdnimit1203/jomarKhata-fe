@@ -2,6 +2,11 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Lighter online copy, step 1 (`../docs/plans/EFFICIENT_SYNC_PLAN.md`), 2026-12-04
+- The online copy no longer carries the outbox (`syncQueue`): measured 04/12 it was ~55% of every upload (390 of 700 KB gzip per 1,000 entries) and is never sent anywhere (`buildCloudBackupJson`). File backups still include it.
+- Auto uploads at least 20 minutes apart (was 5, `AUTO_GAP_MS`). Closing the app and the "অনলাইনে রাখুন" / "এখন রাখুন" buttons still send at once.
+- Test: `tests/pull-race.test.ts` (+1).
+
 ### One khata on every device: PC + phone entries are joined by themselves (ADR 0001), 2026-12-04
 Owner: "users only know one khata; nothing may be lost; never ask". Replaces the "কোন খাতা রাখবেন?" choice of FE-1 step ka for the same account.
 - **`lib/khataMerge.ts` (`mergeKhata`, pure):** joins two copies record by record. Union by id (nothing is hard-deleted); a clash on the same record → void wins, then higher `revision`, then later `updatedAt`, then the online copy; linked money/due/stock rows follow their sale/purchase/expense/due's winner (never half of each side); due running balances, party balances and stock are recomputed; duplicate invoice/bill numbers get the next free number.

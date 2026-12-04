@@ -7,7 +7,7 @@
  *
  * Less traffic (owner, 2026-12-02):
  * - nothing is uploaded when the khata is the same as the last online copy (`saveOnlineIfChanged`);
- * - auto uploads keep AUTO_GAP_MS apart, so 20 quick entries make one or two uploads, not twenty;
+ * - auto uploads keep AUTO_GAP_MS (20 min) apart, so a busy hour makes about three uploads, not twenty;
  * - when the app goes to the background (closed / switched away) a pending change is saved at once;
  * - entries that have waited a day without going online show a small "এখন রাখুন" bar.
  *

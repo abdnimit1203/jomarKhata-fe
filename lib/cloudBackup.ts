@@ -78,7 +78,11 @@ function markInSyncNow() {
 }
 
 /** Auto uploads at least this far apart. */
-export const AUTO_GAP_MS = 5 * 60_000;
+/**
+ * Auto uploads at least this far apart (EFFICIENT_SYNC_PLAN step 1, 04/12: 5 → 20 min). Closing the
+ * app or tapping "অনলাইনে রাখুন" / "এখন রাখুন" still sends at once.
+ */
+export const AUTO_GAP_MS = 20 * 60_000;
 /** Show "not online yet" when new entries have waited this long. */
 export const CLOUD_REMINDER_MS = 24 * 60 * 60_000;
 

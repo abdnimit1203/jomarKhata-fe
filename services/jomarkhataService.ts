@@ -563,9 +563,15 @@ export const jomarkhataService = {
     return file;
   },
 
-  /** Same file for the cloud copy; does not touch appMeta (so it never triggers another refresh). */
+  /**
+   * Same file for the cloud copy; does not touch appMeta (so it never triggers another refresh).
+   * Without the outbox (`syncQueue`, plan 2ক / EFFICIENT_SYNC_PLAN step 1): it is never sent anywhere
+   * and was more than half of every upload (measured 04/12: 390 of 700 KB gzip per 1,000 entries).
+   */
   async buildCloudBackupJson(): Promise<string> {
-    return buildBackupFile(await this.readBackupData(), JOMARKHATA_DB_VERSION);
+    const data = await this.readBackupData();
+    data.syncQueue = [];
+    return buildBackupFile(data, JOMARKHATA_DB_VERSION);
   },
 
   /** Outbox overview for the সিঙ্ক অবস্থা screen (read-only). */
