@@ -23,7 +23,9 @@ const data = {
 async function load() {
   vi.resetModules();
   vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.test');
-  return import('@/lib/cloudBackup');
+  const cb = await import('@/lib/cloudBackup');
+  cb.setCloudAccount('JK-1'); // signed in (the base belongs to an account, FE-1 Q5)
+  return cb;
 }
 
 beforeEach(() => {

@@ -22,7 +22,7 @@ describe('locked without a session', () => {
     expect(shell).toContain('if (!authReady && authProvider.available) return');
   });
   it('logout clears the session AND the guest choice', () => {
-    expect(ctx).toMatch(/signOut = useCallback\(async \(\) => \{[\s\S]{0,200}saveSession\(null\);\s*await jomarkhataService\.setGuestMode\(false\);/);
+    expect(ctx).toMatch(/signOut = useCallback\(async \(\) => \{[\s\S]{0,200}saveSession\(null\);\s*setCloudAccount\(null\);\s*await jomarkhataService\.setGuestMode\(false\);/);
   });
   it('the welcome screen offers no guest mode (owner, 29/11/2026: login required)', () => {
     expect(read('components/onboarding/WelcomeScreen.tsx')).not.toMatch(/onGuest|chooseGuest/);

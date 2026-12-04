@@ -28,7 +28,9 @@ const B = 'b'.repeat(64); // khata after pulling the PC's copy (shop name B)
 async function load() {
   vi.resetModules();
   vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.test');
-  return import('@/lib/cloudBackup');
+  const cb = await import('@/lib/cloudBackup');
+  cb.setCloudAccount('JK-1'); // signed in (the base belongs to an account, FE-1 Q5)
+  return cb;
 }
 
 /** Fake backend: meta says revision `rev`; the full copy is the PC's khata. */
@@ -141,7 +143,7 @@ describe('wiring', () => {
   });
   it('the pull keeps the screen and the restore safety copy (service restoreBackup)', () => {
     const ctx = read('context/JomarkhataContext.tsx');
-    expect(ctx).toMatch(/applyNewerCloudCopy: async \(text: string\) => \{\s*const snap = await svc\.restoreBackup\(text\);/);
+    expect(ctx).toMatch(/applyNewerCloudCopy: async \(text: string, message\?: string\) => \{\s*const snap = await svc\.restoreBackup\(text\);/);
     const block = /applyNewerCloudCopy: async[\s\S]*?\n {6}\},/.exec(ctx)![0];
     expect(block).not.toMatch(/setActiveRoute/);
   });

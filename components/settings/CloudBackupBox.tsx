@@ -5,10 +5,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Cloud, CloudUpload } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { useOnline } from '@/hooks/use-online';
-import { CloudConflictError, cloudAutoEnabled, cloudBase, getCloudMeta, resolveAutoConflict, lastCloudError, saveOnline, setCloudAuto, type CloudMeta } from '@/lib/cloudBackup';
+import { CLOUD_BASE_EVENT, cloudAutoEnabled, cloudBase, conflictAction, getCloudMeta, lastCloudBackupAt, lastCloudError, saveOnlineSafely, setCloudAuto, type CloudMeta, type ConflictReason } from '@/lib/cloudBackup';
 import { formatBanglaDateTime } from '@/lib/format';
 import { khataStats } from '@/lib/khataStats';
-import { KhataCompare } from '@/components/settings/KhataCompare';
+import { CloudChoice } from '@/components/settings/CloudChoice';
 
 export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
   const { auth, mode, data, actions, showToast } = useJomarkhata();
@@ -18,12 +18,23 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
   const [checked, setChecked] = useState(false);
   const [auto, setAuto] = useState(() => (typeof window === 'undefined' ? true : cloudAutoEnabled()));
   const [busy, setBusy] = useState(false);
-  const [conflict, setConflict] = useState<CloudMeta | null>(null);
+  // same rule as the auto save and logout (FE-1 step ka): the online copy isn't the one this phone
+  // last matched → ask "কোন খাতা রাখবেন?" (never a one-tap overwrite)
+  const [conflict, setConflict] = useState<{ cloud: CloudMeta; reason: ConflictReason } | null>(null);
   const [failed, setFailed] = useState(() => (typeof window === 'undefined' ? null : lastCloudError()));
   const entriesRef = useRef(0);
   useEffect(() => {
     entriesRef.current = data ? khataStats(data).entries : 0;
   }, [data]);
+
+  useEffect(() => {
+    const done = () => {
+      setConflict(null);
+      setSavedAt(lastCloudBackupAt());
+    };
+    window.addEventListener(CLOUD_BASE_EVENT, done);
+    return () => window.removeEventListener(CLOUD_BASE_EVENT, done);
+  }, []);
 
   useEffect(() => {
     if (!signedIn || !online) return;
@@ -33,10 +44,12 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
         if (!alive) return;
         setSavedAt(m.exists ? (m.savedAt ?? null) : null);
         setChecked(true);
-        // The online khata is bigger than this phone's and not the one this phone last saw: show the
-        // choice right away (the auto save stopped so it would not be wiped).
-        if (m.exists && typeof m.revision === 'number' && m.revision !== cloudBase() &&
-            resolveAutoConflict(m, cloudBase(), entriesRef.current).kind === 'keep_online') setConflict(m);
+        // The online copy is not the one this phone last matched and the rule says ask: show the
+        // choice right away (the auto save has stopped too).
+        if (m.exists && typeof m.revision === 'number' && m.revision !== cloudBase()) {
+          const action = conflictAction(m, entriesRef.current);
+          if (action.kind === 'ask') setConflict({ cloud: m, reason: action.reason });
+        }
       })
       .catch(() => alive && setChecked(true));
     return () => {
@@ -62,19 +75,20 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
     );
   }
 
-  const now = async (force = false) => {
+  const now = async () => {
     setBusy(true);
     try {
-      setSavedAt(await saveOnline(() => actions.buildCloudBackupJson(), data, { force }));
-      setConflict(null);
-      setFailed(null);
-      showToast('খাতা অনলাইনে রাখা হয়েছে।');
-    } catch (e) {
-      if (e instanceof CloudConflictError) setConflict(e.cloud);
+      const r = await saveOnlineSafely(() => actions.buildCloudBackupJson(), data);
+      if (r.result === 'ask') setConflict({ cloud: r.cloud, reason: r.reason });
       else {
-        setFailed(lastCloudError());
-        showToast(e instanceof Error ? e.message : 'অনলাইনে রাখা যায়নি।', 'error');
+        setSavedAt(lastCloudBackupAt());
+        setConflict(null);
+        setFailed(null);
+        showToast('খাতা অনলাইনে রাখা হয়েছে।');
       }
+    } catch (e) {
+      setFailed(lastCloudError());
+      showToast(e instanceof Error ? e.message : 'অনলাইনে রাখা যায়নি।', 'error');
     } finally {
       setBusy(false);
     }
@@ -106,25 +120,8 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
         </p>
       )}
       {conflict && (
-        <div className="space-y-2 rounded-xl bg-warning-soft p-3">
-          <p className="text-sm font-bold text-warning-ink">অনলাইনে অন্য ফোন থেকে রাখা নতুন খাতা আছে। কোনটা রাখবেন?</p>
-          <KhataCompare
-            phone={khataStats(data)}
-            other={{ entries: conflict.entries, dataAt: conflict.dataAt ?? conflict.savedAt }}
-            otherLabel="অনলাইনে"
-            warning="এই ফোনের খাতায় পরের এন্ট্রি আছে।"
-          />
-          <p className="text-xs text-warning-ink">
-            অনলাইনের খাতা রাখতে: নিচে “ব্যাকআপ ফিরিয়ে আনুন” → “অনলাইন থেকে আনুন”। এই ফোনের খাতা রাখতে নিচের লাল বাটন — অনলাইনের আগের কপিটা একটা পুরোনো কপি হিসেবে থেকে যাবে।
-          </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => now(true)}
-            className="h-10 w-full rounded-xl bg-danger text-sm font-bold text-white disabled:opacity-50"
-          >
-            এই ফোনের খাতা দিয়ে অনলাইনের খাতা বদলে দিন
-          </button>
+        <div className="rounded-xl bg-warning-soft p-3">
+          <CloudChoice cloud={conflict.cloud} reason={conflict.reason} />
         </div>
       )}
       <label className="flex items-center gap-2 text-xs text-ink-muted">

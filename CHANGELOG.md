@@ -2,6 +2,14 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Online copy safety — FE-1 step ka (two phones, other accounts), 2026-12-04
+Decisions: `../docs/plans/FE1_ONLINE_COPY_DECISIONS.md` (Q1, Q2, Q5, Q7–Q9). Replaces the 03/12 "this phone force-saves + one-phone note" rule.
+- **A real second phone never gets overwritten by itself any more.** When this phone had matched the online copy and the online copy changed since, auto saving stops and asks "কোন খাতা রাখবেন?". Only a phone that lost its online mark (base null) AND has at least as many entries goes online quietly; a bigger online khata is never wiped (`resolveAutoConflict` / `conflictAction` / `saveOnlineSafely` in `lib/cloudBackup.ts`).
+- **The choice sits in the bottom bar** (`components/settings/CloudChoice.tsx`, also in Settings → ব্যাকআপ): "⚠️ অন্য একটা ফোনেও এই খাতায় লেখা হয়েছে।", both khatas' entry count and last time, [এই ফোনের খাতা রাখুন] / [অনলাইনের খাতা আনুন], each with a yes/no. ✕ hides it until the app is opened again. Writing entries is never blocked.
+- **Logout without choosing** is allowed after the note "এই ফোনের নতুন হিসাব অনলাইনে রাখা হয়নি, খাতা ফোনেই থাকবে।".
+- **Per account:** the online mark belongs to one account (`setCloudAccount`, `jk_cloud_account`). Signing in to another account on the same phone counts as "not matched yet"; that phone's khata never overwrites the other account's online copy without asking.
+- Tests: `tests/online-copy-safety.test.ts` (17: A/B offline phones, account switch, base null both ways, old phones) with a fake server following the backend rule; `tests/one-phone-warning.test.ts` removed (rule replaced). Backend unchanged.
+
 ### Shop setup: owner's name required, "change later" note, 2026-12-04
 - Opening a khata now needs **দোকানের নাম, মালিকের নাম and মোবাইল নম্বর** (all marked *). Mobile was already required; the owner's name is new (screen + service `createShop`). Existing shops are not affected; Settings keeps the owner's name optional.
 - A blue note under the details: "এই তথ্যগুলো পরে যেকোনো সময় বদলাতে পারবেন: সেটিংস → দোকানের তথ্য।"

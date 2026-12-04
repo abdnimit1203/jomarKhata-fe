@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { SheetGuardContext } from '@/lib/sheet-guard';
 import { toFriendlyError } from '@/lib/errors';
 import { guardActions, writes } from '@/lib/actions';
-import { setCloudBase } from '@/lib/cloudBackup';
+import { setCloudAccount, setCloudBase } from '@/lib/cloudBackup';
 import { timed } from '@/lib/perf';
 import { decideAccess, type AccessDecision, type CachedSubscription } from '@/lib/access-policy';
 import { authFromSession, LOCAL_AUTH, type AuthState } from '@/lib/auth';
@@ -188,7 +188,8 @@ interface JomarkhataContextValue {
     inspectBackup: (text: string, password?: string) => Promise<BackupPreview>;
     restoreBackup: (text: string, password?: string) => Promise<void>;
     /** Auto pull (multi-device step 1): newer online copy replaces this khata. Stays on the same screen. */
-    applyNewerCloudCopy: (text: string) => Promise<void>;
+    /** Replace this phone's khata with an online copy (safety copy kept). `message` overrides the toast. */
+    applyNewerCloudCopy: (text: string, message?: string) => Promise<void>;
     clearKhata: () => Promise<void>;
     getLastBackupAt: () => Promise<string | null>;
     getSyncStatus: () => Promise<{ counts: Record<string, number>; items: SyncQueueItem[] }>;
@@ -262,7 +263,11 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
       ]);
       if (!alive) return;
       setGuestModeState(guest);
-      if (cached) setAuth(authFromSession(cached));
+      // the online copy's base belongs to one account (FE-1 Q5): tell it who is signed in
+      if (cached) {
+        setCloudAccount(cached.accountId || cached.email, 'restored');
+        setAuth(authFromSession(cached));
+      }
       setAuthReady(true);
       if (!cached) return;
       const fresh = await refreshSession();
@@ -284,11 +289,13 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
   const completeSignIn = useCallback(async (state: AuthState) => {
     if (state.status !== 'authenticated') return;
     await jomarkhataService.saveSession(state.user);
+    setCloudAccount(state.user.accountId || state.user.email, 'signin');
     setAuth(state);
   }, []);
   const signOut = useCallback(async () => {
     await authProvider.signOut().catch(() => {});
     await jomarkhataService.saveSession(null);
+    setCloudAccount(null);
     await jomarkhataService.setGuestMode(false);
     setGuestModeState(false);
     setAuth(LOCAL_AUTH);
@@ -603,10 +610,10 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
         showToast(`ব্যাকআপ থেকে “${snap.businessProfile.shopName}”-এর খাতা ফিরিয়ে আনা হয়েছে।`);
       }),
       // Not `writes()`: receiving a newer copy from another device must work even when read-only.
-      applyNewerCloudCopy: async (text: string) => {
+      applyNewerCloudCopy: async (text: string, message?: string) => {
         const snap = await svc.restoreBackup(text);
         applyStartup({ phase: 'ready', mode: 'real', snapshot: snap });
-        showToast('অন্য ডিভাইসে করা নতুন হিসাব এই ফোনে আনা হয়েছে।', 'info');
+        showToast(message ?? 'অন্য ডিভাইসে করা নতুন হিসাব এই ফোনে আনা হয়েছে।', 'info');
       },
       clearKhata: writes(async () => {
         const snap = await svc.clearKhata();

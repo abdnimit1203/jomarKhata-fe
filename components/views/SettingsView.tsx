@@ -39,8 +39,7 @@ import { openBugReport } from "@/components/support/BugReport";
 import { useJomarkhata } from "@/context/JomarkhataContext";
 import { NumericInput } from "@/components/ui/NumericInput";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { CloudConflictError, cloudBase, resolveAutoConflict, saveOnline } from "@/lib/cloudBackup";
-import { khataStats } from "@/lib/khataStats";
+import { saveOnlineSafely } from "@/lib/cloudBackup";
 import { formatBanglaNumber, parseNumericInput } from "@/lib/format";
 import type { BusinessProfile } from "@/types/domain";
 import { PhoneInput } from "@/components/ui/PhoneInput";
@@ -243,21 +242,19 @@ export function SettingsView() {
     if (mode !== "real" || !data) return finishLogout();
     setLogoutBusy(true);
     try {
-      try {
-        await saveOnline(() => actions.buildCloudBackupJson(), data);
-      } catch (err) {
-        // same rule as the auto save (owner, 2026-12-03): this phone's khata goes online unless the
-        // online one is bigger (then it is never wiped and logout stops with the message below)
-        if (!(err instanceof CloudConflictError) || resolveAutoConflict(err.cloud, cloudBase(), khataStats(data).entries).kind === "keep_online") throw err;
-        await saveOnline(() => actions.buildCloudBackupJson(), data, { force: true });
+      // same rule as the auto save (FE-1 step ka): never forced over another phone / account. When the
+      // owner still has to choose, logout is allowed with a note (Q9).
+      const r = await saveOnlineSafely(() => actions.buildCloudBackupJson(), data);
+      if (r.result === "ask") {
+        setConfirmLogout(false);
+        setLogoutFailed("এই ফোনের নতুন হিসাব অনলাইনে রাখা হয়নি, খাতা ফোনেই থাকবে।");
+        return;
       }
       await finishLogout();
     } catch (err) {
       setConfirmLogout(false);
       setLogoutFailed(
-        err instanceof CloudConflictError
-          ? "অনলাইনে এই ফোনের চেয়ে বেশি হিসাব আছে, তাই এই ফোনের খাতা দিয়ে সেটা মুছে দেওয়া হয়নি। সেটিংস → ব্যাকআপ থেকে কোনটা রাখবেন বাছুন।"
-          : `খাতা অনলাইনে রাখা যায়নি (${err instanceof Error ? err.message : "জানা নেই"}).`,
+        `খাতা অনলাইনে রাখা যায়নি (${err instanceof Error ? err.message : "জানা নেই"}). এই ফোনে খাতা থেকে যাবে, কিন্তু অন্য ফোনে পাবেন না।`,
       );
     } finally {
       setLogoutBusy(false);
@@ -451,8 +448,8 @@ export function SettingsView() {
       />
       <ConfirmDialog
         open={!!logoutFailed}
-        title="খাতা অনলাইনে রাখা যায়নি"
-        description={`${logoutFailed ?? ""} এই ফোনে খাতা থেকে যাবে, কিন্তু অন্য ফোনে পাবেন না। তবু লগআউট করবেন?`}
+        title="খাতা অনলাইনে রাখা হয়নি"
+        description={`${logoutFailed ?? ""} তবু লগআউট করবেন?`}
         confirmLabel="তবু লগআউট"
         onCancel={() => setLogoutFailed(null)}
         onConfirm={finishLogout}

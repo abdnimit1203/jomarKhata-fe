@@ -16,6 +16,13 @@
  * Less traffic (owner, 2026-12-02): the auto runner uses `saveOnlineIfChanged`. The backup file's
  * checksum is the same for the same khata, so opening the app without new entries uploads nothing.
  * Auto uploads also keep at least AUTO_GAP_MS apart (except when the app is being closed).
+ *
+ * FE-1 step ka (owner, 2026-12-04, docs/plans/FE1_ONLINE_COPY_DECISIONS.md):
+ * - a real second phone (the online copy moved on since this phone last matched it) → stop and ask
+ *   "কোন খাতা রাখবেন?"; never force (the 03/12 overwrite + warn rule is gone);
+ * - the base/sig belong to ONE account (`jk_cloud_account`). Signed in to another account → this
+ *   phone counts as "not matched yet", and its khata never overwrites that account's online copy
+ *   without asking.
  */
 import { ApiError, apiFetch } from './api';
 import { khataStats } from './khataStats';
@@ -48,6 +55,12 @@ const BASE_KEY = 'jk_cloud_base';
 const ERR_KEY = 'jk_cloud_error';
 /** `<revision>:<checksum>` of the khata this phone last put online. */
 const SIG_KEY = 'jk_cloud_sig';
+/**
+ * Account (AuthUser.accountId) that BASE/SIG belong to: whose online copy this phone's khata last
+ * matched. LEGACY_ACCOUNT = synced before this key existed and the owner is not known for sure.
+ */
+const ACCOUNT_KEY = 'jk_cloud_account';
+const LEGACY_ACCOUNT = '?';
 /** This phone's clock when the last upload finished (for the gap between auto uploads). */
 const LOCAL_AT_KEY = 'jk_cloud_local_at';
 /**
@@ -84,14 +97,48 @@ const store = {
   },
 };
 
-/** Cloud revision this phone's khata is based on (null = never saved / restored from the cloud). */
+/** The signed-in account (null = signed out). Set by the app context on sign-in / sign-out. */
+let account: string | null = null;
+
+/**
+ * Tell the online copy which account is signed in. `how`:
+ * - 'restored': the app opened with a saved session (same owner as before the update). Phones that
+ *   synced before `jk_cloud_account` existed adopt their base for this account.
+ * - 'signin': a fresh sign-in. An old base of unknown owner is NOT adopted (it could be another
+ *   account's khata): the first online save asks instead of overwriting.
+ */
+export function setCloudAccount(id: string | null, how: 'restored' | 'signin' = 'restored') {
+  account = id || null;
+  if (account && store.get(BASE_KEY) !== null && store.get(ACCOUNT_KEY) === null) {
+    store.set(ACCOUNT_KEY, how === 'restored' ? account : LEGACY_ACCOUNT);
+  }
+}
+
+/** This phone's khata last matched ANOTHER account's online copy (or an unknown one). */
+export function khataFromOtherAccount(): boolean {
+  const owner = store.get(ACCOUNT_KEY);
+  return !!account && owner !== null && owner !== account;
+}
+
+/**
+ * Cloud revision this phone's khata is based on, for the signed-in account (null = never saved /
+ * restored from this account's online copy).
+ */
 export function cloudBase(): number | null {
+  if (!account || store.get(ACCOUNT_KEY) !== account) return null;
   const v = store.get(BASE_KEY);
   return v === null || v === '' ? null : Number(v);
 }
 /** After restoring a cloud copy: its revision. After a file restore / clearing the khata: null. */
 export function setCloudBase(revision: number | null) {
-  store.set(BASE_KEY, revision === null ? null : String(revision));
+  if (revision === null || !account) {
+    store.set(BASE_KEY, null);
+    store.set(SIG_KEY, null);
+    store.set(ACCOUNT_KEY, null);
+  } else {
+    store.set(BASE_KEY, String(revision));
+    store.set(ACCOUNT_KEY, account);
+  }
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') window.dispatchEvent(new Event(CLOUD_BASE_EVENT));
 }
 /** Fired whenever this phone's cloud base changes (restore, save, forced save). */
@@ -176,20 +223,55 @@ export function markInSync(revision: number, json: string) {
 }
 
 /**
- * Auto save was refused (409: the online copy isn't the one this phone last saw). Owner, 2026-12-03:
- * one phone at a time; don't block, don't ask — this phone's khata goes online, plus a short warning.
- * - `overwrite`: save this phone's khata anyway (the server keeps the replaced one as `previous`).
- *   `warn` = the online copy really came from another phone (this phone had synced before and the
- *   online copy moved on). A phone that never synced here (base null: fresh login, storage wiped,
- *   file restore) is the same owner's own older copy, so no "another phone" warning.
- * - `keep_online`: the online khata has MORE entries than this phone (e.g. a new phone that started
- *   empty) → never wipe it automatically; the owner decides in settings.
+ * An online save was refused (409: the online copy isn't the one this phone last matched).
+ * FE-1 step ka (owner, 2026-12-04):
+ * - `overwrite`: only when this phone lost its online mark (base null: storage wiped, file restore,
+ *   new khata) AND has at least as many entries as the online copy. That is the same owner's own
+ *   older copy, so this phone's khata goes online quietly (Q2).
+ * - `ask` (save stops, the owner chooses "কোন খাতা রাখবেন?"):
+ *   - `other_phone`: this phone had matched the online copy and it moved on → a real second phone (Q1);
+ *   - `other_account`: this phone's khata belongs to another account (Q5);
+ *   - `online_bigger`: base null but the online khata has MORE entries → never wiped (Q2).
  */
-export type ConflictAction = { kind: 'overwrite'; warn: boolean } | { kind: 'keep_online' };
+export type ConflictReason = 'other_phone' | 'other_account' | 'online_bigger';
+export type ConflictAction = { kind: 'overwrite' } | { kind: 'ask'; reason: ConflictReason };
 
-export function resolveAutoConflict(cloud: CloudMeta, base: number | null, phoneEntries: number): ConflictAction {
-  if (typeof cloud.entries === 'number' && cloud.entries > phoneEntries) return { kind: 'keep_online' };
-  return { kind: 'overwrite', warn: base !== null };
+export function resolveAutoConflict(
+  cloud: CloudMeta,
+  base: number | null,
+  phoneEntries: number,
+  otherAccount = false,
+): ConflictAction {
+  if (otherAccount) return { kind: 'ask', reason: 'other_account' };
+  if (base !== null) return { kind: 'ask', reason: 'other_phone' };
+  if (typeof cloud.entries === 'number' && cloud.entries > phoneEntries) return { kind: 'ask', reason: 'online_bigger' };
+  return { kind: 'overwrite' };
+}
+
+/** resolveAutoConflict with this phone's own state (base + account). Used by runner, logout and settings. */
+export function conflictAction(cloud: CloudMeta, phoneEntries: number): ConflictAction {
+  return resolveAutoConflict(cloud, cloudBase(), phoneEntries, khataFromOtherAccount());
+}
+
+/**
+ * Save this phone's khata; when refused, follow the rule above: overwrite quietly (Q2) or return
+ * the question for the owner. Nothing is ever forced over a real second phone or another account.
+ */
+export async function saveOnlineSafely(
+  buildJson: () => Promise<string>,
+  data: AppDataSnapshot,
+  opts: { onlyIfChanged?: boolean } = {},
+): Promise<{ result: 'saved' | 'same' } | { result: 'ask'; cloud: CloudMeta; reason: ConflictReason }> {
+  try {
+    const saved = opts.onlyIfChanged ? await saveOnlineIfChanged(buildJson, data) : await saveOnline(buildJson, data);
+    return { result: saved === null ? 'same' : 'saved' };
+  } catch (err) {
+    if (!(err instanceof CloudConflictError)) throw err;
+    const action = conflictAction(err.cloud, khataStats(data).entries);
+    if (action.kind === 'ask') return { result: 'ask', cloud: err.cloud, reason: action.reason };
+    await saveOnline(buildJson, data, { force: true });
+    return { result: 'saved' };
+  }
 }
 
 export type PullDecision = 'pull' | 'none' | 'both_changed';
