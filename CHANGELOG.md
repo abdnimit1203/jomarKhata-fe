@@ -2,6 +2,11 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Weekly reminder: keep a copy in WhatsApp / Drive (`../docs/plans/EFFICIENT_SYNC_PLAN.md` step 4), 2026-12-05
+- The home-screen bar now says "খাতার কপি WhatsApp বা Drive-এ রাখুন" (no "ব্যাকআপ"). Its "রাখুন" button opens the phone's share sheet with the khata file (WhatsApp, Drive …); on a PC it downloads the file. Closing the share sheet does nothing.
+- ✕ ("এখন না") hides it for 7 days. Signed in: "বাড়তি নিরাপত্তা, সপ্তাহে একবার।"; not signed in: "লগইন নেই: ফোন হারালে হিসাবও হারাবে।"
+- Tests: `tests/copy-reminder.test.ts` (5).
+
 ### "আগের হিসাব": bring back an earlier khata (FE-1 Q15, `../docs/plans/EFFICIENT_SYNC_PLAN.md` step 3), 2026-12-04
 - **Settings → ব্যাকআপ ও নিরাপত্তা → "আগের হিসাব"** (signed in): a plain list of earlier copies (date · kind · entries). Tap one → it is shown next to this phone's khata → "হ্যাঁ, এটা আনুন" / "না". Yes: this phone's unsent entries go up first, then the copy replaces the khata here (a safety copy stays on the phone) and on every device. The khata it replaced appears in the same list, so a wrong choice can be undone.
 - **Admin → user page → "আগের হিসাব"**: the same list with "ফেরত দিন" (asks first; Telegram alert). The user's devices take it on their next round.

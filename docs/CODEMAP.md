@@ -30,6 +30,9 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
   - `ready`
 - **Demo:** `enterDemo` / `exitDemo`; `resetDemoData` works only in demo mode.
 
+## Weekly "keep a copy" bar (efficient sync step 4, 05/12)
+- Home screen `components/support/CopyReminder.tsx` (replaces the S8 download-only bar): "খাতার কপি WhatsApp বা Drive-এ রাখুন" when there are entries and no file copy for 7 days (`showCopyReminder`, `lib/backup-reminder.ts`; date = `appMeta.lastBackupAt`). "রাখুন" → `exportBackupJson` → `shareOrDownload` (`lib/shareFile.ts`: Web Share with the file, else download; closing the sheet = cancelled). ✕ "এখন না" hides it 7 days (`jk_copy_reminder_snooze`). Extra safety only. Tests: `tests/copy-reminder.test.ts`.
+
 ## "আগের হিসাব" — earlier copies (FE-1 Q15, efficient sync step 3, 04/12)
 - **BE keeps them** (`routes/copies.ts`, `KhataCopy`): the online copy of an earlier Dhaka day (`day`, when a new day's first full copy arrives), the khata just before every reset (`reset`, with its pieces) and before an admin bring-back (`admin`). Newest 7; the old single `previous` moved in.
 - **Settings → `components/settings/EarlierCopies.tsx`** (inside `BackupSection`, signed in only): list (date · reason · entries) → tap → `KhataCompare` → হ্যাঁ / না. Yes = `syncOnline()` first (unsent entries up, so the replaced khata is kept whole = undo), `applyNewerCloudCopy(text)` (safety copy), `khataWasReset()`, background round (reset epoch → every device). No "ব্যাকআপ"/"অনলাইন" words (tested).
