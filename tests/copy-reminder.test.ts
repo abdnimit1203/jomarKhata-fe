@@ -72,3 +72,17 @@ describe('the bar on the home screen', () => {
     expect(dash).not.toContain('এখনই ব্যাকআপ নিন');
   });
 });
+
+describe('home: send new entries now (owner 05/12)', () => {
+  it('a bar with the unsent count and "অনলাইনে রাখুন"; the runner does the round (one at a time)', () => {
+    const bar = read('components/support/SyncNowBar.tsx');
+    expect(bar).toContain('নতুন হিসাব অনলাইনে যায়নি');
+    expect(bar).toContain('অনলাইনে রাখুন');
+    expect(bar).toMatch(/pendingSyncCount/);
+    expect(bar).toMatch(/dispatchEvent\(new Event\(SYNC_NOW_EVENT\)\)/);
+    const runner = read('components/support/CloudBackupRunner.tsx');
+    expect(runner).toMatch(/addEventListener\(SYNC_NOW_EVENT/);
+    expect(runner).toMatch(/runRef\.current\(true\)/);
+    expect(read('components/views/DashboardView.tsx')).toMatch(/<SyncNowBar \/>/);
+  });
+});

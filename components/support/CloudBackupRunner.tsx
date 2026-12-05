@@ -34,6 +34,7 @@ import {
 } from '@/lib/cloudBackup';
 import { khataStats } from '@/lib/khataStats';
 import { CloudChoice } from '@/components/settings/CloudChoice';
+import { SYNC_DONE_EVENT, SYNC_NOW_EVENT } from './SyncNowBar';
 
 const DELAY_MS = 20_000;
 
@@ -148,6 +149,30 @@ export function CloudBackupRunner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn, mode, data, conflict]);
 
+  /** "এখন রাখুন" / home "অনলাইনে রাখুন": send now (no gap), bring others' entries in, say what happened. */
+  const syncNow = async () => {
+    setSaving(true);
+    dirty.current = true;
+    // a background check may be running: wait for it (up to ~10 s) instead of doing nothing
+    for (let i = 0; i < 20 && busy.current; i++) await new Promise((r) => window.setTimeout(r, 500));
+    const result = await runRef.current(true);
+    setSaving(false);
+    window.dispatchEvent(new Event(SYNC_DONE_EVENT));
+    if (result === 'saved') showToast('খাতা অনলাইনে রাখা হয়েছে ✓');
+    else if (result === 'same') showToast('সব হিসাব আগেই অনলাইনে আছে ✓');
+    else if (result === 'failed') showToast('অনলাইনে রাখা যায়নি। নেট দেখে আবার চাপুন।', 'error');
+    else if (result === 'skipped') showToast('একটু পরে আবার চাপুন।', 'info');
+  };
+  const syncNowRef = useRef(syncNow);
+  useEffect(() => {
+    syncNowRef.current = syncNow;
+  });
+  useEffect(() => {
+    const onAsk = () => void syncNowRef.current();
+    window.addEventListener(SYNC_NOW_EVENT, onAsk);
+    return () => window.removeEventListener(SYNC_NOW_EVENT, onAsk);
+  }, []);
+
   if (question) {
     if (hidden) return null;
     return (
@@ -167,25 +192,13 @@ export function CloudBackupRunner() {
 
   if (!signedIn || mode !== 'real' || !data || !cloudReminderDue(khataStats(data), lastInSyncAt())) return null;
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-  const save = async () => {
-    setSaving(true);
-    dirty.current = true;
-    // a background check may be running: wait for it (up to ~10 s) instead of doing nothing
-    for (let i = 0; i < 20 && busy.current; i++) await new Promise((r) => window.setTimeout(r, 500));
-    const result = await runRef.current(true);
-    setSaving(false);
-    if (result === 'saved') showToast('খাতা অনলাইনে রাখা হয়েছে ✓');
-    else if (result === 'same') showToast('সব হিসাব আগেই অনলাইনে আছে ✓');
-    else if (result === 'failed') showToast('অনলাইনে রাখা যায়নি। নেট দেখে আবার চাপুন।', 'error');
-    else if (result === 'skipped') showToast('একটু পরে আবার চাপুন।', 'info');
-  };
   return (
     <div role="status" className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-secondary p-3 shadow-card lg:bottom-6">
       <CloudUpload className="h-5 w-5 shrink-0 text-primary-ink" />
       <span className="flex-1 text-sm font-semibold text-primary-ink">নতুন হিসাব এখনো অনলাইনে রাখা হয়নি।</span>
       <button
         type="button"
-        onClick={save}
+        onClick={() => void syncNow()}
         disabled={saving || offline}
         className="h-9 shrink-0 rounded-xl bg-primary px-3 text-sm font-bold text-on-primary disabled:opacity-60"
       >

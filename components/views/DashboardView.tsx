@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { CopyReminder } from '@/components/support/CopyReminder';
+import { SyncNowBar } from '@/components/support/SyncNowBar';
 import { T } from '@/lib/terms';
 import { InstallCard } from '@/components/pwa/PwaPrompts';
 import { TutorialCard } from '@/components/support/TutorialVideos';
@@ -72,6 +73,7 @@ export function DashboardView() {
     <div className="mx-auto max-w-6xl pb-6 lg:grid lg:grid-cols-12 lg:gap-5">
       {/* LEFT (mobile: top-to-bottom order of S4 / plan 3.1) */}
       <div className="space-y-4 lg:col-span-7">
+        <SyncNowBar />
         <CopyReminder />
         {/* 1. Compact hero: cash in hand + পাওনা / দেনা (all-time balances) */}
         <section data-guide="hero" className="relative overflow-hidden rounded-3xl bg-primary-gradient p-4 text-on-primary shadow-hero lg:p-6">
