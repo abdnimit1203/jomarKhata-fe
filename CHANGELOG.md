@@ -2,6 +2,10 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Home: "অনলাইনে রাখুন" bar (owner), 2026-12-05
+- While this device has entries not online yet, a small bar on top of home: "N টা নতুন হিসাব অনলাইনে যায়নি" + "অনলাইনে রাখুন". The button sends at once (no 20-min gap) and brings the other devices' entries in. It hides by itself once an automatic round has sent them.
+- Tests: `tests/copy-reminder.test.ts` (+1).
+
 ### Weekly reminder: keep a copy in WhatsApp / Drive (`../docs/plans/EFFICIENT_SYNC_PLAN.md` step 4), 2026-12-05
 - The home-screen bar now says "খাতার কপি WhatsApp বা Drive-এ রাখুন" (no "ব্যাকআপ"). Its "রাখুন" button opens the phone's share sheet with the khata file (WhatsApp, Drive …); on a PC it downloads the file. Closing the share sheet does nothing.
 - ✕ ("এখন না") hides it for 7 days. Signed in: "বাড়তি নিরাপত্তা, সপ্তাহে একবার।"; not signed in: "লগইন নেই: ফোন হারালে হিসাবও হারাবে।"

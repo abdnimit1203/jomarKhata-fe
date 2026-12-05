@@ -32,6 +32,7 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
 
 ## Weekly "keep a copy" bar (efficient sync step 4, 05/12)
 - Home screen `components/support/CopyReminder.tsx` (replaces the S8 download-only bar): "খাতার কপি WhatsApp বা Drive-এ রাখুন" when there are entries and no file copy for 7 days (`showCopyReminder`, `lib/backup-reminder.ts`; date = `appMeta.lastBackupAt`). "রাখুন" → `exportBackupJson` → `shareOrDownload` (`lib/shareFile.ts`: Web Share with the file, else download; closing the sheet = cancelled). ✕ "এখন না" hides it 7 days (`jk_copy_reminder_snooze`). Extra safety only. Tests: `tests/copy-reminder.test.ts`.
+- Home top `components/support/SyncNowBar.tsx`: shown while `pendingSyncCount > 0` (signed in, real khata). "অনলাইনে রাখুন" fires `SYNC_NOW_EVENT`; `CloudBackupRunner` runs one urgent round (no gap, its busy guard) and fires `SYNC_DONE_EVENT`. Hides once rows are sent (count refreshes on `pendingRows` change).
 
 ## "আগের হিসাব" — earlier copies (FE-1 Q15, efficient sync step 3, 04/12)
 - **BE keeps them** (`routes/copies.ts`, `KhataCopy`): the online copy of an earlier Dhaka day (`day`, when a new day's first full copy arrives), the khata just before every reset (`reset`, with its pieces) and before an admin bring-back (`admin`). Newest 7; the old single `previous` moved in.
