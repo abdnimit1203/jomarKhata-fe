@@ -4,6 +4,7 @@
  * Admin panel frame: left sidebar (desktop) / slide-in menu (phone), content on the right.
  * One super-admin check for every page. Not signed in → /admin/login; not super admin → no access.
  */
+import { GRACE_DAYS } from '@/lib/access-policy';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
@@ -31,10 +32,26 @@ export function fmtDate(d: string | Date | null | undefined): string {
   return toBanglaDigits(`${p(x.getDate())}/${p(x.getMonth() + 1)}/${x.getFullYear()}`);
 }
 
+/**
+ * Owner 06/12/2026: after the end date the app still lets the shop write for GRACE_DAYS (7) more
+ * days (lib/access-policy.ts), then it is read-only. The admin sees which of the two it is, from the
+ * same number. `days` = grace days left (only for 'grace').
+ */
+export function graceState(sub: { status: string; expiresAt: string | Date }, now = Date.now()): { state: 'ok' | 'grace' | 'locked'; days: number } {
+  const end = new Date(sub.expiresAt).getTime();
+  if (sub.status !== 'expired' && end > now) return { state: 'ok', days: 0 };
+  const left = Math.ceil((end + GRACE_DAYS * 86_400_000 - now) / 86_400_000);
+  return left > 0 ? { state: 'grace', days: left } : { state: 'locked', days: 0 };
+}
+
+/** The pill status for a subscription: 'grace' while the shop can still write after the end date. */
+export const subPillStatus = (sub: { status: string; expiresAt: string | Date }, now = Date.now()) => (graceState(sub, now).state === 'grace' ? 'grace' : sub.status);
+
 export const STATUS_LABEL: Record<string, { text: string; cls: string }> = {
   trial: { text: 'ট্রায়াল', cls: 'bg-tile-sky-bg text-tile-sky-fg' },
   active: { text: 'পেইড', cls: 'bg-success-soft text-success' },
   expired: { text: 'মেয়াদ শেষ', cls: 'bg-danger-soft text-danger' },
+  grace: { text: 'গ্রেস চলছে', cls: 'bg-warning-soft text-warning-ink' },
   pending: { text: 'অপেক্ষায়', cls: 'bg-warning-soft text-warning-ink' },
   approved: { text: 'অনুমোদিত', cls: 'bg-success-soft text-success' },
   rejected: { text: 'বাতিল', cls: 'bg-danger-soft text-danger' },

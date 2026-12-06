@@ -13,7 +13,7 @@ import { SegmentedControl } from '@/components/ui/segmented';
 import { toWhatsAppNumber } from '@/lib/dues';
 import { DashboardCharts } from './DashboardCharts';
 import { adminFetch, adminPeek } from './adminApi';
-import { Pill, TABLE, TD, TH, AdminSkeleton } from './AdminShell';
+import { Pill, TABLE, TD, TH, AdminSkeleton, graceState, subPillStatus } from './AdminShell';
 
 export interface AdminUserRow {
   accountId: string;
@@ -80,11 +80,19 @@ export function DaysLeftChip({ sub }: { sub: AdminUserRow['subscription'] }) {
   const tr = useTr();
   const num = useNum();
   const d = sub.daysLeft;
-  const over = sub.status === 'expired' || d <= 0;
+  const g = graceState(sub);
+  // after the end date: still writing for 7 days (গ্রেস, amber), then লেখা বন্ধ (red)
+  if (g.state === 'grace')
+    return (
+      <span className="inline-flex items-center rounded-full bg-tile-gold-bg px-2 py-0.5 text-xs font-extrabold whitespace-nowrap text-tile-gold-fg">
+        {`${tr('গ্রেস')} · ${num(g.days)} ${tr('দিন বাকি')}`}
+      </span>
+    );
+  const over = g.state === 'locked' || d <= 0;
   const tone = over || d <= 7 ? 'bg-tile-red-bg text-tile-red-fg' : d <= 30 ? 'bg-tile-gold-bg text-tile-gold-fg' : 'bg-tile-green-bg text-tile-green-fg';
   return (
     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-extrabold whitespace-nowrap ${tone}`}>
-      {over ? tr('শেষ') : `${num(d)} দিন বাকি`}
+      {over ? tr('লেখা বন্ধ') : `${num(d)} দিন বাকি`}
     </span>
   );
 }
@@ -156,7 +164,7 @@ export function UsersTable({ users, empty = 'কাউকে পাওয়া 
                 {u.email} <LoginBadge provider={u.signInProvider} />
               </td>
               <td className={TD}>
-                <Pill status={u.subscription.status} />
+                <Pill status={subPillStatus(u.subscription)} />
               </td>
               <td className={`${TD} text-xs`}>
                 <div className="mb-1">{fd(u.subscription.expiresAt)}</div>

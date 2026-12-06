@@ -15,7 +15,7 @@ import { adminFetch, adminPeek } from './adminApi';
 import { type AdminUserRow, deviceLabel, LoginBadge, UsersTable } from './AdminDashboard';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { toWhatsAppNumber } from '@/lib/dues';
-import { Pill, TABLE, TD, TH, AdminSkeleton } from './AdminShell';
+import { Pill, TABLE, TD, TH, AdminSkeleton, graceState, subPillStatus } from './AdminShell';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 interface LogRow {
@@ -316,11 +316,16 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
         <section className="space-y-3 rounded-2xl bg-white p-5 shadow-card">
           <div className="flex items-center justify-between">
             <h2 className="font-bold">{tr("সাবস্ক্রিপশন")}</h2>
-            <Pill status={u.subscription.status} />
+            <Pill status={subPillStatus(u.subscription)} />
           </div>
           <p className="text-sm">
             <b>{fd(u.subscription.expiresAt)}</b> পর্যন্ত
-            {u.subscription.status !== 'expired' && ` · ${num(u.subscription.daysLeft)} দিন বাকি`}
+            {(() => {
+              const g = graceState(u.subscription);
+              if (g.state === 'grace') return ` · ${tr('মেয়াদ শেষ, কিন্তু আরও')} ${num(g.days)} ${tr('দিন লিখতে পারবেন, তারপর লেখা বন্ধ')}`;
+              if (g.state === 'locked') return ` · ${tr('লেখা বন্ধ (শুধু দেখা ও ব্যাকআপ)')}`;
+              return ` · ${num(u.subscription.daysLeft)} দিন বাকি`;
+            })()}
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <input className={input} placeholder={tr("টাকা (ঐচ্ছিক)")} inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} />
