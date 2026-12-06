@@ -1,8 +1,11 @@
 'use client';
 
-/** Settings → ব্যাকআপ: cloud copy status, "এখনই অনলাইনে রাখুন", and the auto on/off switch. */
+/**
+ * Settings → ব্যাকআপ: one status line + "এখন সিঙ্ক করুন" (asks হ্যাঁ / না first, owner 06/12/2026).
+ * The auto on/off switch is `CloudAutoToggle`, folded under "আরও" in BackupSection.
+ */
 import React, { useEffect, useRef, useState } from 'react';
-import { Cloud, CloudUpload } from 'lucide-react';
+import { Cloud, RefreshCw } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { useOnline } from '@/hooks/use-online';
 import { CLOUD_BASE_EVENT, cloudAutoEnabled, khataFromOtherAccount, getCloudMeta, lastCloudBackupAt, lastCloudError, setCloudAuto, type CloudMeta, type ConflictReason } from '@/lib/cloudBackup';
@@ -16,8 +19,8 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
   const signedIn = auth.status === 'authenticated';
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
-  const [auto, setAuto] = useState(() => (typeof window === 'undefined' ? true : cloudAutoEnabled()));
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(false);
   // same rule as the auto save and logout (FE-1 step ka): the online copy isn't the one this phone
   // last matched → ask "কোন খাতা রাখবেন?" (never a one-tap overwrite)
   const [conflict, setConflict] = useState<{ cloud: CloudMeta; reason: ConflictReason } | null>(null);
@@ -73,6 +76,7 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
   }
 
   const now = async () => {
+    setAsk(false);
     setBusy(true);
     try {
       // efficient sync 2ঘ: one round (bring in other devices' entries, send this device's)
@@ -83,7 +87,7 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
         setSavedAt(lastCloudBackupAt());
         setConflict(null);
         setFailed(null);
-        showToast('খাতা অনলাইনে রাখা হয়েছে।');
+        showToast('সিঙ্ক হয়েছে।');
       }
     } catch (e) {
       setFailed(lastCloudError());
@@ -93,29 +97,40 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
     }
   };
 
-  // owner (29/11): one short line + one green button; details folded
+  // owner (06/12): one short line + one green "এখন সিঙ্ক করুন" that asks হ্যাঁ / না; nothing else
   return (
-    <div id="cloud-backup" className="space-y-2 scroll-mt-24 rounded-2xl bg-white p-3">
-      <div className="flex items-center gap-2.5">
-        <Cloud className="h-5 w-5 shrink-0 text-success" />
-        <p className="min-w-0 flex-1 text-sm">
-          <span className="block font-bold text-ink">অনলাইনে রাখা</span>
-          <span className={savedAt ? 'text-success' : 'text-ink-muted'}>
-            {savedAt ? `শেষ: ${formatBanglaDateTime(savedAt)}` : !online ? 'ইন্টারনেট নেই' : checked ? 'এখনও রাখা হয়নি' : 'দেখা হচ্ছে…'}
-          </span>
-        </p>
+    <div id="cloud-backup" className="space-y-2 scroll-mt-24">
+      <p className="flex items-center gap-2 text-sm">
+        <Cloud className="h-4 w-4 shrink-0 text-success" />
+        <span className={savedAt ? 'text-success' : 'text-ink-muted'}>
+          {savedAt ? `শেষ সিঙ্ক: ${formatBanglaDateTime(savedAt)}` : !online ? 'ইন্টারনেট নেই' : checked ? 'এখনও সিঙ্ক হয়নি' : 'দেখা হচ্ছে…'}
+        </span>
+      </p>
+      {ask ? (
+        <div className="space-y-2 rounded-2xl bg-white p-3">
+          <p className="text-sm font-bold text-ink">এখন সিঙ্ক করবেন?</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => void now()} className="h-11 rounded-xl bg-success text-sm font-bold text-on-primary">
+              হ্যাঁ
+            </button>
+            <button type="button" onClick={() => setAsk(false)} className="h-11 rounded-xl border border-border-strong bg-white text-sm font-bold text-ink">
+              না
+            </button>
+          </div>
+        </div>
+      ) : (
         <button
           type="button"
           disabled={busy || !online}
-          onClick={() => now()}
-          className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-success px-3 text-sm font-bold text-on-primary disabled:opacity-50"
+          onClick={() => setAsk(true)}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-success text-base font-bold text-on-primary disabled:opacity-50"
         >
-          <CloudUpload className="h-4 w-4" /> {busy ? 'রাখা হচ্ছে…' : 'অনলাইনে রাখুন'}
+          <RefreshCw className={`h-5 w-5 ${busy ? 'animate-spin' : ''}`} /> {busy ? 'সিঙ্ক হচ্ছে…' : 'এখন সিঙ্ক করুন'}
         </button>
-      </div>
+      )}
       {failed && !conflict && (!savedAt || Date.parse(failed.at) > Date.parse(savedAt)) && (
         <p className="rounded-xl bg-danger-soft px-3 py-2 text-xs font-semibold text-danger">
-          {formatBanglaDateTime(failed.at)}-এ অনলাইনে রাখা যায়নি: {failed.message}
+          {formatBanglaDateTime(failed.at)}-এ সিঙ্ক হয়নি: {failed.message}
         </p>
       )}
       {conflict && (
@@ -123,18 +138,27 @@ export function CloudBackupBox({ onLogin }: { onLogin?: () => void }) {
           <CloudChoice cloud={conflict.cloud} reason={conflict.reason} />
         </div>
       )}
-      <label className="flex items-center gap-2 text-xs text-ink-muted">
-        <input
-          type="checkbox"
-          checked={auto}
-          onChange={(e) => {
-            setAuto(e.target.checked);
-            setCloudAuto(e.target.checked);
-          }}
-          className="h-4 w-4 accent-primary"
-        />
-        নেট থাকলে নিজে থেকেই রাখবে (নতুন ফোনে লগইন করলে খাতা ফেরত আসবে)
-      </label>
     </div>
+  );
+}
+
+/** "নেট থাকলে নিজে থেকেই সিঙ্ক" on/off (folded under "আরও"). */
+export function CloudAutoToggle() {
+  const { auth, mode } = useJomarkhata();
+  const [auto, setAuto] = useState(() => (typeof window === 'undefined' ? true : cloudAutoEnabled()));
+  if (mode !== 'real' || auth.status !== 'authenticated') return null;
+  return (
+    <label className="flex items-center gap-2.5 text-sm font-semibold text-ink">
+      <input
+        type="checkbox"
+        checked={auto}
+        onChange={(e) => {
+          setAuto(e.target.checked);
+          setCloudAuto(e.target.checked);
+        }}
+        className="h-5 w-5 accent-primary"
+      />
+      নেট থাকলে নিজে থেকেই সিঙ্ক
+    </label>
   );
 }

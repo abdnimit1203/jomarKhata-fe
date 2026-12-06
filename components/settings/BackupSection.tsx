@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { DatabaseBackup, Download, RotateCcw, Trash2 } from "lucide-react";
+import { DatabaseBackup, Download, FileText, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useJomarkhata } from "@/context/JomarkhataContext";
 import { Button } from "@/components/ui/Button";
 import { ModalSheet } from "@/components/ui/ModalSheet";
@@ -11,15 +11,15 @@ import {
   formatBanglaNumber,
 } from "@/lib/format";
 import { RestoreFlow } from "./RestoreFlow";
-import { CloudBackupBox } from "./CloudBackupBox";
+import { CloudAutoToggle, CloudBackupBox } from "./CloudBackupBox";
+import { fileStamp, khataPdfHtml, safeShopName } from "@/lib/khataPdf";
+import { printHtml } from "@/lib/dailyReport";
 import { EarlierCopies } from "./EarlierCopies";
 
-export function backupFileName(shopName: string) {
+/** jomarkhata-<shop>-dd-MM-yyyy_HH-mm.json (owner 06/12/2026: every download carries date and time). */
+export function backupFileName(shopName: string, at: Date = new Date()) {
   // \p{M} keeps Bengali vowel signs (কার) and hasanta, so "ব্যাকআপ" stays readable in the file name.
-  const safe =
-    shopName.replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "") ||
-    "khata";
-  return `jomarkhata-${safe}-${new Date().toISOString().slice(0, 10)}.json`;
+  return `jomarkhata-${safeShopName(shopName)}-${fileStamp(at)}.json`;
 }
 
 /** S8 settings block: backup (optional password), restore, safety copy, guarded clear khata. */
@@ -51,6 +51,7 @@ export function BackupSection({
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
 
   useEffect(() => {
     void actions.getLastBackupAt().then(setLastBackupAt);
@@ -80,6 +81,12 @@ export function BackupSection({
         "error",
       );
     }
+  };
+
+  // the whole khata as a PDF that looks like a khata, made on this phone (nothing goes online)
+  const pdf = () => {
+    printHtml(khataPdfHtml(data));
+    showToast("“PDF হিসেবে সেভ” বা “Save as PDF” বেছে নিন।", "info");
   };
 
   const clear = async () => {
@@ -156,6 +163,7 @@ export function BackupSection({
     );
   }
 
+  // owner (06/12/2026): three clear buttons — এখন সিঙ্ক করুন · ফোনে নামান · ফেরত আনুন; the rest under "আরও"
   return (
     <section
       className={
@@ -164,61 +172,71 @@ export function BackupSection({
           : "space-y-3 rounded-3xl bg-tile-green-bg p-4 shadow-card"
       }
     >
-      {bare ? (
-        <p className="text-sm text-ink-muted">
-          হিসাব এই ফোনে থাকে, লগইন থাকলে অনলাইনেও একটা কপি থাকে।
-        </p>
-      ) : (
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-primary-ink">
-            <DatabaseBackup className="h-5 w-5" />
-          </span>
-          <div>
-            <h2 className="text-base font-bold text-ink">ব্যাকআপ ও নিরাপত্তা</h2>
-            <p className="text-sm text-ink-muted">
-              হিসাব এই ফোনে থাকে, লগইন থাকলে অনলাইনেও একটা কপি থাকে।
-            </p>
-          </div>
-        </div>
+      {!bare && (
+        <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+          <DatabaseBackup className="h-5 w-5 text-primary-ink" /> ব্যাকআপ
+        </h2>
       )}
 
       <CloudBackupBox onLogin={onLogin} />
-      <EarlierCopies />
 
-      {/* owner (29/11): small side-by-side buttons, each its own colour; extras folded */}
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={download}
-          className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border-strong bg-white text-sm font-bold text-ink"
+          onClick={() => {
+            setSaveOpen((v) => !v);
+            setRestoreOpen(false);
+          }}
+          aria-expanded={saveOpen}
+          className="flex h-12 items-center justify-center gap-1.5 rounded-2xl border border-border-strong bg-white text-sm font-bold text-ink"
         >
-          <Download className="h-4 w-4" /> ফোনে নামান
+          <Download className="h-5 w-5" /> ফোনে নামান
         </button>
         {mode === "real" && (
           <button
             type="button"
-            onClick={() => setRestoreOpen((v) => !v)}
+            onClick={() => {
+              setRestoreOpen((v) => !v);
+              setSaveOpen(false);
+            }}
             aria-expanded={restoreOpen}
-            className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-tile-sky-bg text-sm font-bold text-tile-sky-fg"
+            className="flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-tile-sky-bg text-sm font-bold text-tile-sky-fg"
           >
-            <RotateCcw className="h-4 w-4" /> ফেরত আনুন
+            <RotateCcw className="h-5 w-5" /> ফেরত আনুন
           </button>
         )}
       </div>
-      <p className="text-xs text-ink-muted">
-        শেষ ফাইল নামানো: {lastBackupAt ? formatBanglaDateTime(lastBackupAt) : "এখনও হয়নি"}
-        {storagePersisted === false && " · ফোনে স্থায়ী সংরক্ষণ চালু হয়নি"}
-      </p>
+
+      {saveOpen && (
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-white p-2">
+          <button
+            type="button"
+            onClick={pdf}
+            className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-tile-green-bg text-sm font-bold text-tile-green-fg"
+          >
+            <FileText className="h-4 w-4" /> PDF খাতা
+          </button>
+          <button
+            type="button"
+            onClick={download}
+            className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-surface-muted text-sm font-bold text-ink"
+          >
+            <Save className="h-4 w-4" /> খাতার ফাইল
+          </button>
+        </div>
+      )}
 
       {restoreOpen && mode === "real" && (
-        <div className="rounded-2xl border border-border bg-white p-3">
+        <div className="space-y-2 rounded-2xl border border-border bg-white p-3">
           <RestoreFlow currentShopName={shopName} />
+          <EarlierCopies />
         </div>
       )}
 
       <details className="rounded-2xl bg-white/60 px-3 py-2 text-sm">
-        <summary className="cursor-pointer font-semibold text-ink-muted">আরও অপশন (পাসওয়ার্ড দিয়ে ফাইল)</summary>
-        <div className="mt-2 space-y-2">
+        <summary className="cursor-pointer font-semibold text-ink-muted">আরও</summary>
+        <div className="mt-2 space-y-2.5">
+          <CloudAutoToggle />
           <label className="flex items-center gap-2.5 text-sm font-semibold text-ink">
             <input
               type="checkbox"
@@ -238,32 +256,34 @@ export function BackupSection({
               className="h-11 w-full rounded-xl border border-border-strong bg-white px-3 text-base text-ink focus:border-primary-ink focus:outline-none"
             />
           )}
-          <p className="text-xs text-ink-muted">ফাইলে দোকানের সব হিসাব থাকে, কাউকে পাঠানোর আগে ভাবুন।</p>
+          <p className="text-xs text-ink-muted">
+            শেষ ফাইল নামানো: {lastBackupAt ? formatBanglaDateTime(lastBackupAt) : "এখনও হয়নি"}
+            {storagePersisted === false && " · ফোনে স্থায়ী সংরক্ষণ চালু হয়নি"}
+          </p>
+          {safety && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-canvas p-2.5 text-xs">
+              <span className="text-ink-muted">
+                নিরাপত্তা-কপি (
+                {safety.reason === "restore" ? "রিস্টোরের আগে" : "খালি করার আগে"}):{" "}
+                {formatBanglaDateTime(safety.createdAt)}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadTextFile(
+                    `jomarkhata-safety-copy-${fileStamp(new Date(safety.createdAt))}.json`,
+                    safety.json,
+                    "application/json",
+                  )
+                }
+                className="shrink-0 font-bold text-primary-ink"
+              >
+                ডাউনলোড
+              </button>
+            </div>
+          )}
         </div>
       </details>
-
-      {safety && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl bg-canvas p-3 text-sm">
-          <span className="text-ink-muted">
-            নিরাপত্তা-কপি (
-            {safety.reason === "restore" ? "রিস্টোরের আগে" : "খালি করার আগে"}):{" "}
-            {formatBanglaDateTime(safety.createdAt)}
-          </span>
-          <button
-            type="button"
-            onClick={() =>
-              downloadTextFile(
-                `jomarkhata-safety-copy-${safety.createdAt.slice(0, 10)}.json`,
-                safety.json,
-                "application/json",
-              )
-            }
-            className="shrink-0 font-bold text-primary-ink"
-          >
-            ডাউনলোড
-          </button>
-        </div>
-      )}
     </section>
   );
 }

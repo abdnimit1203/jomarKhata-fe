@@ -9,7 +9,7 @@
  * safety copy stays on the phone) and, as a reset, on every device.
  */
 import React, { useState } from 'react';
-import { History } from 'lucide-react';
+import { FileText, History } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { useOnline } from '@/hooks/use-online';
 import { khataWasReset } from '@/lib/cloudBackup';
@@ -18,6 +18,8 @@ import { formatBanglaDateTime, formatBanglaNumber } from '@/lib/format';
 import { khataStats, type KhataStats } from '@/lib/khataStats';
 import type { AppDataSnapshot } from '@/services/jomarkhataService';
 import { KhataCompare } from './KhataCompare';
+import { printHtml } from '@/lib/dailyReport';
+import { khataPdfHtml } from '@/lib/khataPdf';
 
 export function EarlierCopies() {
   const { data, mode, auth, actions, showToast } = useJomarkhata();
@@ -25,7 +27,7 @@ export function EarlierCopies() {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<EarlierCopy[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [picked, setPicked] = useState<{ copy: EarlierCopy; text: string; stats: KhataStats } | null>(null);
+  const [picked, setPicked] = useState<{ copy: EarlierCopy; text: string; stats: KhataStats; data: AppDataSnapshot } | null>(null);
   const [busy, setBusy] = useState(false);
   if (auth.status !== 'authenticated' || mode !== 'real' || !data) return null;
 
@@ -51,7 +53,8 @@ export function EarlierCopies() {
     setBusy(true);
     try {
       const { text, data: copyData } = await downloadEarlierCopy(copy.id);
-      setPicked({ copy, text, stats: khataStats(copyData as unknown as AppDataSnapshot) });
+      const snap = copyData as unknown as AppDataSnapshot;
+      setPicked({ copy, text, stats: khataStats(snap), data: snap });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'হিসাবটি আনা যায়নি।');
     } finally {
@@ -84,7 +87,6 @@ export function EarlierCopies() {
         <History className="h-5 w-5 shrink-0 text-primary-ink" />
         <span className="min-w-0 flex-1 text-sm">
           <span className="block font-bold text-ink">আগের হিসাব</span>
-          <span className="text-ink-muted">ভুল করে মুছে গেলে আগের দিনের হিসাব ফিরিয়ে আনুন</span>
         </span>
       </button>
 
@@ -103,6 +105,13 @@ export function EarlierCopies() {
                 otherLabel={`আগের হিসাব (${formatBanglaDateTime(picked.copy.savedAt)})`}
                 warning="এই ফোনের খাতায় এর পরের হিসাব আছে। ফিরিয়ে আনলে সেগুলো খাতা থেকে সরে যাবে, তবে এখনকার খাতাও এই তালিকায় থেকে যাবে।"
               />
+              <button
+                type="button"
+                onClick={() => printHtml(khataPdfHtml(picked.data, { copyAt: picked.copy.savedAt }))}
+                className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-tile-green-bg text-sm font-bold text-tile-green-fg"
+              >
+                <FileText className="h-4 w-4" /> PDF খাতা দেখুন
+              </button>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"

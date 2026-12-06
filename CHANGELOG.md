@@ -2,6 +2,12 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Backup made light + whole-khata PDF (owner), 2026-12-06
+- Settings → ব্যাকআপ now shows one status line and three clear buttons: **এখন সিঙ্ক করুন** (asks হ্যাঁ / না), **ফোনে নামান** (→ PDF খাতা / খাতার ফাইল), **ফেরত আনুন** (file or online + আগের হিসাব). Auto-sync switch, password, last file time and safety copy moved under a folded "আরও". Intro sentence and long labels removed.
+- New **PDF খাতা**: the whole khata like a paper khata (summary cards, then বাকির খাতা, বিক্রি, কেনা, খরচ, বাকি ও আদায়, পণ্য ও স্টক as coloured tables, oldest first, totals). Made on the phone with "Save as PDF"; nothing goes to the server. An earlier copy can be opened as a PDF too.
+- Every download carries date and time: `jomarkhata-<shop>-dd-MM-yyyy_HH-mm.json` (and the PDF's name, the safety copy).
+- Tests: `tests/khata-pdf.test.ts` (4).
+
 ### Admin: show the 7-day grace (owner), 2026-12-06
 - After a shop's end date the app still lets it write for 7 days. The admin used to show only "মেয়াদ শেষ", so a shop still writing looked like a bug. Now: amber pill "গ্রেস চলছে" + chip "গ্রেস · N দিন বাকি" during those days, then red chip "লেখা বন্ধ". User detail says it in words. Same `GRACE_DAYS` as the app (one number). Tests: `tests/admin-grace.test.ts` (4).
 
