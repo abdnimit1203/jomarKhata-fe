@@ -36,8 +36,9 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
 
 ## "আগের হিসাব" — earlier copies (FE-1 Q15, efficient sync step 3, 04/12)
 - **BE keeps them** (`routes/copies.ts`, `KhataCopy`): the online copy of an earlier Dhaka day (`day`, when a new day's first full copy arrives), the khata just before every reset (`reset`, with its pieces) and before an admin bring-back (`admin`). Newest 7; the old single `previous` moved in.
-- **Settings → `components/settings/EarlierCopies.tsx`** (inside `BackupSection`, signed in only): list (date · reason · entries) → tap → `KhataCompare` → হ্যাঁ / না. Yes = `syncOnline()` first (unsent entries up, so the replaced khata is kept whole = undo), `applyNewerCloudCopy(text)` (safety copy), `khataWasReset()`, background round (reset epoch → every device). No "ব্যাকআপ"/"অনলাইন" words (tested).
-- **`lib/earlierCopies.ts`:** `listEarlierCopies`, `downloadEarlierCopy(id)` = full copy + its pieces joined (`joinPiece`) → backup text.
+- **Settings → `components/settings/EarlierCopies.tsx`** (inside `BackupSection`, signed in only): list (date · reason · KB · entries) → tap → `KhataCompare` → হ্যাঁ / না. Yes = `syncOnline()` first (unsent entries up, so the replaced khata is kept whole = undo), `applyNewerCloudCopy(text)` (safety copy), `khataWasReset()`, background round (reset epoch → every device). No "ব্যাকআপ"/"অনলাইন" words (tested).
+- **`lib/earlierCopies.ts`:** `listEarlierCopies`, `downloadEarlierCopy(id)` = full copy + its pieces joined (`joinPiece`) → backup text. `copySizeLabel(size)` → "১২ KB". Server keeps the newest 2 (owner 06/12/2026; BE `KEEP_COPIES`).
+- **New phone login → `components/onboarding/CloudRestoreOffer.tsx`** (in `ShopSetupScreen`): newest online copy (date · KB · entries) via `RestoreFlow`, and below it "অথবা আগের কপি": the earlier copies (date · KB · entries) → tap → হ্যাঁ / না → `downloadEarlierCopy` → `restoreBackup` → `khataWasReset()` → background round.
 - **Admin:** user page → "আগের হিসাব" (`EarlierCopiesAdmin` in `AdminUserDetail.tsx`) → "ফেরত দিন" (confirm) → `POST /admin/users/:accountId/copies/:id/restore` (server-side reset; the copy's pieces re-sent as new pieces; Telegram alert).
 - Tests: `tests/earlier-copies.test.ts`; BE `tests/api.test.ts` ("earlier copies").
 

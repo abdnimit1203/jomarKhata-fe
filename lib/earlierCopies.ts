@@ -3,7 +3,7 @@
 /**
  * "আগের হিসাব" (FE-1 Q15, EFFICIENT_SYNC_PLAN step 3, 04/12/2026): earlier copies of this account's
  * khata, kept by the server (BE routes/copies.ts): the last copy of each earlier day, and the khata
- * just before every reset (with the pieces after its full copy). Newest 7.
+ * just before every reset (with the pieces after its full copy). Newest 2 (owner 06/12/2026).
  *
  * Bringing one back = it becomes the khata on this device AND everywhere: `khataWasReset()` makes the
  * next sync round a reset (the khata replaced is kept by the server as an earlier copy too, so a
@@ -13,6 +13,7 @@ import { apiFetch } from './api';
 import { buildBackupFile, parseBackup, type BackupData } from './backup';
 import { gunzipBase64, token } from './cloudBackup';
 import { joinPiece, parsePiece } from './deltaSync';
+import { formatBanglaNumber } from './format';
 import { JOMARKHATA_DB_VERSION } from '@/db/jomarkhataDb';
 
 export type CopyReason = 'day' | 'reset' | 'admin';
@@ -27,6 +28,8 @@ export interface EarlierCopy {
   dataAt: string | null;
   shopName: string;
   pieces: number;
+  /** size of its full copy (the khata file, not compressed), in characters ≈ bytes */
+  size?: number;
 }
 
 /** What the shopkeeper reads next to each copy (no "ব্যাকআপ" / "অনলাইন"). */
@@ -55,4 +58,9 @@ export async function downloadEarlierCopy(id: string): Promise<{ text: string; d
   for (const p of r.pieces) data = joinPiece(data, parsePiece(await text(p)));
   data.syncQueue = [];
   return { text: await buildBackupFile(data, JOMARKHATA_DB_VERSION), data };
+}
+
+/** "১২ KB" (at least 1 KB), for the copy lists. */
+export function copySizeLabel(size: number | undefined): string {
+  return size ? `${formatBanglaNumber(Math.max(1, Math.round(size / 1024)))} KB` : '';
 }

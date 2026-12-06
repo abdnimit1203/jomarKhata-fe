@@ -13,7 +13,7 @@ import { History } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { useOnline } from '@/hooks/use-online';
 import { khataWasReset } from '@/lib/cloudBackup';
-import { COPY_REASON_LABEL, downloadEarlierCopy, listEarlierCopies, type EarlierCopy } from '@/lib/earlierCopies';
+import { COPY_REASON_LABEL, copySizeLabel, downloadEarlierCopy, listEarlierCopies, type EarlierCopy } from '@/lib/earlierCopies';
 import { formatBanglaDateTime, formatBanglaNumber } from '@/lib/format';
 import { khataStats, type KhataStats } from '@/lib/khataStats';
 import type { AppDataSnapshot } from '@/services/jomarkhataService';
@@ -135,7 +135,7 @@ export function EarlierCopies() {
                         <span className="block font-semibold text-ink">{formatBanglaDateTime(c.savedAt)}</span>
                         <span className="block text-xs text-ink-muted">{COPY_REASON_LABEL[c.reason] ?? ''}</span>
                       </span>
-                      <span className="shrink-0 text-xs font-semibold text-ink-muted">{formatBanglaNumber(c.entries)}টা এন্ট্রি</span>
+                      <span className="shrink-0 text-xs font-semibold text-ink-muted">{[copySizeLabel(c.size), `${formatBanglaNumber(c.entries)}টা এন্ট্রি`].filter(Boolean).join(' · ')}</span>
                     </button>
                   </li>
                 ))}
