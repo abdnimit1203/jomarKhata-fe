@@ -2,6 +2,9 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Backend: only 1 earlier copy online (owner), 2026-12-06
+- "আগের হিসাব" now keeps the current online copy + ONE earlier copy per user (was 7), to keep MongoDB small. Older ones are removed the next time that user's copy is saved. BE `1eb3dee` (`KEEP_COPIES = 1`). No frontend change: the list already shows each copy's date and time.
+
 ### Home: "অনলাইনে রাখুন" bar (owner), 2026-12-05
 - While this device has entries not online yet, a small bar on top of home: "N টা নতুন হিসাব অনলাইনে যায়নি" + "অনলাইনে রাখুন". The button sends at once (no 20-min gap) and brings the other devices' entries in. It hides by itself once an automatic round has sent them.
 - Tests: `tests/copy-reminder.test.ts` (+1).
