@@ -316,6 +316,24 @@
   animation: jk-pulse 2.4s ease-out infinite;
 }
 
+/* Getting-in screens: one frosted card on a soft background; thinner fields than in the khata forms. */
+.jk-glass {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 20px 50px -12px rgba(52, 72, 190, 0.18);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+.jk-glass input:not(.jk-bare) {
+  border-width: 1px !important;
+  box-shadow: none !important;
+}
+.jk-glass input:not(.jk-bare):focus {
+  box-shadow: 0 0 0 3px rgba(70, 100, 224, 0.16) !important;
+}
+@keyframes jk-step-in { from { opacity: 0; transform: translateX(14px); } }
+.jk-step-in { animation: jk-step-in 0.22s ease-out; }
+
 /* Sheets, dialogs, toasts: open / close animations in plain CSS. components/ui/Presence.tsx keeps the
    element mounted while [data-closing] plays; its EXIT_MS must stay longer than the times here. */
 @keyframes jk-fade { from { opacity: 0; } }
@@ -386,6 +404,12 @@ select:not(.jk-admin *):focus {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(70, 100, 224, 0.22), 0 2px 7px rgba(22, 32, 74, 0.12);
   outline: none;
+}
+/* A field inside a box that already has the outline (phone number with +88). */
+input.jk-bare,
+input.jk-bare:focus {
+  border: 0 !important;
+  box-shadow: none !important;
 }
 .jk-sheet-body label {
   color: var(--color-ink);

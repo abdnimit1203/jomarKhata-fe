@@ -76,13 +76,14 @@ describe('profile: account & referral section', () => {
 
 describe('sign-up: optional referral code', () => {
   const src = read('components/onboarding/AuthScreen.tsx');
-  it('has an optional field and sends the code with both sign-in methods', () => {
-    expect(src).toMatch(/রেফারেল কোড <span[^>]*>\(ঐচ্ছিক\)/);
+  it('takes the code from the ?ref= link, shows it, and sends it with both sign-up methods', () => {
+    expect(src).toMatch(/রেফারেল কোড <span[^>]*>\{referral\}/);
+    expect(src).toMatch(/provider\.signUpWithEmail\(email, password, opt\)/);
     expect(src).toMatch(/provider\.signInWithGoogle\(opt\)/);
     expect(src).toContain('referralFromSearch(window.location?.search');
   });
-  it('an empty field never blocks sign-up', () => {
-    expect(src).toMatch(/if \(!referral\.trim\(\)\) return \{\};/);
+  it('no code never blocks sign-up', () => {
+    expect(src).toMatch(/const opt = referral \? \{ referralCode: referral \} : \{\};/);
   });
 });
 

@@ -1,41 +1,42 @@
 'use client';
 
-import React, { useState } from 'react';
-import { ArrowLeft, Info, Store } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Boxes, Ellipsis, Flame, Pill, ShoppingBasket, Store, type LucideIcon } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { NumericInput } from '@/components/ui/NumericInput';
-import { Button } from '@/components/ui/Button';
-import { SimpleSelect } from '@/components/ui/select';
 import { parseNumericInput } from '@/lib/format';
 import { isValidBdMobile } from '@/services/jomarkhataService';
-import { CloudRestoreOffer } from './CloudRestoreOffer';
+import { RestoreFlow } from '@/components/settings/RestoreFlow';
 import { ReqStar } from '@/components/ui/RequiredHint';
 import { PhoneInput } from '@/components/ui/PhoneInput';
+import { FIELD, FormError, MAIN_BUTTON, OnboardingFrame, TEXT_BUTTON } from './OnboardingFrame';
 
-const BUSINESS_TYPES = [
-  'গ্যাস সিলিন্ডার দোকান',
-  'ফার্মেসি / ওষুধের দোকান',
-  'মুদি দোকান',
-  'সাধারণ খুচরা',
-  'পাইকারি',
-  'অন্যান্য',
+const BUSINESS_TYPES: { value: string; icon: LucideIcon }[] = [
+  { value: 'মুদি দোকান', icon: ShoppingBasket },
+  { value: 'ফার্মেসি / ওষুধের দোকান', icon: Pill },
+  { value: 'গ্যাস সিলিন্ডার দোকান', icon: Flame },
+  { value: 'সাধারণ খুচরা', icon: Store },
+  { value: 'পাইকারি', icon: Boxes },
+  { value: 'অন্যান্য', icon: Ellipsis },
 ];
-
-const inputClass =
-  'h-12 w-full rounded-2xl border border-border-strong bg-white px-4 text-base text-ink placeholder:text-ink-subtle focus:border-primary-ink focus:outline-none';
+const STEPS = 3;
 
 /**
- * S3 shop setup: starts an EMPTY real khata (D3). Required (owner, 2026-12-04): shop name, owner's
- * name and mobile — the owner needs them to find and help the shop. A note says all of it can be
- * changed later in সেটিংস → দোকানের তথ্য. Opening balances are optional.
+ * S3 shop setup: starts an EMPTY real khata (D3), in three small steps: shop → owner → cash in hand.
+ * Only shown when the signed-in account has no khata online (FindKhata looks first).
+ * Required (owner, 2026-12-04): shop name, owner's name and mobile — the owner needs them to find and
+ * help the shop. All of it can be changed later in সেটিংস → দোকানের তথ্য. Cash is optional.
  */
 export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
-  const { actions } = useJomarkhata();
+  const { actions, auth } = useJomarkhata();
+  const [step, setStep] = useState(1);
   const [showOther, setShowOther] = useState(false);
+  const [showRestore, setShowRestore] = useState(false);
   const [shopName, setShopName] = useState('');
-  const [ownerName, setOwnerName] = useState('');
+  // the Google account's name is usually right; it can be typed over
+  const [ownerName, setOwnerName] = useState(auth.status === 'authenticated' ? auth.user.displayName ?? '' : '');
   const [phone, setPhone] = useState('');
-  const [businessType, setBusinessType] = useState(BUSINESS_TYPES[0]);
+  const [businessType, setBusinessType] = useState('');
   const [cash, setCash] = useState('');
   const [bkash, setBkash] = useState('');
   const [nagad, setNagad] = useState('');
@@ -43,14 +44,23 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const submit = async (e: React.FormEvent) => {
+  const problem = (): string | null => {
+    if (step === 1) return !shopName.trim() ? 'দোকানের নাম লিখুন।' : !businessType ? 'কীসের দোকান, একটা বেছে নিন।' : null;
+    if (step === 2) {
+      if (!ownerName.trim()) return 'মালিকের নাম লিখুন।';
+      // the owner needs the shopkeeper's number (admin, support): required, 11 digits
+      if (!phone.trim()) return 'দোকানির মোবাইল নম্বর দিন।';
+      if (!isValidBdMobile(phone)) return 'সঠিক মোবাইল নম্বর লিখুন: ১১ সংখ্যা, ০১ দিয়ে শুরু।';
+    }
+    return null;
+  };
+
+  const next = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    if (!shopName.trim()) return setError('দোকানের নাম লিখুন।');
-    if (!ownerName.trim()) return setError('মালিকের নাম লিখুন।');
-    // the owner needs the shopkeeper's number (admin, support): required, 11 digits
-    if (!phone.trim()) return setError('দোকানির মোবাইল নম্বর দিন।');
-    if (!isValidBdMobile(phone)) return setError('সঠিক মোবাইল নম্বর লিখুন — ১১ সংখ্যা, ০১ দিয়ে শুরু।');
+    const wrong = problem();
+    setError(wrong);
+    if (wrong) return;
+    if (step < STEPS) return setStep(step + 1);
     setSaving(true);
     try {
       await actions.createShop({
@@ -70,53 +80,105 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
       setSaving(false);
     }
   };
+  const back = () => {
+    setError(null);
+    if (step > 1) setStep(step - 1);
+    else onBack();
+  };
+
+  const [title, subtitle] = [
+    ['আপনার দোকান', 'পরে যেকোনো সময় বদলাতে পারবেন: সেটিংস → দোকানের তথ্য'],
+    ['আপনার পরিচয়', 'দরকারে আপনাকে সাহায্য করতে লাগবে'],
+    ['এখন হাতে কত টাকা আছে?', 'না জানলে খালি রাখুন, পরে দেওয়া যাবে'],
+  ][step - 1];
+  const label = 'mb-1.5 block text-sm font-medium text-ink';
+
+  // each step starts at its top, also after the keyboard moved the page
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
 
   return (
-    <div className="min-h-dvh bg-canvas">
-      <div className="mx-auto max-w-md px-5 pt-6 pb-10">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="পিছনে যান"
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink shadow-card"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-
-        <div className="mt-5 flex items-center gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-gradient text-on-primary">
-            <Store className="h-6 w-6" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-extrabold text-ink">দোকানের তথ্য দিন</h1>
-            <p className="text-sm text-ink-muted">পরে সেটিংস থেকে বদলানো যাবে।</p>
-          </div>
-        </div>
-
-        <CloudRestoreOffer />
-
-        <form onSubmit={submit} className="mt-6 space-y-5" noValidate>
-          <section className="space-y-4 rounded-3xl bg-white p-5 shadow-card">
+    <OnboardingFrame
+      onBack={back}
+      step={step}
+      steps={STEPS}
+      title={title}
+      subtitle={subtitle}
+      footer={
+        step === 1 && (
+          <>
+            {/* No khata online, but a backup file from an old phone (S8) */}
+            <button type="button" onClick={() => setShowRestore((v) => !v)} aria-expanded={showRestore} className={TEXT_BUTTON}>
+              আগের ব্যাকআপ ফাইল আছে?
+            </button>
+            {showRestore && (
+              <div className="jk-glass mt-2 rounded-2xl p-4 text-left">
+                <RestoreFlow />
+              </div>
+            )}
+          </>
+        )
+      }
+    >
+      <form onSubmit={next} className="space-y-5" noValidate>
+        {step === 1 && (
+          <>
             <div>
-              <label htmlFor="setup-shop" className="mb-1.5 block text-sm font-semibold text-ink">
+              <label htmlFor="setup-shop" className={label}>
                 দোকানের নাম <ReqStar />
               </label>
               <input
                 id="setup-shop"
-                className={inputClass}
+                className={FIELD}
                 value={shopName}
-                onChange={(e) => setShopName(e.target.value)}
+                onChange={(e) => {
+                  setShopName(e.target.value);
+                  setError(null);
+                }}
                 placeholder="যেমন: মায়ের দোয়া স্টোর"
                 autoComplete="organization"
               />
             </div>
+            <div role="radiogroup" aria-label="কীসের দোকান">
+              <span className={label}>
+                কীসের দোকান? <ReqStar />
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                {BUSINESS_TYPES.map(({ value, icon: Icon }) => {
+                  const on = businessType === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => {
+                        setBusinessType(value);
+                        setError(null);
+                      }}
+                      className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs leading-tight font-medium transition-colors ${
+                        on ? 'border-primary bg-secondary text-primary-ink' : 'border-border-strong/70 bg-white text-ink'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} /> {value}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
             <div>
-              <label htmlFor="setup-owner" className="mb-1.5 block text-sm font-semibold text-ink">
+              <label htmlFor="setup-owner" className={label}>
                 মালিকের নাম <ReqStar />
               </label>
               <input
                 id="setup-owner"
-                className={inputClass}
+                className={FIELD}
                 value={ownerName}
                 onChange={(e) => setOwnerName(e.target.value)}
                 placeholder="যেমন: আব্দুর রহিম"
@@ -124,72 +186,49 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
               />
             </div>
             <div>
-              <label htmlFor="setup-phone" className="mb-1.5 block text-sm font-semibold text-ink">
+              <label htmlFor="setup-phone" className={label}>
                 দোকানির মোবাইল নম্বর <ReqStar />
               </label>
               <PhoneInput id="setup-phone" value={phone} onChange={setPhone} />
             </div>
-            <div>
-              <span className="mb-1.5 block text-sm font-semibold text-ink">ব্যবসার ধরন</span>
-              <SimpleSelect
-                aria-label="ব্যবসার ধরন"
-                value={businessType}
-                onValueChange={setBusinessType}
-                options={BUSINESS_TYPES.map((t) => ({ value: t, label: t }))}
-              />
-            </div>
-            <p className="flex items-start gap-2 rounded-2xl bg-secondary p-3 text-sm font-semibold text-primary-ink">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>এই তথ্যগুলো পরে যেকোনো সময় বদলাতে পারবেন: সেটিংস → দোকানের তথ্য।</span>
-            </p>
-          </section>
+          </>
+        )}
 
-          <section className="space-y-3 rounded-3xl bg-white p-5 shadow-card">
-            <div>
-              <h2 className="text-base font-bold text-ink">এখন হাতে কত টাকা আছে?</h2>
-              <p className="text-sm text-ink-muted">না জানলে খালি রাখুন, পরে দেওয়া যাবে।</p>
-            </div>
-            {/* Cash first; bKash / Nagad / bank only if the owner wants them (keeps the first screen short) */}
-            <div className="grid grid-cols-2 gap-3">
-              {(
-                [
-                  ['ক্যাশ', cash, setCash],
-                  ...(showOther
-                    ? ([
-                        ['বিকাশ', bkash, setBkash],
-                        ['নগদ', nagad, setNagad],
-                        ['ব্যাংক', bank, setBank],
-                      ] as const)
-                    : []),
-                ] as const
-              ).map(([label, value, set]) => (
-                <div key={label}>
-                  <span className="mb-1 block text-sm font-semibold text-ink-muted">{label}</span>
-                  <NumericInput value={value} onChange={(raw) => set(raw)} />
-                </div>
-              ))}
-            </div>
+        {step === 3 && (
+          <>
+            {/* Cash first; bKash / Nagad / bank only if the owner wants them (keeps the step short) */}
+            {(
+              [
+                ['ক্যাশ', cash, setCash],
+                ...(showOther
+                  ? ([
+                      ['বিকাশ', bkash, setBkash],
+                      ['নগদ', nagad, setNagad],
+                      ['ব্যাংক', bank, setBank],
+                    ] as const)
+                  : []),
+              ] as const
+            ).map(([name, value, set], i) => (
+              <div key={name}>
+                <label htmlFor={`setup-money-${i}`} className={label}>
+                  {name}
+                </label>
+                <NumericInput id={`setup-money-${i}`} value={value} onChange={(raw) => set(raw)} />
+              </div>
+            ))}
             {!showOther && (
-              <button type="button" onClick={() => setShowOther(true)} className="min-h-11 text-sm font-bold text-primary-ink">
+              <button type="button" onClick={() => setShowOther(true)} className={`text-sm ${TEXT_BUTTON}`}>
                 + বিকাশ, নগদ বা ব্যাংকে টাকা আছে?
               </button>
             )}
-          </section>
+          </>
+        )}
 
-          {error && (
-            <p role="alert" className="rounded-2xl bg-danger-soft p-3 text-sm font-semibold text-danger">
-              {error}
-            </p>
-          )}
-
-          <Button type="submit" size="xl" fullWidth disabled={saving}>
-            {saving ? 'শুরু হচ্ছে…' : 'খাতা শুরু করুন'}
-          </Button>
-          <p className="text-center text-xs text-ink-muted">
-            আপনার হিসাব এই ফোনেই সংরক্ষিত থাকবে। খালি খাতা দিয়ে শুরু হবে।
-          </p>
-        </form>
-      </div>
-    </div>
+        <FormError>{error}</FormError>
+        <button type="submit" disabled={saving} className={MAIN_BUTTON}>
+          {saving ? 'শুরু হচ্ছে…' : step < STEPS ? 'এগিয়ে যান' : 'খাতা শুরু করুন'}
+        </button>
+      </form>
+    </OnboardingFrame>
   );
 }

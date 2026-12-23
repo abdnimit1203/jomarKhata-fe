@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { CopyReminder } from '@/components/support/CopyReminder';
 import { SyncNowBar } from '@/components/support/SyncNowBar';
+import { StarterSteps } from '@/components/support/StarterSteps';
 import { T } from '@/lib/terms';
 import { InstallCard } from '@/components/pwa/PwaPrompts';
 import { TutorialCard } from '@/components/support/TutorialVideos';
@@ -130,6 +131,8 @@ export function DashboardView() {
           </div>
         </section>
 
+        <StarterSteps />
+
         {/* 2. বেচা / কেনা — the two most used actions, visible without scrolling at 360x640 */}
         <div className="grid grid-cols-2 gap-3">
           <button
@@ -202,9 +205,6 @@ export function DashboardView() {
           ))}
         </section>
 
-        <InstallCard />
-        <TutorialCard />
-
         {/* 4. Today / month summary (compact 2x2) */}
         <section className="rounded-3xl bg-white p-4 shadow-card">
           <div className="flex items-center justify-between gap-2">
@@ -255,6 +255,9 @@ export function DashboardView() {
           </div>
         </section>
 
+        <InstallCard />
+        <TutorialCard />
+
         {/* খাতা: the four books (lists). Other tools live in আরও (no duplicate grid, plan 3.2). */}
         <section className="rounded-3xl bg-white p-4 shadow-card">
           <h2 className="mb-2 px-1 text-sm font-semibold text-ink">সব হিসাব</h2>
@@ -298,7 +301,7 @@ export function DashboardView() {
 
           {recentLedger.length === 0 ? (
             <p className="py-8 text-center text-sm text-ink-muted">
-              এখনও কোনো লেনদেন যোগ করা হয়নি। উপরের &quot;বেচা&quot; বা &quot;সহজ খরচ&quot; বাটনে ট্যাপ করুন।
+              এখনও কোনো লেনদেন যোগ করা হয়নি। উপরের &quot;বিক্রি&quot; বাটন চেপে প্রথম হিসাব লিখুন।
             </p>
           ) : (
             <div className="divide-y divide-border">

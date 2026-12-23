@@ -440,3 +440,48 @@ describe('one full copy a day', () => {
     expect(ids(ph.khata!)).toEqual(['s1', 's2', 's3', 's4']);
   });
 });
+
+describe('a newer app on another device (khataFormat, before the order khata)', () => {
+  /** Another device's newer app sends something this app doesn't know. */
+  const newer = { khataFormat: 99, orders: [{ id: 'o1' }] };
+
+  it('a newer piece: nothing taken, nothing sent, no full copy; this device keeps its entries', async () => {
+    startServer();
+    const ph = await device('JK-1');
+    ph.sell('s1');
+    await ph.sync(DAY1);
+    const acc = server.get('JK-1')!;
+    acc.pieces.push({ seq: ++acc.seq, epoch: acc.epoch, encoding: 'plain', payload: JSON.stringify(newer) });
+    ph.sell('s2');
+    const before = { ...traffic };
+    const copy = acc.current!.file;
+    // also on the next day, when the daily full copy would replace the pieces
+    for (const day of [DAY1, DAY2]) await expect(ph.sync(day)).rejects.toMatchObject({ name: 'NewerKhataError' });
+    expect(traffic).toEqual(before);
+    expect(acc.current!.file).toBe(copy);
+    expect(acc.pieces.some((p) => p.payload.includes('"o1"'))).toBe(true);
+    expect(ids(ph.khata!)).toEqual(['s1', 's2']);
+    expect(ph.pending.size).toBe(2);
+  });
+
+  it('a newer full copy: a device joining it stops too', async () => {
+    startServer();
+    const pc = await device('JK-1');
+    pc.sell('s1');
+    await pc.sync(DAY1);
+    const cur = server.get('JK-1')!.current!;
+    cur.file = JSON.stringify({ ...JSON.parse(cur.file), khataFormat: 99 });
+    const ph = await device('JK-1', emptyKhata());
+    ph.sell('s2');
+    const puts = traffic.puts;
+    await expect(ph.sync(DAY1)).rejects.toMatchObject({ name: 'NewerKhataError' });
+    expect(traffic.puts).toBe(puts);
+    expect(ids(ph.khata!)).toEqual(['s2']);
+  });
+
+  it('today’s own format is accepted', async () => {
+    const { assertKnownFormat, KHATA_FORMAT } = await import('@/lib/backup');
+    expect(() => assertKnownFormat({ khataFormat: KHATA_FORMAT })).not.toThrow();
+    expect(() => assertKnownFormat({})).not.toThrow();
+  });
+});

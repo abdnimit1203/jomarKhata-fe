@@ -25,5 +25,9 @@ export const MORE_ITEMS: Array<{ route: AppRoute; label: string; hint: string; i
   { route: 'settings', label: 'সেটিংস', hint: 'দোকানের তথ্য, ব্যাকআপ', icon: 'settings', tone: 'slate' },
 ];
 
+/** In "আরও" the books come first as tiles, then the tools. */
+export const MORE_BOOKS = MORE_ITEMS.slice(0, 4);
+export const MORE_TOOLS = MORE_ITEMS.slice(4);
+
 /** Routes that the "আরও" tab represents (so the tab shows as active). */
 export const MORE_ROUTES: AppRoute[] = MORE_ITEMS.map((i) => i.route);

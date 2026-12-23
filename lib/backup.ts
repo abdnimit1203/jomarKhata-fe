@@ -60,6 +60,26 @@ export interface BackupPreview {
 
 export class BackupError extends Error {}
 
+/**
+ * What a khata may hold (order khata safety step, ORDER_KHATA_PLAN §5). An app only keeps the tables
+ * it knows, so an older app would silently drop a newer app's rows and then put that shorter khata
+ * online. A file or sync piece written with things older apps don't know carries `khataFormat`
+ * (missing = 1); an app that meets a higher number than its own takes nothing and sends nothing.
+ * Raise this together with the code that writes the new tables.
+ */
+export const KHATA_FORMAT = 1;
+
+export class NewerKhataError extends BackupError {
+  constructor() {
+    super('এই খাতা অ্যাপের নতুন ভার্সনে লেখা। অ্যাপ আপডেট করুন, তারপর আবার চেষ্টা করুন। এই ফোনের হিসাব নিরাপদ আছে।');
+    this.name = 'NewerKhataError';
+  }
+}
+
+export function assertKnownFormat(source: Record<string, unknown>) {
+  if (typeof source.khataFormat === 'number' && source.khataFormat > KHATA_FORMAT) throw new NewerKhataError();
+}
+
 // ---------------------------------------------------------------- hashing / crypto (WebCrypto)
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -178,6 +198,7 @@ export async function parseBackup(text: string, password?: string): Promise<{ da
     if (!isObj(json)) throw new BackupError('ফাইলটি জমারখাতার ব্যাকআপ নয়।');
   }
 
+  assertKnownFormat(json);
   const notes: string[] = [];
   let formatVersion: 1 | 2;
   let checksumVerified = false;

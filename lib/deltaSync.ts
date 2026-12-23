@@ -21,10 +21,12 @@
  *   replaced the copy) or anything else → a full join + new full copy.
  * - first run on a device (no sync state for this account) = a full join, then pieces from there.
  * - reset on THIS device (`resetPending`) → full copy with `reset: true` (new epoch, no join).
+ * - a piece or full copy from a newer app (`khataFormat`) → NewerKhataError before anything is taken
+ *   or sent: this app would drop the rows it doesn't know. Entries stay pending until it is updated.
  * - another account's khata on this device → 'ask' (Q5): never joined, nothing sent.
  */
 import { ApiError, apiFetch } from './api';
-import { BACKUP_TABLES, buildBackupFile, parseBackup, type BackupData } from './backup';
+import { BACKUP_TABLES, assertKnownFormat, buildBackupFile, parseBackup, type BackupData } from './backup';
 import { mergeKhata } from './khataMerge';
 import {
   CloudConflictError,
@@ -227,6 +229,7 @@ export function diffKhata(before: BackupData, after: BackupData): RowChange | nu
 export function parsePiece(text: string): Piece {
   const p = JSON.parse(text) as unknown;
   if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('piece is not an object');
+  assertKnownFormat(p as Record<string, unknown>);
   for (const t of PIECE_TABLES) {
     const rows = (p as Record<string, unknown>)[t];
     if (rows === undefined) continue;

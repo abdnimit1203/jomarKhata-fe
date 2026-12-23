@@ -9,7 +9,7 @@ import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { FeatureIcon, type FeatureTone } from '@/components/ui/FeatureIcon';
 import { useJomarkhata, type ActiveSheet } from '@/context/JomarkhataContext';
 import { formatBanglaNumber } from '@/lib/format';
-import { MORE_ITEMS } from './navigation';
+import { MORE_BOOKS, MORE_TOOLS } from './navigation';
 import { T } from '@/lib/terms';
 
 const QUICK_ACTIONS: Array<{ label: string; hint: string; icon: AppIconName; tone: FeatureTone; sheet: ActiveSheet }> = [
@@ -69,8 +69,25 @@ export function MoreSheet({ onClose }: { onClose: () => void }) {
   const help = supportLink(data?.businessProfile.shopName);
   return (
     <ModalSheet open onClose={onClose} title="আরও" subtitle={data?.businessProfile.shopName || 'জমারখাতা'}>
+      <h3 className="mb-2 text-sm font-semibold text-ink-muted">হিসাবের খাতা</h3>
+      <div className="grid grid-cols-2 gap-2.5">
+        {MORE_BOOKS.map((item) => (
+          <button
+            key={item.route}
+            type="button"
+            onClick={() => navigate(item.route)}
+            className="flex min-h-16 items-center gap-2.5 rounded-2xl bg-white p-3 text-left shadow-card transition-transform active:scale-[0.98]"
+          >
+            <FeatureIcon tone={item.tone} size="sm">
+              <AppIcon name={item.icon} />
+            </FeatureIcon>
+            <span className="min-w-0 text-sm leading-tight font-semibold text-ink">{item.label}</span>
+          </button>
+        ))}
+      </div>
+      <h3 className="mt-5 mb-1 text-sm font-semibold text-ink-muted">দেখুন ও ঠিক করুন</h3>
       <div className="divide-y divide-border">
-        {MORE_ITEMS.map((item) => (
+        {MORE_TOOLS.map((item) => (
           <button
             key={item.route}
             type="button"

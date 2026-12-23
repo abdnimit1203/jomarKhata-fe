@@ -49,7 +49,7 @@ import { StockView } from '@/components/views/StockView';
 import { ReportsView } from '@/components/views/ReportsView';
 import { SettingsView } from '@/components/views/SettingsView';
 import { WelcomeScreen } from '@/components/onboarding/WelcomeScreen';
-import { FirstRunGuide, REPLAY_EVENT } from '@/components/onboarding/FirstRunGuide';
+import { FirstRunGuide, REPLAY_EVENT, markGuideDone } from '@/components/onboarding/FirstRunGuide';
 import { WelcomeRules, markRulesSeen, rulesSeen } from '@/components/onboarding/WelcomeRules';
 import { BugReport } from '@/components/support/BugReport';
 import { CloudBackupRunner } from '@/components/support/CloudBackupRunner';
@@ -57,6 +57,8 @@ import { AuthScreen } from '@/components/onboarding/AuthScreen';
 import { greetingText, useGreetingKey } from '@/lib/greeting';
 import { authProvider } from '@/lib/auth-firebase';
 import { ShopSetupScreen } from '@/components/onboarding/ShopSetupScreen';
+import { FindKhata } from '@/components/onboarding/FindKhata';
+import { KhataArrived } from '@/components/onboarding/KhataArrived';
 import { LegacyChoiceScreen } from '@/components/onboarding/LegacyChoiceScreen';
 import type { AppRoute } from '@/types/domain';
 import { VideoHelpChip } from '@/components/support/TutorialVideos';
@@ -73,6 +75,9 @@ const DESKTOP_NAV: Array<{ id: AppRoute; label: string; icon: React.ComponentTyp
   { id: 'reports', label: 'ব্যবসার রিপোর্ট', icon: BarChart3 },
   { id: 'settings', label: 'বিজনেস সেটিংস', icon: Settings },
 ];
+
+/** Small heading shown above the first item of each group in the PC sidebar. */
+const NAV_GROUPS: Partial<Record<AppRoute, string>> = { sales: 'হিসাবের খাতা', stock: 'স্টক ও রিপোর্ট', settings: 'দোকান' };
 
 /**
  * Connection indicator: just a softly pulsing green dot when online, a Wi-Fi-off icon when offline.
@@ -140,6 +145,7 @@ export function AppShell() {
     access,
     auth,
     completeSignIn,
+    signOut,
     guestMode,
     chooseGuest,
     authReady,
@@ -147,7 +153,10 @@ export function AppShell() {
   // guest mode → one tap to sign in from anywhere (not hidden in Settings)
   const [loginOpen, setLoginOpen] = useState(false);
   const greeting = greetingText(useGreetingKey());
-  const [setupOpen, setSetupOpen] = useState(false);
+  /** The signed-in account that has no khata online: only then the setup questions come. */
+  const [newShopFor, setNewShopFor] = useState<string | null>(null);
+  /** A khata was just brought to this phone after signing in: say what came. */
+  const [arrived, setArrived] = useState(false);
   const pending = data?.pendingSyncCount ?? 0;
   const isHome = activeRoute === 'dashboard';
   // "শুরু করার আগে" (do / don't) comes once, before the button tour; "আবার দেখুন" replays both.
@@ -159,15 +168,27 @@ export function AppShell() {
   }, []);
   const appReady = !isLoading && !error && phase === 'ready' && mode === 'real';
 
-  // S3 first run: welcome → shop setup (empty khata), or the D15 choice for an older build's data.
+  // S3 first run: welcome → sign in → this account's khata comes by itself, or shop setup when it has
+  // none. Or the D15 choice for an older build's data.
   if (!isLoading && !error && phase === 'welcome') {
     return (
       <>
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-        {setupOpen ? (
-          <ShopSetupScreen onBack={() => setSetupOpen(false)} />
+        {auth.status !== 'authenticated' ? (
+          authReady ? <WelcomeScreen onStart={() => {}} /> : <StartSplash />
+        ) : newShopFor === auth.user.accountId ? (
+          <ShopSetupScreen onBack={() => void signOut()} />
         ) : (
-          <WelcomeScreen onStart={() => setSetupOpen(true)} />
+          <FindKhata
+            onNone={() => setNewShopFor(auth.user.accountId)}
+            onBrought={() => {
+              // they know the app already: no rules sheet, no button tour
+              markRulesSeen();
+              markGuideDone();
+              setRulesDone(true);
+              setArrived(true);
+            }}
+          />
         )}
       </>
     );
@@ -223,6 +244,17 @@ export function AppShell() {
       {/* first-run guide: real khata, home screen, once per phone */}
       <BugReport />
       <CloudBackupRunner />
+      {data && (
+        <KhataArrived
+          open={arrived && appReady}
+          data={data}
+          onClose={() => setArrived(false)}
+          onOlder={() => {
+            setArrived(false);
+            navigate('settings');
+          }}
+        />
+      )}
       <WelcomeRules
         open={appReady && !rulesDone}
         onDone={() => {
@@ -263,8 +295,9 @@ export function AppShell() {
               const Icon = item.icon;
               const active = activeRoute === item.id;
               return (
+                <React.Fragment key={item.id}>
+                {NAV_GROUPS[item.id] && <p className="px-3.5 pt-3 pb-1 text-xs font-semibold text-ink-subtle">{NAV_GROUPS[item.id]}</p>}
                 <button
-                  key={item.id}
                   type="button"
                   onClick={() => navigate(item.id)}
                   className={`flex min-h-[44px] w-full items-center gap-3 rounded-2xl px-3.5 text-sm font-medium whitespace-nowrap transition-colors ${
@@ -276,6 +309,7 @@ export function AppShell() {
                   <Icon className="h-5 w-5 shrink-0" />
                   <span className="truncate">{item.label}</span>
                 </button>
+                </React.Fragment>
               );
             })}
           </nav>

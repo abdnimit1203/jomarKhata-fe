@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react';
 import { RestoreFlow } from '@/components/settings/RestoreFlow';
 import { AuthScreen } from './AuthScreen';
 import { useJomarkhata } from '@/context/JomarkhataContext';
+import { authProvider } from '@/lib/auth-firebase';
 
 interface WelcomeScreenProps {
   /** Open the shop setup form: after signing in, or in guest / test mode. */
@@ -15,7 +16,8 @@ interface WelcomeScreenProps {
  * First screen (owner, 2026-11-24): ONE choice. Full-screen illustration (`/brand/welcome-banner.webp`,
  * 74 KB, cached by the service worker so it shows offline), headline in the empty sky at the top,
  * and at the bottom a fade with a single "শুরু করুন" button that goes to sign-in. Accounts are
- * mandatory (email), so sign-in IS "start". Restoring from a backup file stays as a small link.
+ * mandatory (email), so sign-in IS "start", and an old khata comes back by itself after it (FindKhata).
+ * A backup file is asked for only in the shop setup, or here when sign-in isn't available.
  *
  * Honest auth: sign-in needs the backend. Until it exists, the sign-in screen says so and offers a
  * temporary "try without login" path; that path disappears by itself once a real provider is available.
@@ -79,7 +81,11 @@ export function WelcomeScreen({ onStart }: WelcomeScreenProps) {
           <ArrowRight className="h-5 w-5" />
         </button>
 
-        {/* New phone / reinstalled app: bring the khata back from a backup file (S8). */}
+        {authProvider.available ? (
+          <p className="mt-4 text-center text-sm text-ink-muted">আগে ব্যবহার করেছেন? একই অ্যাকাউন্টে ঢুকলেই সব হিসাব চলে আসবে।</p>
+        ) : (
+          <>
+        {/* No sign-in configured: a backup file is the only way back in (S8). */}
         <p className="mt-4 text-center text-sm font-medium text-ink-muted">
           আগের হিসাবের ব্যাকআপ ফাইল আছে?{' '}
           <button
@@ -95,6 +101,8 @@ export function WelcomeScreen({ onStart }: WelcomeScreenProps) {
           <div className="mt-3 rounded-2xl bg-white p-4 shadow-card">
             <RestoreFlow />
           </div>
+        )}
+          </>
         )}
       </div>
     </div>

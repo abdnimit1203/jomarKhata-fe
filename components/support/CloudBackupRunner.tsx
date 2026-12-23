@@ -20,7 +20,7 @@
  * (CloudChoice). ✕ hides it for this session only. Writing entries on the phone is never blocked.
  */
 import { useEffect, useRef, useState } from 'react';
-import { CloudUpload, X } from 'lucide-react';
+import { CloudUpload, RefreshCw, X } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import {
   CLOUD_BASE_EVENT,
@@ -32,7 +32,9 @@ import {
   type CloudMeta,
   type ConflictReason,
 } from '@/lib/cloudBackup';
+import { NewerKhataError } from '@/lib/backup';
 import { khataStats } from '@/lib/khataStats';
+import { updateNow } from '@/lib/pwa';
 import { CloudChoice } from '@/components/settings/CloudChoice';
 import { SYNC_DONE_EVENT, SYNC_NOW_EVENT } from './SyncNowBar';
 
@@ -53,6 +55,8 @@ export function CloudBackupRunner() {
   // Re-check the reminder after each attempt (it reads the last save time from storage).
   const [, setTick] = useState(0);
   const [saving, setSaving] = useState(false);
+  // Another device uses a newer app: nothing travels until this one is updated (lib/backup KHATA_FORMAT).
+  const [outdated, setOutdated] = useState(false);
   /** What one round did, so the "এখন রাখুন" button can say it. */
   type RunResult = 'saved' | 'same' | 'skipped' | 'failed' | 'stopped';
   const runRef = useRef<(urgent: boolean) => Promise<RunResult>>(async () => 'skipped');
@@ -96,7 +100,8 @@ export function CloudBackupRunner() {
       } else {
         result = r.pushed > 0 || r.full ? 'saved' : 'same';
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof NewerKhataError) setOutdated(true);
       dirty.current = true; // offline / server busy: try again later
     } finally {
       busy.current = false;
@@ -186,6 +191,23 @@ export function CloudBackupRunner() {
           <X className="h-4 w-4" />
         </button>
         <CloudChoice cloud={question.cloud} reason={question.reason} />
+      </div>
+    );
+  }
+
+  if (outdated) {
+    return (
+      <div role="alert" className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-warning-soft p-3 shadow-card lg:bottom-6">
+        <p className="flex-1 text-sm font-semibold text-warning-ink">
+          অ্যাপ আপডেট করুন। তার আগে নতুন হিসাব অনলাইনে যাবে না, তবে এই ফোনে নিরাপদ আছে।
+        </p>
+        <button
+          type="button"
+          onClick={updateNow}
+          className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-sm font-bold text-on-primary"
+        >
+          <RefreshCw className="h-4 w-4" /> আপডেট
+        </button>
       </div>
     );
   }

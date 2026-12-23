@@ -1,99 +1,104 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowLeft, FlaskConical, Gift, Info, Lock, Mail } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { SegmentedControl } from '@/components/ui/segmented';
+import { Check, Eye, EyeOff, Gift } from 'lucide-react';
 import type { AuthProvider, AuthState } from '@/lib/auth';
 import { addReferral, authProvider } from '@/lib/auth-firebase';
 import { useOnline } from '@/hooks/use-online';
 import { normalizeReferralCode, referralFromSearch } from '@/lib/referral';
+import { FIELD, FormError, MAIN_BUTTON, OnboardingFrame, TEXT_BUTTON } from './OnboardingFrame';
+
+type Step = 'start' | 'password';
+const EMAIL = /^\S+@\S+\.\S+$/;
+const MIN_PASSWORD = 6;
 
 /**
- * Sign in / create account (owner, 2026-11-24: accounts are email-based and login is the normal way in).
- * - Google, or email + password (with "forgot password"). Firebase checks the password; our server
- *   never sees or stores it.
- * - Optional referral code (only used when a NEW account is created). `?ref=CODE` pre-fills it.
- * - "গেস্ট / টেস্ট মোড" is always offered: a khata on this phone only. Nothing goes to the server,
- *   and resetting the phone loses it.
+ * Sign in / new account, one thing at a time (owner, 23/12/2026: clean, usual layout, easy).
+ *  1. "Google দিয়ে লগইন" (old and new accounts alike) · অথবা · email → এগিয়ে যান
+ *  2. password
+ * What happens to an existing khata after signing in is not decided here: AppShell looks it up and
+ * brings it by itself (FindKhata).
+ * Firebase checks the password; our server never sees or stores it. A `?ref=CODE` link is used for a
+ * new account; without one, a new account is asked once for a referral code (it can be skipped).
  */
 export function AuthScreen({
   onBack,
-  onGuest,
   onSignedIn,
   provider = authProvider,
 }: {
   onBack: () => void;
-  /** Guest / test mode: continue without an account (this phone only). */
-  onGuest?: () => void;
   /** A real session was opened. */
   onSignedIn?: (state: AuthState) => void | Promise<void>;
   provider?: AuthProvider;
 }) {
   const online = useOnline();
+  const [step, setStep] = useState<Step>('start');
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [referral, setReferral] = useState(() => (typeof window !== 'undefined' ? referralFromSearch(window.location?.search ?? '') ?? '' : ''));
-  const [referralError, setReferralError] = useState<string | null>(null);
+  const [referral] = useState(() => (typeof window !== 'undefined' ? referralFromSearch(window.location?.search ?? '') : null));
   // one-time referral step after a new account is created
   const [pending, setPending] = useState<AuthState | null>(null);
-  const [claimCode, setClaimCode] = useState(referral);
-  const [claimError, setClaimError] = useState<string | null>(null);
-  const [claimBusy, setClaimBusy] = useState(false);
+  const [claimCode, setClaimCode] = useState('');
 
-  /** {} = no code; null = a code that isn't valid (asks to fix or clear it). */
-  const referralOption = (): { referralCode?: string } | null => {
-    if (!referral.trim()) return {};
-    const code = normalizeReferralCode(referral);
-    if (!code) {
-      setReferralError('রেফারেল কোডটি ঠিক নেই। না থাকলে ঘরটি খালি রাখুন।');
-      return null;
-    }
-    setReferralError(null);
-    return { referralCode: code };
+  const say = (error: string | null, note: string | null = null) => {
+    setMessage(error);
+    setInfo(note);
+  };
+  const go = (to: Step) => {
+    say(null);
+    setStep(to);
   };
 
   const attempt = async (fn: () => Promise<AuthState | void>) => {
     setBusy(true);
-    setMessage(null);
-    setInfo(null);
+    say(null);
     try {
       const state = await fn();
       if (state && state.status === 'authenticated') {
-        // A brand-new account with no referrer (e.g. Google, or the code was skipped): ask ONCE.
+        // A brand-new account with no referrer (e.g. Google, or no code in the link): ask ONCE.
         if (state.user.isNewAccount && state.user.canAddReferral) setPending(state);
         else await onSignedIn?.(state);
       }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'লগইন করা যায়নি।');
+      // "আমি নতুন" with an email that already has an account: same page, now signing in
+      if ((err as { code?: string }).code === 'auth/email-already-in-use') {
+        setMode('signin');
+        say(null, 'এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে। সেটার পাসওয়ার্ড দিয়ে ঢুকুন।');
+      } else setMessage(err instanceof Error ? err.message : 'লগইন করা যায়নি।');
     } finally {
       setBusy(false);
     }
   };
 
+  const opt = referral ? { referralCode: referral } : {};
+
   const submitEmail = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setMessage('ইমেইল ঠিকভাবে লিখুন।');
-    if (password.length < 6) return setMessage('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন।');
-    if (mode === 'signin') return void attempt(() => provider.signInWithEmail(email, password));
-    const opt = referralOption();
-    if (opt) void attempt(() => provider.signUpWithEmail(email, password, opt));
+    if (!EMAIL.test(email.trim())) return say('ইমেইল ঠিকভাবে লিখুন। যেমন: rahim@gmail.com');
+    setPassword('');
+    go('password');
+  };
+  const switchMode = () => {
+    say(null);
+    setMode((m) => (m === 'signin' ? 'signup' : 'signin'));
   };
 
-  const forgot = () => {
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setMessage('আগে ইমেইল লিখুন, তারপর "পাসওয়ার্ড ভুলে গেছি" চাপুন।');
+  const submitPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password.length < MIN_PASSWORD) return say('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন।');
+    void attempt(() => (mode === 'signin' ? provider.signInWithEmail(email, password) : provider.signUpWithEmail(email, password, opt)));
+  };
+
+  const forgot = () =>
     void attempt(async () => {
       await provider.sendPasswordReset(email);
-      setInfo('পাসওয়ার্ড বদলানোর লিংক আপনার ইমেইলে পাঠানো হয়েছে।');
+      say(null, 'পাসওয়ার্ড বদলানোর লিংক আপনার ইমেইলে পাঠানো হয়েছে। ইমেইল খুলে লিংকে চাপুন।');
     });
-  };
-
-  const field =
-    'h-12 w-full rounded-2xl border border-border-strong bg-white pr-4 pl-11 text-base text-ink focus:border-primary-ink focus:outline-none';
 
   if (pending) {
     const finish = async (state: AuthState) => {
@@ -103,25 +108,20 @@ export function AuthScreen({
     const submitClaim = async (e: React.FormEvent) => {
       e.preventDefault();
       const code = normalizeReferralCode(claimCode);
-      if (!code) return setClaimError('রেফারেল কোডটি ঠিক নেই।');
-      setClaimBusy(true);
-      setClaimError(null);
+      if (!code) return say('রেফারেল কোডটি ঠিক নেই।');
+      setBusy(true);
+      say(null);
       try {
         await finish(await addReferral(code));
       } catch (err) {
-        setClaimError(err instanceof Error ? err.message : 'কোড যোগ করা যায়নি।');
+        say(err instanceof Error ? err.message : 'কোড যোগ করা যায়নি।');
       } finally {
-        setClaimBusy(false);
+        setBusy(false);
       }
     };
     return (
-      <div className="min-h-dvh bg-canvas">
-        <form onSubmit={submitClaim} className="mx-auto max-w-md space-y-4 px-5 pt-16 pb-10">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-secondary text-primary-ink">
-            <Gift className="h-7 w-7" />
-          </span>
-          <h1 className="text-2xl font-extrabold text-ink">কেউ আপনাকে রেফার করেছে?</h1>
-          <p className="text-base text-ink-muted">থাকলে তার রেফারেল কোড দিন। এটা শুধু একবারই দেওয়া যায়।</p>
+      <OnboardingFrame title="কেউ আপনাকে রেফার করেছে?" subtitle="থাকলে তার রেফারেল কোড দিন। না থাকলে এগিয়ে যান।">
+        <form onSubmit={submitClaim} className="space-y-4">
           <input
             id="claim-referral"
             autoCapitalize="characters"
@@ -130,166 +130,143 @@ export function AuthScreen({
             onChange={(e) => setClaimCode(e.target.value)}
             placeholder="যেমন: JK7Q4M2X"
             aria-label="রেফারেল কোড"
-            className="h-12 w-full rounded-2xl border border-border-strong bg-white px-4 font-mono text-base tracking-wider text-ink uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case focus:border-primary-ink focus:outline-none"
+            className={`${FIELD} text-center font-mono tracking-wider uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case`}
           />
-          {claimError && <p role="alert" className="text-sm font-semibold text-danger">{claimError}</p>}
-          <Button type="submit" size="xl" fullWidth disabled={claimBusy || !claimCode.trim()}>
-            {claimBusy ? 'অপেক্ষা করুন…' : 'কোড যোগ করুন'}
-          </Button>
-          <button type="button" onClick={() => void finish(pending)} className="min-h-12 w-full text-base font-bold text-ink-muted">
+          <FormError>{message}</FormError>
+          <button type="submit" disabled={busy || !claimCode.trim()} className={MAIN_BUTTON}>
+            <Gift className="h-4 w-4" /> {busy ? 'অপেক্ষা করুন…' : 'কোড যোগ করুন'}
+          </button>
+          <button type="button" disabled={busy} onClick={() => void finish(pending)} className={`w-full ${TEXT_BUTTON}`}>
             না, এগিয়ে যান
           </button>
         </form>
-      </div>
+      </OnboardingFrame>
     );
   }
 
-  return (
-    <div className="min-h-dvh bg-canvas">
-      <div className="mx-auto max-w-md px-5 pt-6 pb-10">
+  const isNew = mode === 'signup';
+  const notice = !provider.available
+    ? 'লগইন এখন চালু নেই। একটু পরে আবার চেষ্টা করুন।'
+    : !online
+      ? 'এখন ইন্টারনেট নেই। লগইন করতে একবার নেট লাগবে। আপনার হিসাব নিরাপদ আছে।'
+      : null;
+  const feedback = (
+    <>
+      {notice && (
+        <p role="status" className="rounded-xl bg-warning-soft px-3.5 py-2.5 text-sm font-medium text-warning-ink">
+          {notice}
+        </p>
+      )}
+      <FormError>{message}</FormError>
+      {info && (
+        <p role="status" className="rounded-xl bg-success-soft px-3.5 py-2.5 text-sm font-medium text-ink">
+          {info}
+        </p>
+      )}
+    </>
+  );
+  const other = (
+    <>
+      {isNew ? 'আগে থেকেই অ্যাকাউন্ট আছে?' : 'প্রথমবার এসেছেন?'}{' '}
+      <button type="button" disabled={busy} onClick={switchMode} className={TEXT_BUTTON}>
+        {isNew ? 'লগইন করুন' : 'নতুন অ্যাকাউন্ট খুলুন'}
+      </button>
+    </>
+  );
+
+  if (step === 'start')
+    return (
+      <OnboardingFrame
+        onBack={onBack}
+        title={isNew ? 'নতুন অ্যাকাউন্ট খুলুন' : 'লগইন করুন'}
+        subtitle={isNew ? 'এক মিনিটেই হয়ে যাবে' : 'আগের সব হিসাব নিজে থেকেই চলে আসবে'}
+        footer={other}
+      >
+        {isNew && referral && (
+          <p className="flex items-center justify-center gap-2 text-sm font-medium text-ink">
+            <Gift className="h-4 w-4 shrink-0 text-success" /> রেফারেল কোড <span className="font-mono">{referral}</span> যোগ হবে
+          </p>
+        )}
         <button
           type="button"
-          onClick={onBack}
-          aria-label="পিছনে যান"
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink shadow-card"
+          disabled={busy || !provider.available}
+          onClick={() => void attempt(() => provider.signInWithGoogle(opt))}
+          className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border-strong bg-white text-base font-medium text-ink transition-colors hover:bg-canvas disabled:opacity-50"
         >
-          <ArrowLeft className="h-5 w-5" />
+          {/* Official multicolour "G" (Google's sign-in branding guidelines allow it on a Google sign-in button) */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icons/google-g.svg" alt="" width={20} height={20} />
+          {busy ? 'অপেক্ষা করুন…' : isNew ? 'Google দিয়ে অ্যাকাউন্ট খুলুন' : 'Google দিয়ে লগইন করুন'}
         </button>
-        <h1 className="mt-5 text-2xl font-extrabold text-ink">{mode === 'signin' ? 'লগইন করুন' : 'নতুন অ্যাকাউন্ট খুলুন'}</h1>
-        <p className="mt-1 text-base text-ink-muted">অ্যাকাউন্ট থাকলে ফোন বদলালেও হিসাব ফেরত পাবেন।</p>
-
-        {provider.available && !online && (
-          <p role="status" className="mt-4 flex items-start gap-2.5 rounded-2xl bg-warning-soft p-3.5 text-sm font-semibold text-warning-ink">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" />
-            এখন ইন্টারনেট নেই। লগইন করতে একবার নেট লাগবে। নেট চালু হলে আবার চেষ্টা করুন — আপনার হিসাব নিরাপদ আছে।
-          </p>
-        )}
-        {!provider.available && (
-          <p role="status" className="mt-4 flex items-start gap-2.5 rounded-2xl bg-warning-soft p-3.5 text-sm font-semibold text-warning-ink">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" />
-            লগইন এখন চালু নেই। একটু পরে আবার চেষ্টা করুন।
-          </p>
-        )}
-
-        <div className="mt-5 space-y-4 rounded-3xl bg-white p-5 shadow-card">
-          {/* sign in / create account */}
-          <SegmentedControl
-            aria-label="লগইন না নতুন অ্যাকাউন্ট"
-            variant="track"
-            fullWidth
-            value={mode}
-            onValueChange={(v) => setMode(v as 'signin' | 'signup')}
-            options={[
-              { value: 'signin', label: 'লগইন' },
-              { value: 'signup', label: 'নতুন অ্যাকাউন্ট' },
-            ]}
-          />
-
-          {mode === 'signup' && (
-            <div>
-              <label htmlFor="auth-referral" className="mb-1.5 block text-sm font-semibold text-ink-muted">
-                রেফারেল কোড <span className="font-normal text-ink-subtle">(ঐচ্ছিক)</span>
-              </label>
-              <div className="relative">
-                <Gift className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
-                <input
-                  id="auth-referral"
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  value={referral}
-                  onChange={(e) => setReferral(e.target.value)}
-                  placeholder="কেউ কোড দিয়ে থাকলে লিখুন"
-                  className={`${field} font-mono tracking-wider uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case`}
-                />
-              </div>
-              {referralError && <p className="mt-1 text-sm font-semibold text-danger">{referralError}</p>}
-            </div>
-          )}
-
-          <Button
-            variant="secondary"
-            size="xl"
-            fullWidth
-            disabled={busy}
-            onClick={() => {
-              const opt = mode === 'signup' ? referralOption() : {};
-              if (opt) void attempt(() => provider.signInWithGoogle(opt));
-            }}
-          >
-            {/* Official multicolour "G" (Google's sign-in branding guidelines allow it on a Google sign-in button) */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/google-g.svg" alt="" aria-hidden="true" width={22} height={22} className="h-5.5 w-5.5 shrink-0" /> Google দিয়ে {mode === 'signin' ? 'লগইন' : 'অ্যাকাউন্ট খুলুন'}
-          </Button>
-
-          <div className="flex items-center gap-3 text-sm text-ink-subtle">
-            <span className="h-px flex-1 bg-border" /> অথবা ইমেইল দিয়ে <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <form onSubmit={submitEmail} className="space-y-3" noValidate>
-            <div className="relative">
-              <Mail className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
-              <input
-                id="auth-email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                aria-label="ইমেইল"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="আপনার ইমেইল"
-                className={field}
-              />
-            </div>
-            <div className="relative">
-              <Lock className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
-              <input
-                id="auth-password"
-                type="password"
-                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                aria-label="পাসওয়ার্ড"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'signin' ? 'পাসওয়ার্ড' : 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)'}
-                className={field}
-              />
-            </div>
-
-
-            <Button type="submit" size="xl" fullWidth disabled={busy}>
-              {busy ? 'অপেক্ষা করুন…' : mode === 'signin' ? 'লগইন করুন' : 'অ্যাকাউন্ট খুলুন'}
-            </Button>
-            {mode === 'signin' && (
-              <button type="button" onClick={forgot} className="w-full text-center text-sm font-bold text-primary-ink">
-                পাসওয়ার্ড ভুলে গেছি
-              </button>
-            )}
-          </form>
-
-          {message && (
-            <p role="alert" className="rounded-2xl bg-danger-soft p-3 text-sm font-semibold text-danger">
-              {message}
-            </p>
-          )}
-          {info && (
-            <p role="status" className="rounded-2xl bg-success-soft p-3 text-sm font-semibold text-ink">
-              {info}
-            </p>
-          )}
+        <div className="flex items-center gap-3 py-1 text-xs text-ink-subtle">
+          <span className="h-px flex-1 bg-border-strong/60" /> অথবা <span className="h-px flex-1 bg-border-strong/60" />
         </div>
+        <form onSubmit={submitEmail} className="space-y-4" noValidate>
+          <input
+            id="auth-email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            aria-label="ইমেইল"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="আপনার ইমেইল"
+            className={FIELD}
+          />
+          {feedback}
+          <button type="submit" disabled={busy || !provider.available} className={MAIN_BUTTON}>
+            এগিয়ে যান
+          </button>
+        </form>
+      </OnboardingFrame>
+    );
 
-        {onGuest && (
-          <div className="mt-5 rounded-3xl border border-dashed border-border-strong p-4 text-center">
-            <button
-              type="button"
-              onClick={onGuest}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-base font-bold text-ink shadow-card"
-            >
-              <FlaskConical className="h-4 w-4" /> গেস্ট / টেস্ট মোডে চালান
-            </button>
-            <p className="mt-2 text-xs text-ink-muted">হিসাব শুধু এই ফোনে থাকবে, কোথাও যাবে না। ফোন রিসেট করলে সব মুছে যাবে।</p>
-          </div>
+  const longEnough = password.length >= MIN_PASSWORD;
+  return (
+    <OnboardingFrame
+      onBack={() => go('start')}
+      title={isNew ? 'একটা পাসওয়ার্ড বানান' : 'পাসওয়ার্ড দিন'}
+      subtitle={<span className="break-all">{email.trim()}</span>}
+      footer={other}
+    >
+      <form onSubmit={submitPassword} className="space-y-4" noValidate>
+        {/* for the phone's password manager: which account this password belongs to */}
+        <input type="email" autoComplete="username" value={email.trim()} readOnly hidden />
+        <div className="relative">
+          <input
+            id="auth-password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete={isNew ? 'new-password' : 'current-password'}
+            autoFocus
+            aria-label="পাসওয়ার্ড"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={`${FIELD} pr-12`}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+            className="absolute top-1/2 right-0.5 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-ink-muted"
+          >
+            {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+          </button>
+        </div>
+        {isNew && (
+          <p className={`flex items-center gap-1.5 text-sm ${longEnough ? 'font-medium text-success' : 'text-ink-muted'}`}>
+            <Check className={`h-4 w-4 ${longEnough ? '' : 'opacity-40'}`} /> কমপক্ষে ৬ অক্ষর
+          </p>
         )}
-      </div>
-    </div>
+        {feedback}
+        <button type="submit" disabled={busy} className={MAIN_BUTTON}>
+          {busy ? 'অপেক্ষা করুন…' : isNew ? 'অ্যাকাউন্ট খুলুন' : 'লগইন করুন'}
+        </button>
+        {!isNew && (
+          <button type="button" disabled={busy} onClick={forgot} className={`w-full text-sm ${TEXT_BUTTON}`}>
+            পাসওয়ার্ড ভুলে গেছি
+          </button>
+        )}
+      </form>
+    </OnboardingFrame>
   );
 }

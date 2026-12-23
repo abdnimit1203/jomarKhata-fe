@@ -38,7 +38,11 @@ describe('welcome: one choice, sign-in first', () => {
     expect(on).not.toContain('গেস্ট / টেস্ট মোডে চালান');
     expect(on).not.toContain('লগইন এখন চালু নেই');
     expect(on).toContain('id="auth-email"');
-    expect(on).toContain('id="auth-password"');
+    // one thing at a time: Google or email first, the password on the next step
+    expect(on.indexOf('Google দিয়ে লগইন করুন')).toBeGreaterThan(-1);
+    expect(on.indexOf('Google দিয়ে লগইন করুন')).toBeLessThan(on.indexOf('id="auth-email"'));
+    expect(on).not.toContain('type="password"');
+    expect(read('components/onboarding/AuthScreen.tsx')).toContain('id="auth-password"');
   });
 });
 

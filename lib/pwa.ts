@@ -27,6 +27,12 @@ export function applyUpdate() {
   waiting.postMessage({ type: "SKIP_WAITING" });
 }
 
+/** The online khata needs a newer app: activate the waiting version, or load the page fresh. */
+export function updateNow() {
+  if (waiting) applyUpdate();
+  else window.location.reload();
+}
+
 export function shouldReloadOnControllerChange(): boolean {
   return userAskedToUpdate;
 }

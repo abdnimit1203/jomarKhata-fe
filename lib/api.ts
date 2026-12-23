@@ -30,6 +30,9 @@ export async function apiFetch<T>(path: string, opts: { token?: string; method?:
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
+    // The phone has internet but our server doesn't answer: don't blame the shopkeeper's net.
+    if (typeof navigator !== 'undefined' && navigator.onLine)
+      throw new ApiError(0, 'unreachable', 'সার্ভারের সাথে যোগাযোগ হচ্ছে না। একটু পরে আবার চেষ্টা করুন।');
     throw new ApiError(0, 'offline', 'ইন্টারনেট সংযোগ নেই। নেট চালু করে আবার চেষ্টা করুন।');
   }
   const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string } & Record<string, unknown>;

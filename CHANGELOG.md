@@ -2,6 +2,16 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Clean sign-in, khata comes by itself, step-by-step setup (owner), 2026-12-23
+- **Sign-in page:** one glass card. Google button (official G) on top, "অথবা", email → password on the next step. New account = the link under the card. A `?ref=` code is shown and used; without one, a new account is asked once, as before.
+- **After signing in** the app looks for the account's khata (`FindKhata`): found → brought by itself, home opens, and a popup says the shop, first and last entry date and number of entries (`KhataArrived`). None → shop setup. Server or net problem → "আবার চেষ্টা করুন", never the setup questions. Returning owners don't get the rules sheet or the button tour. `CloudRestoreOffer` is gone (earlier copies: Settings → ব্যাকআপ).
+- **Shop setup in 3 steps:** shop name + type (tap, nothing pre-chosen) → owner + mobile → cash in hand (optional). A backup file is a small link on step 1.
+- **Home:** a nearly empty khata shows "শুরু করুন, মাত্র ৩টা কাজ" (`StarterSteps`); install and video cards moved below today's numbers. **আরও:** books as tiles, tools as rows. **PC sidebar:** grouped with headings.
+- "ইন্টারনেট সংযোগ নেই" is said only when the phone is offline; when our server doesn't answer: "সার্ভারের সাথে যোগাযোগ হচ্ছে না" (code `unreachable`).
+- Phone number field: the second outline inside the box is gone.
+- **Order khata, step 1 (guard only):** `khataFormat` in backups and pieces. A khata written by a newer app is refused with "অ্যাপ আপডেট করুন" and never overwritten. Must be live about 7 days before anything writes orders (`docs/plans/ORDER_KHATA_PLAN.md` §6).
+- Tests: `tests/find-khata.test.ts` (8), `tests/delta-sync.test.ts` (+3); sign-in tests follow the new page.
+
 ### Packages upgraded, lighter start, keyboard focus in sheets, 2026-12-23
 - **Lighter /app:** first-load JavaScript 429 KB → 374 KB (gzip). The `motion` library is gone: sheets, dialogs and toasts use CSS animations (`globals.css` `jk-*`) through `components/ui/Presence.tsx`. The photo compressor loads only when a photo is uploaded. Screens and entry forms are still loaded at start on purpose (offline-first).
 - **Keyboard / screen reader:** an open sheet or dialog now holds the focus (Tab stays inside) and gives it back on close. A closing form is `inert`, so a second tap can't press its buttons.

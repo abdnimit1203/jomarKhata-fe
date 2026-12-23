@@ -42,7 +42,7 @@ function friendly(err: unknown): Error {
     'auth/network-request-failed': 'ইন্টারনেট সংযোগ নেই। নেট চালু করে আবার চেষ্টা করুন।',
     'auth/popup-closed-by-user': 'Google লগইন বন্ধ করা হয়েছে।',
   };
-  if (map[code]) return new Error(map[code]);
+  if (map[code]) return Object.assign(new Error(map[code]), { code });
   return err instanceof Error ? err : new Error('লগইন করা যায়নি।');
 }
 

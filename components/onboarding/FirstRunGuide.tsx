@@ -31,7 +31,7 @@ function read(): boolean {
     return true; // storage blocked: don't nag every time
   }
 }
-function markDone() {
+export function markGuideDone() {
   try {
     localStorage.setItem(KEY, 'done');
   } catch {
@@ -86,7 +86,7 @@ export function FirstRunGuide({ enabled }: { enabled: boolean }) {
   }, [enabled]);
 
   const finish = useCallback(() => {
-    markDone();
+    markGuideDone();
     setOpen(false);
   }, []);
 

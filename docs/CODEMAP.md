@@ -25,7 +25,7 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
 - **Two IndexedDB databases:** `jomarkhata_db` (the real khata, plus `appMeta`) and `jomarkhata_demo` (demo only). `db/jomarkhataDb.ts` provides `getJomarkhataDb()`, which returns the active one, plus `getRealDb()`, `getDemoDb()` and `setActiveDbMode()`.
 - **Schema is v5** (v1 tables + `appMeta` + outbox indexes + `pendingRows`; v5 empties the old `syncQueue`). Locked by tests. `pendingRows` is device state, not the khata: never in a backup file or `dumpAllTables`.
 - **`jomarkhataService.bootstrap()` is read-only** and returns a phase:
-  - `welcome` (no shop) → `WelcomeScreen` → `ShopSetupScreen` → `createShop`
+  - `welcome` (no shop) → `WelcomeScreen` → `AuthScreen` → `FindKhata` → home, or `ShopSetupScreen` (3 steps) → `createShop`. All in `OnboardingFrame` (glass card)
   - `legacy_choice` (an older build's data, no `workspace` meta) → `LegacyChoiceScreen` → `keepLegacyAsMine` or `moveLegacyToDemo`
   - `ready`
 - **Demo:** `enterDemo` / `exitDemo`; `resetDemoData` works only in demo mode.
@@ -40,7 +40,7 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
 - **Whole-khata PDF → `lib/khataPdf.ts`:** sections সারসংক্ষেপ · বাকির খাতা · বিক্রি · কেনা · খরচ · বাকি ও আদায় · পণ্য ও স্টক, each a coloured table (`print-color-adjust: exact`), oldest first, active rows only, dd/MM/yyyy · HH:mm; `<title>` = file name with date + time. Also from an earlier copy ("PDF খাতা দেখুন", `copyAt` = its time). Tests: `tests/khata-pdf.test.ts`.
 - **Settings → `components/settings/EarlierCopies.tsx`** (inside `BackupSection`, signed in only): list (date · reason · KB · entries) → tap → `KhataCompare` → হ্যাঁ / না. Yes = `syncOnline()` first (unsent entries up, so the replaced khata is kept whole = undo), `applyNewerCloudCopy(text)` (safety copy), `khataWasReset()`, background round (reset epoch → every device). No "ব্যাকআপ"/"অনলাইন" words (tested).
 - **`lib/earlierCopies.ts`:** `listEarlierCopies`, `downloadEarlierCopy(id)` = full copy + its pieces joined (`joinPiece`) → backup text. `copySizeLabel(size)` → "১২ KB". Server keeps the newest 2 (owner 06/12/2026; BE `KEEP_COPIES`).
-- **New phone login → `components/onboarding/CloudRestoreOffer.tsx`** (in `ShopSetupScreen`): newest online copy (date · KB · entries) via `RestoreFlow`, and below it "অথবা আগের কপি": the earlier copies (date · KB · entries) → tap → হ্যাঁ / না → `downloadEarlierCopy` → `restoreBackup` → `khataWasReset()` → background round.
+- **New phone login → `components/onboarding/FindKhata.tsx`** (AppShell, phase `welcome` + signed in): `getCloudMeta` → exists: `downloadCloudBackup` → `applyNewerCloudCopy(quiet)` → `markInSync` → `forgetSyncState` → background round, then the `KhataArrived` popup; not exists: `ShopSetupScreen`; error: retry only. Earlier copies: Settings → ব্যাকআপ. **Format guard:** `assertKnownFormat` / `KHATA_FORMAT` in `lib/backup.ts`.
 - **Admin:** user page → "আগের হিসাব" (`EarlierCopiesAdmin` in `AdminUserDetail.tsx`) → "ফেরত দিন" (confirm) → `POST /admin/users/:accountId/copies/:id/restore` (server-side reset; the copy's pieces re-sent as new pieces; Telegram alert).
 - Tests: `tests/earlier-copies.test.ts`; BE `tests/api.test.ts` ("earlier copies").
 
