@@ -126,10 +126,52 @@ export function UsersTable({ users, empty = 'কাউকে পাওয়া 
   const fd = useFmtDate();
   const num = useNum();
   const router = useRouter();
-  if (users.length === 0) return <p className="px-4 py-8 text-center text-sm text-ink-muted">{empty}</p>;
+  if (users.length === 0) return <p className="px-4 py-8 text-center text-xs text-ink-muted sm:text-sm">{empty}</p>;
   return (
-    <div className="overflow-x-auto">
-      <table className={TABLE}>
+    <>
+      <ul className="divide-y divide-border text-xs md:hidden">
+        {users.map((u) => (
+          <li key={u.accountId} onClick={() => router.push(`/admin/users/${u.accountId}`)} className="cursor-pointer space-y-1.5 px-4 py-3 active:bg-canvas">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-bold text-ink">
+                  {u.ownerName || u.displayName || '—'}
+                  {u.status === 'blocked' && <span className="ml-1 text-danger">{tr("(বন্ধ)")}</span>}
+                  {u.role === 'super_admin' && <span className="ml-1 text-primary-ink">{tr("(অ্যাডমিন)")}</span>}
+                </p>
+                <p className="font-mono text-ink-muted">{u.accountId}</p>
+              </div>
+              <Pill status={subPillStatus(u.subscription)} />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span className="min-w-0 truncate text-ink-muted">
+                {u.shopName ? `${u.shopName} · ` : ''}
+                <span className="break-all">{u.email}</span>
+              </span>
+              {u.phone ? (
+                <a href={`tel:${u.phone}`} onClick={(e) => e.stopPropagation()} className="shrink-0 font-mono font-bold text-primary-ink hover:underline">
+                  {u.phone}
+                </a>
+              ) : (
+                <span className="shrink-0 text-danger">{tr("নম্বর নেই")}</span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-ink-muted">
+              <div className="flex items-center gap-1.5">
+                <span>{fd(u.subscription.expiresAt)}</span>
+                <DaysLeftChip sub={u.subscription} />
+              </div>
+              {u.lastPayment && (
+                <span>
+                  <b className="text-tile-green-fg">৳{num(u.lastPayment.amount)}</b> · {u.lastPayment.method}
+                </span>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto md:block">
+        <table className={TABLE}>
         <thead>
           <tr>
             <th className={TH}>{tr("আইডি")}</th>
@@ -191,6 +233,7 @@ export function UsersTable({ users, empty = 'কাউকে পাওয়া 
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
