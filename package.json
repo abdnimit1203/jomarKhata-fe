@@ -3,6 +3,7 @@
   "version": "0.7.0",
   "private": true,
   "scripts": {
+    "live:proxy": "node scripts/live-proxy.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
