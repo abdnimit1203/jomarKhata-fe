@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Noto_Sans_Bengali } from 'next/font/google';
 import { ServiceWorkerRegister } from '@/components/pwa/ServiceWorkerRegister';
 import { DEVELOPER, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TAGLINE, siteUrl } from '@/lib/seo';
+import { STRIP_EXTENSION_ATTRIBUTES } from '@/lib/extensionAttributes';
 import './globals.css';
 
 // Single app font (owner decision, S1): Noto Sans Bengali — the generic, Android-native Bangla family.
@@ -59,6 +60,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="bn" className={notoSansBengali.variable}>
+      {process.env.NODE_ENV === 'development' && (
+        <head>
+          <script dangerouslySetInnerHTML={{ __html: STRIP_EXTENSION_ATTRIBUTES }} />
+        </head>
+      )}
       <body className="antialiased" suppressHydrationWarning>
         {children}
         <ServiceWorkerRegister />

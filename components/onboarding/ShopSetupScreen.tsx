@@ -6,7 +6,6 @@ import { useJomarkhata } from '@/context/JomarkhataContext';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { parseNumericInput } from '@/lib/format';
 import { isValidBdMobile } from '@/services/jomarkhataService';
-import { RestoreFlow } from '@/components/settings/RestoreFlow';
 import { ReqStar } from '@/components/ui/RequiredHint';
 import { PhoneInput } from '@/components/ui/PhoneInput';
 import { FIELD, FormError, MAIN_BUTTON, OnboardingFrame, TEXT_BUTTON } from './OnboardingFrame';
@@ -23,7 +22,7 @@ const STEPS = 3;
 
 /**
  * S3 shop setup: starts an EMPTY real khata (D3), in three small steps: shop → owner → cash in hand.
- * Only shown when the signed-in account has no khata online (FindKhata looks first).
+ * Only for a new shop: FindKhata looks first, and `onBack` / the small link go back there.
  * Required (owner, 2026-12-04): shop name, owner's name and mobile — the owner needs them to find and
  * help the shop. All of it can be changed later in সেটিংস → দোকানের তথ্য. Cash is optional.
  */
@@ -31,7 +30,6 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
   const { actions, auth } = useJomarkhata();
   const [step, setStep] = useState(1);
   const [showOther, setShowOther] = useState(false);
-  const [showRestore, setShowRestore] = useState(false);
   const [shopName, setShopName] = useState('');
   // the Google account's name is usually right; it can be typed over
   const [ownerName, setOwnerName] = useState(auth.status === 'authenticated' ? auth.user.displayName ?? '' : '');
@@ -107,26 +105,9 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
       subtitle={subtitle}
       footer={
         step === 1 && (
-          <>
-            {/* A second Gmail is the usual reason for "my khata is gone" */}
-            {auth.status === 'authenticated' && (
-              <p>
-                <span className="font-semibold break-all text-ink">{auth.user.email}</span> দিয়ে আগের কোনো হিসাব নেই। অন্য ইমেইলে ছিল?{' '}
-                <button type="button" onClick={onBack} className={TEXT_BUTTON}>
-                  সেটা দিয়ে ঢুকুন
-                </button>
-              </p>
-            )}
-            {/* No khata online, but a backup file from an old phone (S8) */}
-            <button type="button" onClick={() => setShowRestore((v) => !v)} aria-expanded={showRestore} className={TEXT_BUTTON}>
-              আগের ব্যাকআপ ফাইল আছে?
-            </button>
-            {showRestore && (
-              <div className="jk-glass mt-2 rounded-2xl p-4 text-left">
-                <RestoreFlow />
-              </div>
-            )}
-          </>
+          <button type="button" onClick={onBack} className={TEXT_BUTTON}>
+            আগে হিসাব রাখতেন? খুঁজে আনুন
+          </button>
         )
       }
     >

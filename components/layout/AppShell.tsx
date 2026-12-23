@@ -145,7 +145,6 @@ export function AppShell() {
     access,
     auth,
     completeSignIn,
-    signOut,
     guestMode,
     chooseGuest,
     authReady,
@@ -155,6 +154,8 @@ export function AppShell() {
   const greeting = greetingText(useGreetingKey());
   /** The signed-in account that has no khata online: only then the setup questions come. */
   const [newShopFor, setNewShopFor] = useState<string | null>(null);
+  /** Back from the setup questions: "did you have a khata before?" */
+  const [askOld, setAskOld] = useState(false);
   /** A khata was just brought to this phone after signing in: say what came. */
   const [arrived, setArrived] = useState(false);
   const pending = data?.pendingSyncCount ?? 0;
@@ -177,9 +178,15 @@ export function AppShell() {
         {auth.status !== 'authenticated' ? (
           authReady ? <WelcomeScreen onStart={() => {}} /> : <StartSplash />
         ) : newShopFor === auth.user.accountId ? (
-          <ShopSetupScreen onBack={() => void signOut()} />
+          <ShopSetupScreen
+            onBack={() => {
+              setAskOld(true);
+              setNewShopFor(null);
+            }}
+          />
         ) : (
           <FindKhata
+            ask={askOld}
             onNone={() => setNewShopFor(auth.user.accountId)}
             onBrought={() => {
               // they know the app already: no rules sheet, no button tour

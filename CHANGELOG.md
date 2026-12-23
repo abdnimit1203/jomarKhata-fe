@@ -2,6 +2,11 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Old user or new user? Asked right after sign-in (owner), 2026-12-23
+- **Khata online:** "আপনার আগের হিসাব পাওয়া গেছে" lists the newest copy (already chosen) and the earlier ones with date, entries and size; "এই হিসাব আনুন" brings the chosen one and opens the app. Nothing is brought unasked any more. An earlier copy says what will not show; the server keeps the newest too.
+- **Old account, nothing online:** says so with the email, and offers another email, a backup file, or a new khata. A brand-new account goes straight to the shop setup, which has a small "আগে হিসাব রাখতেন? খুঁজে আনুন" link back.
+- **Development console:** the hydration error caused by Bitdefender's browser extension (`bis_skin_checked`) is gone (`lib/extensionAttributes.ts`, development only).
+
 ### Landing page to try with a finger, safer when a login is lost (owner), 2026-12-23
 - **Landing:** night-blue ledger look, floating glass top bar (white after the hero, marks the section being read, small menu on phones). **Try-it khata** in the hero (`LandingDemo`, sums in `lib/demoKhata.ts`): pick an amount, tap বিক্রি / বাকি / আদায় / খরচ, switch the internet off and keep writing. Nothing is stored or sent. **বাকির হিসাব** (`DueCalculator`): the visitor's own numbers. No new package, no scroll script; the 115 KB hero picture is no longer loaded. Styles in `landing.css`, not loaded by /app. FAQ answer about a lost phone corrected.
 - **Google sign-in ended while the app still knows the account:** sync used to fail silently ("নেট দেখুন"). Now a bar says the khata is safe on this phone and asks to sign in again (`SignInAgainError`).

@@ -1,71 +1,74 @@
 'use client';
 
 /**
- * Right after signing in on a phone without a khata (owner, 23/12/2026: never "ফিরিয়ে আনুন" and
- * "দোকানের নাম দিন" on one page): look whether this account already has a khata online.
- * - Yes → it is brought here by itself, the home screen opens and `onBrought` shows what came.
- * - No → `onNone`: a new shop, so the setup questions.
- * - Couldn't look (net / server) → say so and try again. Never on to the setup questions, or an
- *   existing shop would start a second, empty khata.
+ * Right after signing in on a phone without a khata: is this an old user or a new one? (owner,
+ * 23/12/2026: an old user must SEE that the khata is there, choose it, and go on to the app.)
+ * - Old user, khata online → "আপনার আগের হিসাব পাওয়া গেছে": the newest copy is already chosen, the
+ *   earlier ones are below it; one button brings it and opens the app.
+ * - Old account, nothing online → said plainly, with the ways to find it (other email, backup file)
+ *   next to "নতুন খাতা শুরু করুন".
+ * - Account created just now → straight to the shop setup (`onNone`); its small link comes back here
+ *   (`ask`).
+ * - Couldn't look (net / server) → try again. Never on to the setup questions, or an existing shop
+ *   would start a second, empty khata.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
+import { RestoreFlow } from '@/components/settings/RestoreFlow';
 import { NewerKhataError } from '@/lib/backup';
-import { downloadCloudBackup, getCloudMeta, khataWasReset, markInSync, type CloudMeta } from '@/lib/cloudBackup';
-import { downloadEarlierCopy, listEarlierCopies, type EarlierCopy } from '@/lib/earlierCopies';
+import { downloadCloudBackup, getCloudMeta, khataWasReset, markInSync } from '@/lib/cloudBackup';
+import { copySizeLabel, downloadEarlierCopy, listEarlierCopies } from '@/lib/earlierCopies';
 import { formatBanglaDateTime, formatBanglaNumber } from '@/lib/format';
 import { updateNow } from '@/lib/pwa';
 import { forgetSyncState } from '@/lib/deltaSync';
-import { MAIN_BUTTON, OnboardingFrame, TEXT_BUTTON } from './OnboardingFrame';
+import { FormError, MAIN_BUTTON, OnboardingFrame, TEXT_BUTTON } from './OnboardingFrame';
 
-export function FindKhata({ onNone, onBrought }: { onNone: () => void; onBrought: (meta: CloudMeta) => void }) {
-  const { actions, signOut } = useJomarkhata();
-  const [found, setFound] = useState<CloudMeta | null>(null);
+/** The newest online khata; the other choices are earlier copies, by their id. */
+const NEWEST = 'newest';
+interface Choice {
+  id: string;
+  savedAt: string;
+  entries: number;
+  size?: number;
+}
+type Stage = 'looking' | 'choose' | 'bringing' | 'none' | 'failed';
+
+export function FindKhata({ onNone, onBrought, ask = false }: { onNone: () => void; onBrought: () => void; ask?: boolean }) {
+  const { actions, auth, signOut } = useJomarkhata();
+  const user = auth.status === 'authenticated' ? auth.user : null;
+  const [stage, setStage] = useState<Stage>('looking');
+  const [choices, setChoices] = useState<Choice[]>([]);
+  const [picked, setPicked] = useState(NEWEST);
+  const [shopName, setShopName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [newer, setNewer] = useState(false);
-  /** The newest copy could not be brought: the server's earlier copies, to choose from. */
-  const [earlier, setEarlier] = useState<EarlierCopy[] | null>(null);
+  const [showFile, setShowFile] = useState(false);
   const running = useRef(false);
 
   const look = async () => {
     if (running.current) return;
     running.current = true;
+    setStage('looking');
     setError(null);
     try {
       const meta = await getCloudMeta();
-      if (!meta.exists) return onNone();
-      setFound(meta);
-      const copy = await downloadCloudBackup();
-      // not `restoreBackup`: a shop whose paid time is over must still get its own khata back
-      await actions.applyNewerCloudCopy(copy.text, { quiet: true });
-      markInSync(copy.meta.revision ?? 0, await actions.buildCloudBackupJson());
-      forgetSyncState(); // the next round starts from this copy…
-      onBrought(copy.meta);
-      void actions.syncOnline().catch(() => undefined); // …and brings the entries written after it
+      // the list is an extra: if only it fails, the newest khata can still be brought
+      const earlier = await listEarlierCopies().catch(() => []);
+      const found: Choice[] = [
+        ...(meta.exists ? [{ id: NEWEST, savedAt: meta.savedAt ?? new Date().toISOString(), entries: meta.entries ?? 0, size: meta.size }] : []),
+        ...earlier,
+      ];
+      if (found.length) {
+        setChoices(found);
+        setPicked(found[0].id);
+        setShopName(meta.shopName || earlier[0]?.shopName || '');
+        setStage('choose');
+      } else if (user?.isNewAccount && !ask) onNone();
+      else setStage('none');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'আপনার হিসাব আনা যায়নি।');
-      // a khata written by a newer app must not be replaced by an older copy: update first
-      setNewer(err instanceof NewerKhataError);
-    } finally {
-      running.current = false;
-    }
-  };
-  const showEarlier = () =>
-    void listEarlierCopies()
-      .then(setEarlier)
-      .catch((err) => setError(err instanceof Error ? err.message : 'তালিকা আনা যায়নি।'));
-  const bringEarlier = async (copy: EarlierCopy) => {
-    if (running.current) return;
-    running.current = true;
-    try {
-      const { text } = await downloadEarlierCopy(copy.id);
-      await actions.applyNewerCloudCopy(text, { quiet: true });
-      khataWasReset(); // chosen on purpose: it becomes the khata on every device
-      onBrought({ exists: true });
-      void actions.syncOnline().catch(() => undefined);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'এই কপি আনা যায়নি।');
+      setError(err instanceof Error ? err.message : 'আপনার হিসাব খোঁজা যায়নি।');
+      setStage('failed');
     } finally {
       running.current = false;
     }
@@ -75,41 +78,128 @@ export function FindKhata({ onNone, onBrought }: { onNone: () => void; onBrought
     void lookRef.current();
   }, []);
 
-  if (error)
+  const bring = async () => {
+    if (running.current) return;
+    running.current = true;
+    setStage('bringing');
+    setError(null);
+    try {
+      // `applyNewerCloudCopy`, not `restoreBackup`: a shop whose paid time is over must still get its khata
+      if (picked === NEWEST) {
+        const copy = await downloadCloudBackup();
+        await actions.applyNewerCloudCopy(copy.text, { quiet: true });
+        markInSync(copy.meta.revision ?? 0, await actions.buildCloudBackupJson());
+        forgetSyncState(); // the next round starts from this copy…
+      } else {
+        const { text } = await downloadEarlierCopy(picked);
+        await actions.applyNewerCloudCopy(text, { quiet: true });
+        khataWasReset(); // chosen on purpose: it becomes the khata everywhere; the server keeps the newest too
+      }
+      onBrought();
+      void actions.syncOnline().catch(() => undefined); // …and brings the entries written after it
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'এই হিসাব আনা যায়নি।');
+      // written by a newer app: an older copy must not replace it, update first
+      setNewer(err instanceof NewerKhataError);
+      setStage('choose');
+    } finally {
+      running.current = false;
+    }
+  };
+
+  const otherAccount = (
+    <button type="button" onClick={() => void signOut()} className={TEXT_BUTTON}>
+      অন্য ইমেইল দিয়ে ঢুকুন
+    </button>
+  );
+
+  if (stage === 'failed')
     return (
-      <OnboardingFrame title="এখন হিসাব খোঁজা গেল না" subtitle={error}>
+      <OnboardingFrame title="এখন হিসাব খোঁজা গেল না" subtitle={error} footer={otherAccount}>
         <p className="rounded-xl bg-secondary px-3.5 py-2.5 text-center text-sm text-ink">আগের হিসাব থাকলে তার কিছুই মুছে যায়নি।</p>
-        <button type="button" onClick={() => (newer ? updateNow() : void look())} className={MAIN_BUTTON}>
-          {newer ? 'অ্যাপ আপডেট করুন' : 'আবার চেষ্টা করুন'}
+        <button type="button" onClick={() => void look()} className={MAIN_BUTTON}>
+          আবার চেষ্টা করুন
         </button>
-        {found && !newer && !earlier && (
-          <button type="button" onClick={showEarlier} className={`w-full text-sm ${TEXT_BUTTON}`}>
-            আগের কপি দেখুন
+      </OnboardingFrame>
+    );
+
+  if (stage === 'none')
+    return (
+      <OnboardingFrame
+        title="অনলাইনে আগের হিসাব নেই"
+        subtitle={
+          <>
+            <b className="block font-semibold break-all text-ink">{user?.email}</b> এই ইমেইলে কোনো হিসাব জমা নেই।
+          </>
+        }
+      >
+        <button type="button" onClick={onNone} className={MAIN_BUTTON}>
+          নতুন খাতা শুরু করুন
+        </button>
+        <div className="space-y-2 border-t border-border-strong/40 pt-4 text-center">
+          <p className="text-sm font-semibold text-ink">আগে হিসাব রাখতেন?</p>
+          <button type="button" onClick={() => void signOut()} className={SECOND_BUTTON}>
+            অন্য ইমেইলে খুঁজুন
           </button>
+          <button type="button" onClick={() => setShowFile((v) => !v)} aria-expanded={showFile} className={SECOND_BUTTON}>
+            ব্যাকআপ ফাইল থেকে আনুন
+          </button>
+          {showFile && (
+            <div className="rounded-xl bg-white p-3 text-left">
+              <RestoreFlow />
+            </div>
+          )}
+        </div>
+      </OnboardingFrame>
+    );
+
+  if (stage === 'choose')
+    return (
+      <OnboardingFrame
+        title="আপনার আগের হিসাব পাওয়া গেছে"
+        subtitle={shopName ? `“${shopName}”-এর খাতা। কোনটা আনবেন, বেছে নিন।` : 'কোনটা আনবেন, বেছে নিন।'}
+        footer={otherAccount}
+      >
+        <div role="radiogroup" aria-label="কোন হিসাব আনবেন" className="space-y-2">
+          {choices.map((c, i) => {
+            const on = picked === c.id;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setPicked(c.id)}
+                className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${
+                  on ? 'border-primary bg-secondary' : 'border-border-strong/60 bg-white'
+                }`}
+              >
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${on ? 'border-primary bg-primary text-on-primary' : 'border-border-strong'}`}>
+                  {on && <Check className="h-4 w-4" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  {i === 0 && <span className="mb-1 inline-block rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">সবচেয়ে নতুন</span>}
+                  <span className="block text-base font-semibold text-ink">{formatBanglaDateTime(c.savedAt)}</span>
+                  <span className="block text-xs text-ink-muted">{[`${formatBanglaNumber(c.entries)}টা এন্ট্রি`, copySizeLabel(c.size)].filter(Boolean).join(' · ')}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {picked !== choices[0]?.id && (
+          <p className="rounded-xl bg-warning-soft px-3.5 py-2.5 text-sm text-warning-ink">এটা পুরোনো কপি। এর পরে লেখা হিসাব খাতায় দেখাবে না। বুঝতে না পারলে উপরেরটা নিন।</p>
         )}
-        {earlier && (
-          <ul className="divide-y divide-border rounded-xl border border-border bg-white">
-            {earlier.map((c) => (
-              <li key={c.id}>
-                <button type="button" onClick={() => void bringEarlier(c)} className="flex min-h-12 w-full items-center justify-between gap-2 px-3.5 text-left text-sm">
-                  <span className="font-medium text-ink">{formatBanglaDateTime(c.savedAt)}</span>
-                  <span className="text-xs text-ink-muted">{formatBanglaNumber(c.entries)}টা এন্ট্রি</span>
-                </button>
-              </li>
-            ))}
-            {earlier.length === 0 && <li className="p-3.5 text-sm text-ink-muted">আগের কোনো কপি নেই।</li>}
-          </ul>
-        )}
-        <button type="button" onClick={() => void signOut()} className={`w-full text-sm ${TEXT_BUTTON}`}>
-          অন্য অ্যাকাউন্টে ঢুকুন
+        <FormError>{error}</FormError>
+        <button type="button" onClick={() => (newer ? updateNow() : void bring())} className={MAIN_BUTTON}>
+          {newer ? 'অ্যাপ আপডেট করুন' : 'এই হিসাব আনুন'}
         </button>
       </OnboardingFrame>
     );
 
   return (
     <OnboardingFrame
-      title={found ? 'আপনার হিসাব আনা হচ্ছে' : 'আপনার হিসাব খোঁজা হচ্ছে'}
-      subtitle={found?.shopName ? `“${found.shopName}” পাওয়া গেছে` : 'কয়েক সেকেন্ড লাগবে'}
+      title={stage === 'bringing' ? 'আপনার হিসাব আনা হচ্ছে' : 'আগের হিসাব আছে কিনা দেখা হচ্ছে'}
+      subtitle="কয়েক সেকেন্ড লাগবে"
     >
       <p role="status" className="flex justify-center py-4">
         <Loader2 className="h-9 w-9 animate-spin text-primary-ink" />
@@ -118,3 +208,5 @@ export function FindKhata({ onNone, onBrought }: { onNone: () => void; onBrought
     </OnboardingFrame>
   );
 }
+
+const SECOND_BUTTON = 'h-12 w-full rounded-xl border border-border-strong bg-white text-base font-medium text-ink transition-colors hover:bg-canvas';

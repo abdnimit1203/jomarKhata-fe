@@ -15,12 +15,19 @@ describe('after signing in', () => {
 
   it('looks for the khata before any setup question', () => {
     expect(shell).toMatch(/newShopFor === auth\.user\.accountId \? \(\s*<ShopSetupScreen/);
-    expect(shell).toMatch(/<FindKhata\s+onNone=\{\(\) => setNewShopFor\(auth\.user\.accountId\)\}/);
+    expect(shell).toMatch(/<FindKhata\s+ask=\{askOld\}\s+onNone=\{\(\) => setNewShopFor\(auth\.user\.accountId\)\}/);
   });
 
-  it('a failed look never counts as "no khata": onNone is called only for exists = false', () => {
+  it('old user: sees the copies, newest chosen, and brings one; nothing is brought unasked', () => {
+    expect(find).toMatch(/আপনার আগের হিসাব পাওয়া গেছে/);
+    expect(find).toMatch(/setPicked\(found\[0\]\.id\)/);
+    expect(find.slice(find.indexOf('const look'), find.indexOf('const bring'))).not.toMatch(/applyNewerCloudCopy/);
+  });
+
+  it('only a brand-new account goes straight to the setup; a failed look never counts as "no khata"', () => {
     expect(find.match(/onNone\(\)/g)).toHaveLength(1);
-    expect(find).toMatch(/if \(!meta\.exists\) return onNone\(\);/);
+    expect(find).toMatch(/if \(found\.length\) \{[\s\S]*\} else if \(user\?\.isNewAccount && !ask\) onNone\(\);\s*else setStage\('none'\);/);
+    expect(find).toMatch(/setStage\('failed'\)/);
   });
 
   it('says which khata came, and a returning owner gets no beginner screens', () => {
@@ -77,7 +84,8 @@ describe('session lost or wrong login: nothing disappears', () => {
     expect(runner).toMatch(/সব হিসাব এই ফোনে নিরাপদ আছে/);
   });
   it('empty account → says which email it is and offers the other one', () => {
-    expect(read('components/onboarding/ShopSetupScreen.tsx')).toMatch(/auth\.user\.email\}<\/span> দিয়ে আগের কোনো হিসাব নেই/);
+    expect(read('components/onboarding/FindKhata.tsx')).toMatch(/\{user\?\.email\}<\/b> এই ইমেইলে কোনো হিসাব জমা নেই/);
+    expect(read('components/onboarding/ShopSetupScreen.tsx')).toMatch(/আগে হিসাব রাখতেন\? খুঁজে আনুন/);
   });
   it('a khata started under account A and never online is not joined into account B', async () => {
     const m = new Map<string, string>();
