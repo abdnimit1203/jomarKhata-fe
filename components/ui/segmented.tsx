@@ -71,7 +71,7 @@ export function SegmentedControl<T extends string>({
             value={o.value}
             className={cn(
               'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full font-bold whitespace-nowrap transition-colors focus-visible:outline-2',
-              size === 'md' ? 'min-h-10 px-4 text-sm' : 'min-h-9 px-3.5 text-xs',
+              size === 'md' ? 'min-h-10 px-4 text-sm' : 'min-h-9 px-3 text-xs',
               fullWidth && 'flex-1',
               active
                 ? tone === 'danger'

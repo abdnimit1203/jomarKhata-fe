@@ -160,8 +160,8 @@ export function AccountSection({
       }
       aria-label="অ্যাকাউন্ট ও রেফারেল"
     >
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <h2 className="shrink-0 text-sm font-semibold whitespace-nowrap text-ink">
           {bare ? "" : "অ্যাকাউন্ট"}
           {user.role === "super_admin" && (
             <span className="ml-1.5 rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-on-primary">
@@ -169,7 +169,7 @@ export function AccountSection({
             </span>
           )}
         </h2>
-        <p className="truncate text-xs text-ink-muted">{user.email}</p>
+        <p className="min-w-0 text-xs break-all text-ink-muted">{user.email}</p>
       </div>
       {user.subscription && (
         <SubscriptionLine
@@ -181,7 +181,7 @@ export function AccountSection({
       {user.role === "super_admin" && (
         <a
           href="/admin/dashboard"
-          className="block py-1 text-xs font-bold text-primary-ink"
+          className="flex min-h-11 w-full items-center justify-center rounded-xl bg-tile-purple-bg px-3 text-sm font-bold whitespace-nowrap text-tile-purple-fg"
         >
           অ্যাডমিন প্যানেল খুলুন →
         </a>

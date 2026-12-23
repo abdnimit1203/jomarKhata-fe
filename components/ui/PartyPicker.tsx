@@ -82,19 +82,19 @@ export function PartyPicker({ value, onChange, label, role, emptyLabel, disabled
     'h-11 w-full rounded-xl border border-border-strong bg-white px-3 text-base text-ink placeholder:text-ink-subtle focus:border-primary-ink focus:outline-none';
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1">
       <span className="block text-sm font-semibold text-ink-muted"><LabelWithStar text={label} /></span>
 
       {!searching ? (
         <div
           className={cn(
-            'flex min-h-14 items-center gap-3 rounded-2xl border bg-white px-3 py-2',
+            'flex min-h-12 items-center gap-2 rounded-xl border bg-white py-1 pr-1 pl-3',
             invalid ? 'border-danger-border bg-danger-soft' : 'border-border-strong'
           )}
         >
           {selected ? (
             <>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-base font-bold text-primary-ink">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-base font-bold text-primary-ink">
                 {selected.name.trim().charAt(0)}
               </span>
               <span className="min-w-0 flex-1">
@@ -105,15 +105,15 @@ export function PartyPicker({ value, onChange, label, role, emptyLabel, disabled
               </span>
             </>
           ) : (
-            <span className="min-w-0 flex-1 text-base text-ink-muted">{emptyLabel ?? '— কেউ বাছাই হয়নি —'}</span>
+            <span className="min-w-0 flex-1 text-sm text-ink-muted">{emptyLabel ?? '— কেউ বাছাই হয়নি —'}</span>
           )}
           {!disabled && (
             <button
               type="button"
               onClick={() => setSearching(true)}
-              className="shrink-0 rounded-xl bg-secondary px-3 py-2 text-sm font-bold text-primary-ink"
+              className="min-h-10 shrink-0 rounded-lg bg-secondary px-3 text-sm font-bold text-primary-ink"
             >
-              {selected ? 'বদলান' : `${role ? ROLE_LABEL[role] : 'পার্টি'} বাছুন / যোগ করুন`}
+              {selected ? 'বদলান' : `+ ${role ? ROLE_LABEL[role] : 'পার্টি'} বাছুন`}
             </button>
           )}
         </div>

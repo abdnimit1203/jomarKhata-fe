@@ -95,9 +95,9 @@ export function ModalSheet({
             </div>
 
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 px-5 pt-2 pb-3 lg:pt-3.5">
+            <div className="flex items-center justify-between gap-3 px-4 pt-1 pb-2 lg:px-5 lg:pt-3">
               {icon && (
-                <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white shadow-sm">
+                <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white shadow-sm">
                   <AppIcon name={icon} />
                 </span>
               )}
@@ -117,13 +117,13 @@ export function ModalSheet({
             </div>
 
             {/* Body */}
-            <div ref={bodyRef} className="jk-sheet-body flex-1 overflow-y-auto px-5 py-4">
+            <div ref={bodyRef} className="jk-sheet-body flex-1 overflow-y-auto px-4 py-3 lg:px-5">
               {children}
             </div>
 
             {/* Footer */}
             {footer && (
-              <div className="border-t border-border bg-white px-5 py-3.5 pb-safe">
+              <div className="border-t border-border bg-white px-4 py-2.5 pb-safe lg:px-5">
                 {footer}
               </div>
             )}

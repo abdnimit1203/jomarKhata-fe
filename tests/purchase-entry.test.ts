@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { bootEmptyShop, type App } from './helpers/app';
 import { stockHistory } from '@/lib/stockHistory';
 import { initialEntryMode, rememberEntryMode } from '@/components/ui/EntryModeCards';
+import { productTone } from '@/components/ui/ProductPick';
 
 const read = (p: string) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 
@@ -51,7 +52,7 @@ describe('(f) "কীভাবে লিখবেন?" cards', () => {
   it('purchase and sale use the cards, not the old pill track', () => {
     for (const f of ['components/sheets/PurchaseFormSheet.tsx', 'components/sheets/SaleFormSheet.tsx']) {
       const src = read(f);
-      expect(src, f).toMatch(/<EntryModeCards kind="(purchase|sale)"/);
+      expect(src, f).toMatch(/<EntryModeCards\s+kind="(purchase|sale)"/);
       expect(src, f).not.toMatch(/সহজ কেনা|স্টকে পণ্য কেনা|সহজ বিক্রি \(দ্রুত\)|পণ্য থেকে বিক্রি/);
     }
   });
@@ -98,5 +99,17 @@ describe('date-wise stock history', () => {
     expect(sheets).toMatch(/export function StockHistorySheet/);
     expect(sheets).toMatch(/dateInputToIso\(dateValue\)/);
     expect(sheets).toMatch(/STOCK_REMOVE_REASONS/);
+  });
+});
+
+describe('sale / purchase forms fit a small phone (owner, 23/12/2026)', () => {
+  it('neighbouring products never share a colour, and a product keeps its own', () => {
+    const list = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}` }));
+    const tones = list.map((p) => productTone(list, p.id));
+    tones.slice(1).forEach((t, i) => expect(t).not.toBe(tones[i]));
+    expect(productTone([...list, { id: 'new' }], 'p3')).toBe(tones[3]);
+  });
+  it('both forms use the shared product rows', () => {
+    for (const f of ['SaleFormSheet', 'PurchaseFormSheet']) expect(read(`components/sheets/${f}.tsx`), f).toMatch(/<ProductPickRow[\s\S]*<ChosenProductRow/);
   });
 });

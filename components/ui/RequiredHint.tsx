@@ -14,8 +14,8 @@ export function ReqStar() {
 
 export function RequiredHint() {
   return (
-    <p className="rounded-xl bg-danger-soft px-3 py-2 text-xs font-semibold text-danger">
-      লাল <span className="font-extrabold">*</span> দেওয়া ঘরগুলো দিলেই হবে — বাকি সব ঐচ্ছিক।
+    <p className="text-xs text-ink-muted">
+      লাল <span className="font-extrabold text-danger">*</span> দেওয়া ঘরগুলো দিলেই হবে — বাকি সব ঐচ্ছিক।
     </p>
   );
 }

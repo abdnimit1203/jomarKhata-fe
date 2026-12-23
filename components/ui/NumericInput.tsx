@@ -47,12 +47,12 @@ export function NumericInput({
         value={value}
         onChange={handleChange}
         placeholder={placeholder}
-        className={`w-full rounded-2xl border border-border-strong bg-surface font-semibold tabular-nums text-ink placeholder:font-normal placeholder:text-ink-subtle transition-colors focus:border-primary-ink focus:bg-white focus:outline-none disabled:opacity-60 ${
-          inputSize === 'lg' ? 'h-14 pl-4 pr-11 text-2xl' : 'h-12 pl-4 pr-10 text-base'
+        className={`w-full rounded-xl border border-border-strong bg-surface font-semibold tabular-nums text-ink placeholder:font-normal placeholder:text-ink-subtle transition-colors focus:border-primary-ink focus:bg-white focus:outline-none disabled:opacity-60 ${suffix ? 'pr-9' : 'pr-3'} ${
+          inputSize === 'lg' ? 'h-12 pl-3 text-xl' : 'h-11 pl-3 text-base'
         }`}
       />
       {suffix && (
-        <span className="pointer-events-none absolute right-3.5 text-sm font-semibold text-ink-muted">
+        <span className="pointer-events-none absolute right-3 text-sm font-semibold text-ink-muted">
           {suffix}
         </span>
       )}

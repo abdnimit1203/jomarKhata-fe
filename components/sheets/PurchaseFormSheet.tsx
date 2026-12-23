@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Minus, Plus, Search, AlertCircle, Package, PackagePlus, X } from 'lucide-react';
+import { Search, AlertCircle, Package, PackagePlus, X } from 'lucide-react';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { NumericInput } from '@/components/ui/NumericInput';
+import { ChosenProductRow, ProductPickRow, productTone } from '@/components/ui/ProductPick';
 import { PaymentChannelPicker } from '@/components/ui/PaymentChannelPicker';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { computeEntryTotals } from '@/services/financeCalculator';
@@ -250,32 +251,26 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
       icon="purchase"
       subtitle="মাল কিনলে এখানে লিখুন"
       footer={
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-ink-muted">মোট ক্রয়</span>
-            <div className="flex items-center gap-3 tabular-nums">
-              <span className="text-lg font-bold text-ink">{formatTaka(total)}</span>
-              {dueAmount > 0 && (
-                <span className="text-xs font-semibold text-primary-ink">
-                  বাকি {formatTaka(dueAmount)}
-                </span>
-              )}
-            </div>
+        <div className="flex items-center gap-3">
+          <div className="min-w-20 shrink-0 leading-tight tabular-nums">
+            <p className="text-xs text-ink-muted">মোট ক্রয়</p>
+            <p className="text-lg font-bold text-ink">{formatTaka(total)}</p>
+            {dueAmount > 0 && <p className="text-xs font-semibold text-primary-ink">বাকি {formatTaka(dueAmount)}</p>}
           </div>
           <button
             type="submit"
             form="purchase-form"
             disabled={isSubmitting || total <= 0}
-            className="flex h-12 w-full items-center justify-center rounded-2xl bg-primary-gradient text-base font-semibold text-on-primary shadow-sm transition-colors hover:brightness-[0.97] disabled:opacity-50"
+            className="flex h-11 min-w-0 flex-1 items-center justify-center rounded-xl bg-primary-gradient px-2 text-base font-semibold text-on-primary shadow-sm transition-colors hover:brightness-[0.97] disabled:opacity-50"
           >
             {isSubmitting ? 'সংরক্ষণ হচ্ছে...' : editPurchase ? 'সংশোধন সংরক্ষণ করুন' : 'ক্রয় সংরক্ষণ করুন'}
           </button>
         </div>
       }
     >
-      <form id="purchase-form" onSubmit={handleSubmit} className="space-y-4">
+      <form id="purchase-form" onSubmit={handleSubmit} className="space-y-3">
         <RequiredHint />
-        <EntryModeCards kind="purchase" value={mode} onChange={setMode} />
+        <EntryModeCards kind="purchase" value={mode} onChange={(m) => setMode(m === 'product' ? 'product' : 'quick')} />
 
         {formError && (
           <div className="flex items-start gap-2 rounded-2xl bg-danger-soft p-3 text-xs font-medium text-danger">
@@ -285,7 +280,7 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
         )}
 
         {mode === 'quick' ? (
-          <div className="space-y-3 rounded-2xl bg-canvas p-4">
+          <div className="space-y-2.5">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-ink-muted">মোট কেনার টাকা <ReqStar /></label>
               <NumericInput
@@ -328,49 +323,17 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
                 </p>
               </div>
             ) : (
-              <div className="max-h-56 space-y-2 overflow-y-auto pr-0.5">
-                {filteredProducts.map((prod) => {
-                  const chosen = selectedItems.find((i) => i.productId === prod.id);
-                  const qty = chosen?.qty ?? 0;
-                  return (
-                    <div
-                      key={prod.id}
-                      className={`flex items-center justify-between gap-2 rounded-2xl border p-3 ${
-                        qty > 0 ? 'border-primary-ink bg-secondary' : 'border-border bg-white'
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-ink">{prod.name}</p>
-                        <p className="text-xs text-ink-muted tabular-nums">
-                          ক্রয়দর {formatTaka(prod.purchasePrice)} · বর্তমান স্টক {formatBanglaNumber(prod.stockQty)} {prod.unit}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        {qty > 0 && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleProduct(prod.id, -1)}
-                              className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-ink shadow-xs"
-                            >
-                              <Minus className="h-4 w-4" />
-                            </button>
-                            <span className="w-7 text-center text-sm font-bold tabular-nums text-primary-ink">
-                              {formatBanglaNumber(qty)}
-                            </span>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleToggleProduct(prod.id, 1)}
-                          className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-gradient text-on-primary"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="max-h-60 divide-y divide-border overflow-y-auto rounded-xl border border-border-strong bg-white">
+                {filteredProducts.map((prod) => (
+                  <ProductPickRow
+                    key={prod.id}
+                    tone={productTone(data?.products ?? [], prod.id)}
+                    name={prod.name}
+                    detail={`কেনা ${formatTaka(prod.purchasePrice)} · স্টক ${formatBanglaNumber(prod.stockQty)} ${prod.unit}`}
+                    qty={selectedItems.find((i) => i.productId === prod.id)?.qty ?? 0}
+                    onStep={(by) => handleToggleProduct(prod.id, by)}
+                  />
+                ))}
               </div>
             )}
 
@@ -444,41 +407,36 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
         )}
 
         {mode === 'product' && selectedItems.length > 0 && (
-          <div className="space-y-2 rounded-2xl border border-border bg-white p-3">
-            <p className="text-sm font-semibold text-ink-muted">বাছাই করা পণ্য — পরিমাণ ও কেনা দাম বদলানো যায়</p>
+          <div className="space-y-2 rounded-2xl bg-tile-indigo-bg p-2">
+            <p className="px-1 text-xs font-semibold text-tile-indigo-fg">বাছাই করা পণ্য — পরিমাণ ও কেনা দাম বদলানো যায়</p>
             {selectedItems.map((item) => (
-              <div key={item.productId ?? item.name} className="grid grid-cols-12 items-end gap-2">
-                <p className="col-span-12 truncate text-sm font-semibold text-ink">{item.name}</p>
-                <label className="col-span-4 text-xs text-ink-muted">
-                  পরিমাণ
-                  <NumericInput
-                    value={rawEdits[`q:${item.productId}`] ?? String(item.qty)}
-                    onChange={(raw, n) => {
-                      setRawEdits((r) => ({ ...r, [`q:${item.productId}`]: raw }));
-                      updateItem(item.productId, { qty: n });
-                    }}
-                    suffix={item.unit ?? ''}
-                  />
-                </label>
-                <label className="col-span-4 text-xs text-ink-muted">
-                  কেনা দাম (প্রতি)
-                  <NumericInput
-                    value={rawEdits[`p:${item.productId}`] ?? String(item.unitPrice)}
-                    onChange={(raw, n) => {
-                      setRawEdits((r) => ({ ...r, [`p:${item.productId}`]: raw }));
-                      updateItem(item.productId, { unitPrice: n });
-                    }}
-                  />
-                </label>
-                <p className="col-span-4 pb-3 text-right text-sm font-bold tabular-nums text-ink">{formatTaka(item.lineTotal)}</p>
-              </div>
+              <ChosenProductRow
+                key={item.productId ?? item.name}
+                tone={productTone(data?.products ?? [], item.productId)}
+                name={item.name}
+                unit={item.unit}
+                qtyRaw={rawEdits[`q:${item.productId}`] ?? String(item.qty)}
+                onQty={(raw, n) => {
+                  setRawEdits((r) => ({ ...r, [`q:${item.productId}`]: raw }));
+                  updateItem(item.productId, { qty: n });
+                }}
+                price={{
+                  label: 'কেনা দাম (প্রতি)',
+                  raw: rawEdits[`p:${item.productId}`] ?? String(item.unitPrice),
+                  onChange: (raw, n) => {
+                    setRawEdits((r) => ({ ...r, [`p:${item.productId}`]: raw }));
+                    updateItem(item.productId, { unitPrice: n });
+                  },
+                  total: item.lineTotal,
+                }}
+              />
             ))}
           </div>
         )}
 
-        <div className="space-y-3 rounded-2xl border border-border bg-white p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-ink-muted">পরিশোধ</span>
+        <div className="space-y-2.5 rounded-2xl border border-border bg-white p-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <span className="text-xs font-semibold whitespace-nowrap text-ink-muted">পরিশোধ</span>
             <SegmentedControl
               aria-label="পরিশোধ"
               variant="track"
@@ -513,8 +471,8 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
         </div>
 
         <div
-          className={`space-y-2.5 rounded-2xl border p-4 ${
-            dueAmount > 0 && !partyId ? 'border-danger-border bg-danger-soft/60' : 'border-border bg-white'
+          className={`rounded-2xl ${
+            dueAmount > 0 && !partyId ? 'border border-danger-border bg-danger-soft/60 p-3' : ''
           }`}
         >
           <PartyPicker
@@ -543,9 +501,9 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
           </div>
         )}
 
-        <div>
-          <span className="mb-1.5 block text-sm font-semibold text-ink-muted">তারিখ</span>
-          <DateInput value={dateValue} onChange={setDateValue} aria-label="কেনার তারিখ" />
+        <div className="flex items-center gap-3">
+          <span className="text-sm font-semibold text-ink-muted">তারিখ</span>
+          <DateInput value={dateValue} onChange={setDateValue} aria-label="কেনার তারিখ" className="flex-1" />
         </div>
 
         <div>

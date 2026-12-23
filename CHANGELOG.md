@@ -4,6 +4,11 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## Unreleased
 
+### Shorter sale and purchase forms (owner), 2026-12-23
+- "শুধু টাকা · পণ্য ধরে · ট্রান্সফার" is one row of small coloured buttons with one line of help; less padding, total and save button on one line, four ways of paying in one row, each with its own colour.
+- Products: own colour and first letter each, the same in the list and in the chosen box; long names wrap (`components/ui/ProductPick.tsx`).
+- Settings: the super admin badge no longer breaks on narrow phones; the admin panel link is a full button. Privacy page mentions "খাতা খালি করুন".
+
 ### Privacy and terms (owner), 2026-12-23
 - Two short pages, `/privacy` and `/terms`, linked in small text under sign-in, in the landing footer and at the bottom of settings. Contact comes from the admin settings.
 - Landing: "হিসাব আপনার ফোনেই থাকে" now also says a copy is online, to match the policy.

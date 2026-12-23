@@ -2,73 +2,65 @@
 
 /**
  * "কীভাবে লিখবেন?" (owner, 2026-12-03): the old joined pill track ("সহজ কেনা | স্টকে পণ্য কেনা")
- * looked like two words side by side, so shopkeepers didn't see it was a switch. Two big cards,
- * each with an icon, a short name, one line saying what it does, and a ✓ on the chosen one.
+ * looked like two words side by side, so shopkeepers didn't see it was a switch. Now one row of
+ * small coloured buttons (owner, 23/12/2026: the big cards took the whole phone screen); under it one
+ * line says what the chosen one does.
  * Plan: docs/plans/DEVICE_ONBOARDING_PURCHASE_PLAN.md (f).
  */
-import React from 'react';
-import { Banknote, CheckCircle2, Circle, Package } from 'lucide-react';
+import { ArrowRightLeft, Banknote, Package } from 'lucide-react';
 import type { EntryMode } from '@/types/domain';
 import { cn } from '@/lib/utils';
 
+export type EntryChoice = EntryMode | 'transfer';
+
 export interface EntryModeCardsProps {
-  value: EntryMode;
-  onChange: (mode: EntryMode) => void;
+  value: EntryChoice;
+  onChange: (mode: EntryChoice) => void;
   /** 'purchase' → stock goes up; 'sale' → stock goes down */
   kind: 'purchase' | 'sale';
+  /** Sale only: give stock to another shop without money. */
+  withTransfer?: boolean;
 }
 
-const TEXT = {
-  purchase: {
-    quick: { title: 'শুধু টাকা', hint: 'মোট কত টাকার মাল কিনলেন' },
-    product: { title: 'পণ্য ধরে', hint: 'কোন মাল কয়টা — স্টক বাড়বে' },
-  },
+const HINT = {
+  purchase: { quick: 'মোট কত টাকার মাল কিনলেন', product: 'কোন মাল কয়টা কিনলেন, স্টক বাড়বে', transfer: '' },
   sale: {
-    quick: { title: 'শুধু টাকা', hint: 'মোট কত টাকার বিক্রি' },
-    product: { title: 'পণ্য ধরে', hint: 'কোন মাল কয়টা — স্টক কমবে' },
+    quick: 'মোট কত টাকার বিক্রি',
+    product: 'কোন মাল কয়টা বিক্রি, স্টক কমবে',
+    transfer: 'অন্য দোকানে মাল দিন, টাকা ছাড়া। বিক্রিতে যোগ হবে না',
   },
 } as const;
 
-export function EntryModeCards({ value, onChange, kind }: EntryModeCardsProps) {
-  const options: { mode: EntryMode; Icon: typeof Banknote }[] = [
-    { mode: 'quick', Icon: Banknote },
-    { mode: 'product', Icon: Package },
-  ];
+const OPTIONS = [
+  { mode: 'quick', title: 'শুধু টাকা', Icon: Banknote, chosen: 'border-tile-green-fg bg-tile-green-bg text-tile-green-fg' },
+  { mode: 'product', title: 'পণ্য ধরে', Icon: Package, chosen: 'border-tile-indigo-fg bg-tile-indigo-bg text-tile-indigo-fg' },
+  { mode: 'transfer', title: 'ট্রান্সফার', Icon: ArrowRightLeft, chosen: 'border-tile-orange-fg bg-tile-orange-bg text-tile-orange-fg' },
+] as const;
+
+export function EntryModeCards({ value, onChange, kind, withTransfer = false }: EntryModeCardsProps) {
   return (
-    <fieldset>
-      <legend className="mb-1.5 text-sm font-semibold text-ink-muted">কীভাবে লিখবেন?</legend>
-      <div role="radiogroup" aria-label="কীভাবে লিখবেন" className="grid grid-cols-2 gap-2">
-        {options.map(({ mode, Icon }) => {
-          const chosen = value === mode;
-          const t = TEXT[kind][mode];
-          const Mark = chosen ? CheckCircle2 : Circle;
-          return (
-            <button
-              key={mode}
-              type="button"
-              role="radio"
-              aria-checked={chosen}
-              data-mode={mode}
-              onClick={() => onChange(mode)}
-              className={cn(
-                'relative flex min-h-20 flex-col items-start gap-1 rounded-2xl border-2 p-3 text-left transition-colors',
-                chosen ? 'border-primary-ink bg-secondary' : 'border-border-strong bg-white hover:bg-surface-muted'
-              )}
-            >
-              <Mark
-                className={cn('absolute top-2.5 right-2.5 h-5 w-5', chosen ? 'text-primary-ink' : 'text-ink-subtle')}
-                aria-hidden
-              />
-              <span className="flex items-center gap-1.5 pr-6">
-                <Icon className={cn('h-5 w-5 shrink-0', chosen ? 'text-primary-ink' : 'text-ink-muted')} aria-hidden />
-                <span className={cn('text-base font-bold', chosen ? 'text-primary-ink' : 'text-ink')}>{t.title}</span>
-              </span>
-              <span className="text-xs leading-snug text-ink-muted">{t.hint}</span>
-            </button>
-          );
-        })}
+    <div>
+      <div role="radiogroup" aria-label="কীভাবে লিখবেন" className={cn('grid gap-1.5', withTransfer ? 'grid-cols-3' : 'grid-cols-2')}>
+        {OPTIONS.filter((o) => withTransfer || o.mode !== 'transfer').map(({ mode, title, Icon, chosen }) => (
+          <button
+            key={mode}
+            type="button"
+            role="radio"
+            aria-checked={value === mode}
+            data-mode={mode}
+            onClick={() => onChange(mode)}
+            className={cn(
+              'flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl border-[1.5px] px-1 text-sm font-bold whitespace-nowrap transition-colors',
+              value === mode ? chosen : 'border-border-strong bg-white text-ink-muted hover:bg-surface-muted'
+            )}
+          >
+            <Icon className="h-4 w-4 shrink-0" aria-hidden />
+            {title}
+          </button>
+        ))}
       </div>
-    </fieldset>
+      <p className="mt-1 text-xs text-ink-muted">{HINT[kind][value]}</p>
+    </div>
   );
 }
 

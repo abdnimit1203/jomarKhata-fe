@@ -162,3 +162,4 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
 
 - **Sheet head colour (23/12/2026):** `components/ui/ModalSheet.tsx` `tone` + `icon`; each file in `components/sheets/` sets its own. Home due boxes: `components/views/DashboardView.tsx`.
 - **Privacy / terms (23/12/2026):** `app/privacy`, `app/terms`, `components/legal/` (page, links, contact). When the app starts keeping something new, update the privacy text.
+- **Product rows in sale / purchase (23/12/2026):** `components/ui/ProductPick.tsx`; entry kind buttons: `components/ui/EntryModeCards.tsx`.
