@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, Smartphone, X } from "lucide-react";
+import { CheckCircle2, Download, Smartphone, X } from "lucide-react";
 import {
   canPromptInstall,
   isAndroid,
@@ -10,12 +10,14 @@ import {
   isIos,
   isStandalone,
   promptInstall,
-  wasInstalled,
   INSTALL_EVENT,
 } from "@/lib/pwa";
+import { InstallStatusSheet, useInstallState } from "@/components/pwa/InstallStatusSheet";
 
 /** What the help sheet explains after a tap that could not (or did not need to) show the install dialog. */
-type Sheet = null | "installing" | "installed" | "in_app" | "android" | "ios";
+type Sheet = null | "status" | "in_app" | "android" | "ios";
+
+type HelpSheet = Exclude<Sheet, null | "status">;
 
 interface PwaInstallButtonProps {
   variant?: "header" | "hero";
@@ -35,6 +37,8 @@ export function PwaInstallButton({
   const [canPrompt, setCanPrompt] = useState(false);
   const [standalone, setStandalone] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
+  const install = useInstallState();
+  const installed = install === "installed";
 
   useEffect(() => {
     const updateState = () => {
@@ -57,13 +61,13 @@ export function PwaInstallButton({
    */
   const handleInstallClick = async (e: React.MouseEvent) => {
     e.preventDefault();
+    if (install !== "idle") return setSheet("status");
     if (canPrompt) {
       const outcome = await promptInstall();
       setCanPrompt(false);
-      if (outcome === "accepted") setSheet("installing");
+      if (outcome === "accepted") setSheet("status");
       return;
     }
-    if (wasInstalled()) return setSheet("installed");
     if (isInAppBrowser()) return setSheet("in_app");
     if (isIos()) return setSheet("ios");
     if (isAndroid()) return setSheet("android");
@@ -72,7 +76,12 @@ export function PwaInstallButton({
 
   // Portal to <body>: the header button sits inside a blurred sticky header, and a fixed element
   // inside it is positioned against the header instead of the screen (the sheet got cut off at the top).
-  const help = sheet && createPortal(<InstallHelp sheet={sheet} onClose={() => setSheet(null)} />, document.body);
+  const help =
+    sheet === "status" ? (
+      <InstallStatusSheet onClose={() => setSheet(null)} />
+    ) : (
+      sheet && createPortal(<InstallHelp sheet={sheet} onClose={() => setSheet(null)} />, document.body)
+    );
 
   if (variant === "header") {
     return (
@@ -81,12 +90,16 @@ export function PwaInstallButton({
           type="button"
           onClick={handleInstallClick}
           className={`relative inline-flex h-10 items-center gap-1.5 rounded-full border border-border-strong bg-secondary px-3 text-xs font-bold text-primary-ink shadow-xs transition-all duration-200 cursor-pointer hover:bg-secondary-hover hover:scale-[1.10] active:scale-95 sm:px-4 sm:text-sm ${className}`}
-          aria-label="অ্যাপ ইনস্টল করুন"
-          title="ফোনে ইনস্টল করুন"
+          aria-label={installed ? "ইনস্টল করা আছে, অ্যাপ খুলুন" : "অ্যাপ ইনস্টল করুন"}
+          title={installed ? "ইনস্টল করা আছে" : "ফোনে ইনস্টল করুন"}
         >
           <span className="relative flex items-center gap-0.5">
             <Smartphone className="h-7 w-7 shrink-0 text-primary-ink" />
-            <Download className="absolute top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 shrink-0 animate-download-drop text-primary-ink" />
+            {installed ? (
+              <CheckCircle2 className="absolute top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 shrink-0 text-success" />
+            ) : (
+              <Download className="absolute top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 shrink-0 animate-download-drop text-primary-ink" />
+            )}
           </span>
           {/* <span className="hidden sm:inline">ইনস্টল করুন</span> */}
           {/* <span className="sm:hidden">ইনস্টল</span> */}
@@ -105,31 +118,16 @@ export function PwaInstallButton({
       >
         <span className="flex items-center gap-1 rounded-xl bg-secondary p-1 text-primary-ink transition-colors group-hover:bg-primary group-hover:text-on-primary">
           <Smartphone className="h-4 w-4 shrink-0" />
-          <Download className="h-4 w-4 shrink-0 animate-download-drop" />
+          {installed ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <Download className="h-4 w-4 shrink-0 animate-download-drop" />}
         </span>
-        <span>ফোনে ইনস্টল করুন</span>
+        <span>{installed ? "ইনস্টল করা আছে, খুলুন" : install === "installing" ? "ইনস্টল হচ্ছে…" : "ফোনে ইনস্টল করুন"}</span>
       </button>
       {help}
     </>
   );
 }
 
-const HELP: Record<Exclude<Sheet, null>, { title: string; steps: string[] }> = {
-  installing: {
-    title: "ইনস্টল হচ্ছে ✅",
-    steps: [
-      "কয়েক সেকেন্ডের মধ্যে ফোনের হোম স্ক্রিনে জমারখাতা আইকন আসবে।",
-      "ওই আইকনে চাপ দিয়ে অ্যাপ খুলুন। পরের বার থেকে সবসময় আইকন থেকেই খুলবেন।",
-      "আইকন না দেখলে অ্যাপের তালিকায় (সব অ্যাপ) খুঁজুন।",
-    ],
-  },
-  installed: {
-    title: "অ্যাপটি এই ফোনে ইনস্টল করা আছে",
-    steps: [
-      "হোম স্ক্রিন বা অ্যাপের তালিকায় জমারখাতা আইকনে চাপ দিন।",
-      "আইকন মুছে ফেলে থাকলে Chrome-এর ⋮ মেনু থেকে আবার “অ্যাপ ইনস্টল করুন” চাপুন।",
-    ],
-  },
+const HELP: Record<HelpSheet, { title: string; steps: string[] }> = {
   in_app: {
     title: "আগে Chrome-এ খুলুন",
     steps: [
@@ -160,7 +158,7 @@ function InstallHelp({
   sheet,
   onClose,
 }: {
-  sheet: Exclude<Sheet, null>;
+  sheet: HelpSheet;
   onClose: () => void;
 }) {
   const { title, steps } = HELP[sheet];

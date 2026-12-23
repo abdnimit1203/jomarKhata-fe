@@ -87,6 +87,9 @@ describe('session lost or wrong login: nothing disappears', () => {
     expect(read('components/onboarding/FindKhata.tsx')).toMatch(/\{user\?\.email\}<\/b> এই ইমেইলে কোনো হিসাব জমা নেই/);
     expect(read('components/onboarding/ShopSetupScreen.tsx')).toMatch(/আগে হিসাব রাখতেন\? খুঁজে আনুন/);
   });
+  it('the server answers with another account id → this phone\'s khata is not sent there unasked', () => {
+    expect(read('context/JomarkhataContext.tsx')).toMatch(/setCloudAccount\(fresh\.user\.accountId, 'signin'\);\s*setAuth\(fresh\)/);
+  });
   it('a khata started under account A and never online is not joined into account B', async () => {
     const m = new Map<string, string>();
     vi.stubGlobal('window', {

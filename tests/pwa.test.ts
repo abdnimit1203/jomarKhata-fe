@@ -91,6 +91,14 @@ describe('S12: update prompt and install prompt', () => {
     expect(prompts).toMatch(/Add to Home Screen/);
     expect(prompts).toMatch(/isStandalone\(\)/);
   });
+  it('after "install" the owner is told what happens, and "installed" only when the browser says so (owner, 23/12/2026)', () => {
+    expect(reg).toMatch(/addEventListener\('appinstalled', captureInstalled\)/);
+    expect(manifest().related_applications).toEqual([expect.objectContaining({ platform: 'webapp', url: expect.stringMatching(/^https?:.*\/manifest\.webmanifest$/) })]);
+    const pwa = fs.readFileSync(path.join(ROOT, 'lib/pwa.ts'), 'utf8');
+    expect(pwa).toMatch(/outcome === "accepted"[\s\S]{0,80}setInstallState\("installing"\)/);
+    for (const f of ['components/pwa/PwaPrompts.tsx', 'components/landing/PwaInstallButton.tsx'])
+      expect(fs.readFileSync(path.join(ROOT, f), 'utf8')).toMatch(/<InstallStatusSheet/);
+  });
 });
 
 describe('in-app browsers (Facebook / Messenger) and non-Chrome browsers', () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Download, RefreshCw, Share, X } from 'lucide-react';
+import { CheckCircle2, Download, RefreshCw, Share, X } from 'lucide-react';
 import {
   INSTALL_EVENT,
   SW_UPDATE_EVENT,
@@ -14,6 +14,7 @@ import {
   isStandalone,
   promptInstall,
 } from '@/lib/pwa';
+import { InstallStatusSheet, OpenAppLink, useInstallState } from './InstallStatusSheet';
 
 /** "নতুন আপডেট আছে" (S12): shown when a new version is installed and waiting. */
 export function UpdateBanner() {
@@ -40,24 +41,6 @@ export function UpdateBanner() {
 }
 
 const DISMISS_KEY = 'jk_install_dismissed';
-const INSTALLED_KEY = 'jk_installed';
-const readInstalled = () => {
-  try {
-    return window.localStorage.getItem(INSTALLED_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-// Remember an install, so the card also stays hidden when the site is later opened in the browser.
-if (typeof window !== 'undefined') {
-  window.addEventListener('appinstalled', () => {
-    try {
-      window.localStorage.setItem(INSTALLED_KEY, '1');
-    } catch {
-      /* ignore */
-    }
-  });
-}
 const readDismissed = () => {
   try {
     return window.localStorage.getItem(DISMISS_KEY) === '1';
@@ -75,11 +58,15 @@ const readDismissed = () => {
  * Hidden when already installed or dismissed (per-device convenience, localStorage).
  */
 export function InstallCard({ dismissible = true }: { dismissible?: boolean }) {
-  const [mode, setMode] = useState<'hidden' | 'prompt' | 'ios' | 'android'>('hidden');
+  const [mode, setMode] = useState<'hidden' | 'prompt' | 'ios' | 'android' | 'installed' | 'in_app_now'>('hidden');
+  const [status, setStatus] = useState(false);
+  const install = useInstallState();
   useEffect(() => {
     const decide = () => {
-      // installed (opened as the app, or installed earlier on this phone) → never show
-      if (isStandalone() || readInstalled() || (dismissible && readDismissed())) return setMode('hidden');
+      // home: nothing once installed. Settings: say that it is installed (owner, 23/12/2026).
+      if (isStandalone()) return setMode(dismissible ? 'hidden' : 'in_app_now');
+      if (install === 'installed') return setMode(dismissible ? 'hidden' : 'installed');
+      if (dismissible && readDismissed()) return setMode('hidden');
       if (canPromptInstall()) return setMode('prompt');
       if (isInAppBrowser()) return setMode('hidden');
       if (isIos()) return setMode('ios');
@@ -88,9 +75,28 @@ export function InstallCard({ dismissible = true }: { dismissible?: boolean }) {
     decide();
     window.addEventListener(INSTALL_EVENT, decide);
     return () => window.removeEventListener(INSTALL_EVENT, decide);
-  }, [dismissible]);
+  }, [dismissible, install]);
 
-  if (mode === 'hidden') return null;
+  // kept open while the card itself changes to "installed"
+  const sheet = status && <InstallStatusSheet onClose={() => setStatus(false)} />;
+  if (mode === 'hidden') return sheet || null;
+  if (mode === 'installed' || mode === 'in_app_now') {
+    return (
+      <section className="rounded-3xl bg-white p-4 shadow-card">
+        <div className="flex items-start gap-3">
+          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-success" />
+          <div>
+            <h2 className="text-base font-bold text-ink">এই ডিভাইসে অ্যাপ ইনস্টল করা আছে</h2>
+            <p className="text-sm text-ink-muted">
+              {mode === 'in_app_now' ? 'আপনি এখন অ্যাপ থেকেই চালাচ্ছেন।' : 'এখন ব্রাউজারে দেখছেন। হোম স্ক্রিনের জমারখাতা আইকন থেকে খুললে অ্যাপে চলবে।'}
+            </p>
+          </div>
+        </div>
+        {mode === 'installed' && <OpenAppLink className="mt-3" />}
+        {sheet}
+      </section>
+    );
+  }
   const dismiss = () => {
     try {
       window.localStorage.setItem(DISMISS_KEY, '1');
@@ -120,7 +126,8 @@ export function InstallCard({ dismissible = true }: { dismissible?: boolean }) {
           type="button"
           onClick={async () => {
             const r = await promptInstall();
-            if (r !== 'dismissed') setMode('hidden');
+            if (r === 'accepted') setStatus(true);
+            else if (r === 'unavailable') setMode(isAndroid() ? 'android' : 'hidden');
           }}
           className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary-gradient text-base font-bold text-on-primary"
         >
@@ -141,6 +148,7 @@ export function InstallCard({ dismissible = true }: { dismissible?: boolean }) {
           <li>উপরে “Add” চাপুন</li>
         </ol>
       )}
+      {sheet}
     </section>
   );
 }

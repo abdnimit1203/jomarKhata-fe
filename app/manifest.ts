@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { siteUrl } from '@/lib/seo';
 
 /**
  * Web app manifest (PWA install). Served by Next at /manifest.webmanifest.
@@ -19,6 +20,8 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: 'portrait',
     background_color: '#F5F7FE',
     theme_color: '#4664E0',
+    // Lets the site ask Chrome "is my app on this device?" (lib/pwa.ts checkInstalled).
+    related_applications: [{ platform: 'webapp', url: new URL('/manifest.webmanifest', siteUrl()).href }],
     categories: ['business', 'finance', 'productivity'],
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

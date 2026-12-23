@@ -2,6 +2,11 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### "Did it install?" is answered (owner), 2026-12-23
+- After "ইনস্টল করুন" a sheet shows a small home screen: "ইনস্টল হচ্ছে…", then "ইনস্টল হয়েছে" with "অ্যাপ খুলুন" once the browser confirms it (`appinstalled`, or `getInstalledRelatedApps`). After 45 seconds without an answer it says where to look.
+- Later visits in the browser: the landing buttons say "ইনস্টল করা আছে, খুলুন" and Settings says the app is on this device. If the app was removed, the install button comes back.
+- The landing page did not remember an install before (its listener was only loaded inside the app). iPhone gives websites no such answer: the steps stay.
+
 ### Old user or new user? Asked right after sign-in (owner), 2026-12-23
 - **Khata online:** "আপনার আগের হিসাব পাওয়া গেছে" lists the newest copy (already chosen) and the earlier ones with date, entries and size; "এই হিসাব আনুন" brings the chosen one and opens the app. Nothing is brought unasked any more. An earlier copy says what will not show; the server keeps the newest too.
 - **Old account, nothing online:** says so with the email, and offers another email, a backup file, or a new khata. A brand-new account goes straight to the shop setup, which has a small "আগে হিসাব রাখতেন? খুঁজে আনুন" link back.

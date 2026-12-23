@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { captureInstallPrompt, setWaitingWorker, shouldReloadOnControllerChange } from '@/lib/pwa';
+import { captureInstallPrompt, captureInstalled, checkInstalled, setWaitingWorker, shouldReloadOnControllerChange } from '@/lib/pwa';
 
 /**
  * Registers the offline app-shell service worker (public/sw.js) in production builds only.
@@ -11,6 +11,8 @@ export function ServiceWorkerRegister() {
   useEffect(() => {
     // The install prompt is captured in every build so the install card can use it.
     window.addEventListener('beforeinstallprompt', captureInstallPrompt);
+    window.addEventListener('appinstalled', captureInstalled); // every page, the landing page too
+    void checkInstalled();
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) {
       // Development: a worker left over from an earlier production run on this localhost would keep
       // serving old /_next/static files (stale-module errors). Remove it and its caches once.
@@ -23,7 +25,10 @@ export function ServiceWorkerRegister() {
           window.location.reload();
         });
       }
-      return () => window.removeEventListener('beforeinstallprompt', captureInstallPrompt);
+      return () => {
+        window.removeEventListener('beforeinstallprompt', captureInstallPrompt);
+        window.removeEventListener('appinstalled', captureInstalled);
+      };
     }
 
     // S12 update prompt: a new version waits until the owner taps "আপডেট করুন" (never mid-form).
@@ -72,6 +77,7 @@ export function ServiceWorkerRegister() {
     else window.addEventListener('load', () => void register(), { once: true });
     return () => {
       window.removeEventListener('beforeinstallprompt', captureInstallPrompt);
+      window.removeEventListener('appinstalled', captureInstalled);
       navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
     };
   }, []);

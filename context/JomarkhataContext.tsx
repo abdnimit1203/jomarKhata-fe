@@ -295,6 +295,9 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
       }
       if (!fresh || fresh.status !== 'authenticated') return;
       await jomarkhataService.saveSession(fresh.user).catch(() => {});
+      // The server may know this login as another account (another server or database): the khata on
+      // this phone then belongs to the old one and is asked about, never joined into the new one.
+      if (fresh.user.accountId) setCloudAccount(fresh.user.accountId, 'signin');
       setAuth(fresh);
     })();
     return () => {
