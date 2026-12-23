@@ -9,6 +9,24 @@ const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8')
 const row = (date: string) => ({ date }) as never;
 const empty = { sales: [], purchases: [], expenses: [], dueTransactions: [] };
 
+describe("another email's khata on this device", () => {
+  const shell = read('components/layout/AppShell.tsx');
+  const find = read('components/onboarding/FindKhata.tsx');
+  const ctx = read('context/JomarkhataContext.tsx');
+
+  it("opens the signed-in email's khata screen, not the other shop", () => {
+    expect(shell).toMatch(/phase === 'ready' && mode === 'real' && data && otherKhata && !askLater/);
+    expect(shell.indexOf('otherKhata && !askLater')).toBeLessThan(shell.indexOf('const renderActiveView'));
+  });
+  it('an empty khata is never offered as a choice; one with entries is, last and not chosen', () => {
+    expect(find).toMatch(/if \(found\.length && here && here\.entries > 0\) found\.push\(\{ id: HERE/);
+    expect(find).toMatch(/if \(picked === HERE\) return keepHere\(\)/);
+  });
+  it("never sends the other shop's name to this account", () => {
+    expect(ctx).toMatch(/mode !== 'real' \|\| otherKhata\) return;/);
+  });
+});
+
 describe('after signing in', () => {
   const shell = read('components/layout/AppShell.tsx');
   const find = read('components/onboarding/FindKhata.tsx');
@@ -74,8 +92,8 @@ describe('server unreachable', () => {
 describe('session lost or wrong login: nothing disappears', () => {
   it('the last login is remembered masked, never in full', async () => {
     const { maskEmail } = await import('@/lib/lastLogin');
-    expect(maskEmail('rahim.store@gmail.com')).toBe('rah•••@gmail.com');
-    expect(maskEmail('ab@x.com')).toBe('a•••@x.com');
+    expect(maskEmail('rahim.store@gmail.com')).toBe('rah***ore@gmail.com');
+    expect(maskEmail('ab@x.com')).toBe('a***@x.com');
     expect(maskEmail('broken')).toBe('');
   });
   it('Google ended the sign-in → a clear "sign in again" bar, not "check your internet"', () => {

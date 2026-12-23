@@ -20,6 +20,7 @@ import {
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useOnline } from '@/hooks/use-online';
 import { formatBanglaNumber } from '@/lib/format';
+import { khataStats } from '@/lib/khataStats';
 import { MORE_ROUTES, ROUTE_TITLES } from './navigation';
 import { MoreSheet, QuickAddSheet } from './NavSheets';
 import { SyncStatusSheet } from './SyncStatusSheet';
@@ -148,6 +149,7 @@ export function AppShell() {
     guestMode,
     chooseGuest,
     authReady,
+    otherKhata,
   } = useJomarkhata();
   // guest mode → one tap to sign in from anywhere (not hidden in Settings)
   const [loginOpen, setLoginOpen] = useState(false);
@@ -156,6 +158,8 @@ export function AppShell() {
   const [newShopFor, setNewShopFor] = useState<string | null>(null);
   /** Back from the setup questions: "did you have a khata before?" */
   const [askOld, setAskOld] = useState(false);
+  /** "পরে করব" on that question: the app opens; the bar at the bottom asks again. */
+  const [askLater, setAskLater] = useState(false);
   /** A khata was just brought to this phone after signing in: say what came. */
   const [arrived, setArrived] = useState(false);
   const pending = data?.pendingSyncCount ?? 0;
@@ -218,6 +222,26 @@ export function AppShell() {
       <>
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <LegacyChoiceScreen />
+      </>
+    );
+  }
+
+  // Signed in with another email than the khata on this device (owner, 23/12/2026): open that email's
+  // own khata, not the other shop's screen with a question at the bottom.
+  if (!isLoading && !error && phase === 'ready' && mode === 'real' && data && otherKhata && !askLater) {
+    return (
+      <>
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        <FindKhata
+          ask
+          here={{ shopName: data.businessProfile.shopName, ...khataStats(data) }}
+          onNone={() => {}}
+          onLater={() => setAskLater(true)}
+          onBrought={() => {
+            setRulesDone(true);
+            setArrived(true);
+          }}
+        />
       </>
     );
   }

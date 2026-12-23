@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { SheetGuardContext } from '@/lib/sheet-guard';
 import { toFriendlyError } from '@/lib/errors';
 import { guardActions, writes } from '@/lib/actions';
-import { khataWasReset, noteCloudError, setCloudAccount } from '@/lib/cloudBackup';
+import { khataFromOtherAccount, CLOUD_BASE_EVENT, khataWasReset, noteCloudError, setCloudAccount } from '@/lib/cloudBackup';
 import { rememberLogin } from '@/lib/lastLogin';
 import { deltaSync, syncState, type DeltaSummary } from '@/lib/deltaSync';
 import { khataWriteCount } from '@/db/writeCounter';
@@ -98,6 +98,8 @@ interface JomarkhataContextValue {
   chooseGuest: () => Promise<void>;
   /** Session + guest flag have been read (until then the shell shows nothing, no flash). */
   authReady: boolean;
+  /** Signed in, but the khata on this device is another login's: the shell asks which one to open. */
+  otherKhata: boolean;
   /** S10 access policy (7-day grace → read-only). Local mode is always full. */
   access: AccessDecision;
   error: string | null;
@@ -323,13 +325,23 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
     await jomarkhataService.setGuestMode(true);
     setGuestModeState(true);
   }, []);
+  /** This device's khata belongs to another login than the one signed in now. */
+  const [baseTick, setBaseTick] = useState(0);
+  useEffect(() => {
+    const on = () => setBaseTick((n) => n + 1);
+    window.addEventListener(CLOUD_BASE_EVENT, on);
+    return () => window.removeEventListener(CLOUD_BASE_EVENT, on);
+  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- both say "read the stored owner again"
+  const otherKhata = useMemo(() => auth.status === 'authenticated' && khataFromOtherAccount(), [auth, baseTick]);
   // signed in → keep the shop's name / owner / phone on the server (for the admin panel's search)
   const profileKey = data?.businessProfile ? `${data.businessProfile.shopName}|${data.businessProfile.ownerName}|${data.businessProfile.phone}` : '';
   useEffect(() => {
-    if (auth.status !== 'authenticated' || !profileKey || mode !== 'real') return;
+    // never another login's shop name on this account
+    if (auth.status !== 'authenticated' || !profileKey || mode !== 'real' || otherKhata) return;
     const [shopName, ownerName, phone] = profileKey.split('|');
     void syncShopProfile({ shopName, ownerName, phone });
-  }, [auth.status, profileKey, mode]);
+  }, [auth.status, profileKey, mode, otherKhata]);
   const accessRef = useRef(access);
   useEffect(() => {
     accessRef.current = access; // read by write guards outside render
@@ -752,6 +764,7 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
       guestMode,
       chooseGuest,
       authReady,
+      otherKhata,
       access,
     }),
     [
@@ -761,6 +774,7 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
       guestMode,
       chooseGuest,
       authReady,
+      otherKhata,
       access,
       storagePersisted,
       safeActions,

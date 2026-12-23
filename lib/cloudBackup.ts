@@ -176,8 +176,8 @@ export function setCloudBase(revision: number | null) {
  * online copy, and its next online save REPLACES the signed-in account's online khata (no join).
  */
 export function khataWasReset() {
+  store.set(RESET_KEY, account ?? ''); // first: listeners of the event below read it
   setCloudBase(null);
-  store.set(RESET_KEY, account ?? '');
 }
 
 /** This khata was reset while signed in to the current account and is not online yet. */

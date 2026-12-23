@@ -2,6 +2,14 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+## Unreleased
+
+### Another email's khata on this device: one clear screen (owner), 2026-12-23
+- Signing in with a different email used to open the other shop, with a hard question at the bottom. Now the signed-in email's own khata is shown first and already chosen; "এই খাতা খুলুন" opens it. The other khata is a second choice only when it has entries; an empty one is not asked about. A safety copy stays on the device.
+- Nothing online for that email: says so, and offers the earlier email or keeping this khata. No net: "পরে করব" opens the app (the bottom bar asks again).
+- The other shop's name is no longer sent to the signed-in account.
+- Last-login hint shows both ends: `abc***123@gmail.com`.
+
 ## 0.7.0 — 23/12/2026
 Sign-in that finds the old khata, three-step setup, interactive landing page, install status, login-loss safety, guard for newer khatas. Everything below down to 0.6.0.
 
