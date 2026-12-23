@@ -4,6 +4,13 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## Unreleased
 
+### Admin panel for a phone (owner), 2026-12-23
+- **One user:** name, ID (tap to copy), call / WhatsApp / email on top; four numbers (days left, last opened, entries, total paid); phones show তথ্য · মেয়াদ · হিসাব · রেফারেল one at a time, wide screens show all. History is a list, no sideways table. Blocking now asks first. Private admin note.
+- **Users:** filter chips with counts (new: আজ খুলেছে, অনলাইনে কপি নেই), search while typing, own order, WhatsApp on each row. The list is kept when coming back from a user.
+- **Dashboard:** "এখন যা দেখা দরকার" (payments, reports, ending, quiet, no online copy) and app use (today, 7 days).
+- **Colour with a meaning** (`components/admin/tones.tsx`): each box, tab and filter has its own colour; table rows are striped and carry the colour of their state (paid, trial, grace, over, blocked). Payments are cards on phones, so approve / reject stay on the screen. The "ফেরত দিন" button was white on white.
+- Bottom menu on phones. Needs the backend with the new numbers; with an older one those parts stay hidden.
+
 ### Another email's khata on this device: one clear screen (owner), 2026-12-23
 - Signing in with a different email used to open the other shop, with a hard question at the bottom. Now the signed-in email's own khata is shown first and already chosen; "এই খাতা খুলুন" opens it. The other khata is a second choice only when it has entries; an empty one is not asked about. A safety copy stays on the device.
 - Nothing online for that email: says so, and offers the earlier email or keeping this khata. No net: "পরে করব" opens the app (the bottom bar asks again).

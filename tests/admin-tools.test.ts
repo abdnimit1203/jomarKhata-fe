@@ -35,8 +35,8 @@ describe('downloads', () => {
 });
 
 describe('admin lists', () => {
-  it('filters are dropdowns; users can be narrowed to subscriptions ending in 7 / 30 days', () => {
-    for (const f of ['AdminUsers', 'AdminPayments', 'AdminReports']) {
+  it('payments and reports filter by dropdown, users by chips with counts; users can be narrowed to subscriptions ending in 7 / 30 days', () => {
+    for (const f of ['AdminPayments', 'AdminReports']) {
       const src = read(`components/admin/${f}.tsx`);
       expect(src).toMatch(/<SimpleSelect/);
       expect(src).not.toMatch(/<SegmentedControl/);
@@ -52,6 +52,25 @@ describe('admin lists', () => {
     expect(d).toMatch(/<EndingSoon /);
     expect(d).toMatch(/wa\.me/);
     expect(d).toMatch(/<RecentPayments \/>/);
+  });
+});
+
+describe('admin on a phone (owner, 2026-12-23)', () => {
+  const user = read('components/admin/AdminUserDetail.tsx');
+  it('one user: parts behind tabs on phones, everything on wide screens, no wide table for the history', () => {
+    expect(user).toMatch(/tab === t \? '' : 'hidden xl:block'/);
+    expect(user).toMatch(/role="tablist"/);
+  });
+  it('blocking an account asks first, like every subscription change', () => {
+    expect(user).toMatch(/title: tr\('অ্যাকাউন্ট বন্ধ করবেন\?'\)/);
+    expect(user).not.toMatch(/onClick=\{\(\) => (void )?send\('status'/);
+  });
+  it('parts an older server does not know are hidden, not broken', () => {
+    expect(user).toMatch(/u\.adminNote !== undefined && <AdminNote/);
+    expect(read('components/admin/AdminUsers.tsx')).toMatch(/filter\(\(f\) => !f\.since \|\| newServer\)/);
+  });
+  it('the menu is at the bottom of the phone', () => {
+    expect(read('components/admin/AdminShell.tsx')).toMatch(/fixed inset-x-0 bottom-0[^"]*lg:hidden/);
   });
 });
 

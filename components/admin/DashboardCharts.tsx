@@ -41,7 +41,7 @@ export function DashboardCharts({ s }: Props) {
   const RED = token('--color-tile-red-fg');
   const GRID = token('--color-border');
   const INK = token('--color-ink');
-  const card = 'rounded-2xl bg-white p-4 shadow-card';
+  const card = 'min-w-0 rounded-2xl bg-white p-4 shadow-card';
 
   return (
     <div className="grid gap-4 xl:grid-cols-3">
@@ -57,7 +57,8 @@ export function DashboardCharts({ s }: Props) {
             dataLabels: { enabled: false },
             stroke: { curve: 'smooth', width: 3 },
             fill: { type: 'gradient', gradient: { opacityFrom: 0.35, opacityTo: 0.02 } },
-            xaxis: { categories: s.signupsByDay.map((d) => dayLabel(d.day)), tickAmount: 10, labels: { rotate: 0 } },
+            xaxis: { categories: s.signupsByDay.map((d) => dayLabel(d.day)), tickAmount: 10, labels: { rotate: 0, hideOverlappingLabels: true } },
+            responsive: [{ breakpoint: 640, options: { xaxis: { tickAmount: 4 } } }],
             yaxis: { min: 0, forceNiceScale: true, labels: { formatter: (v: number) => n(Math.round(v)) } },
             grid: { borderColor: GRID, strokeDashArray: 4 },
             tooltip: { y: { formatter: (v: number) => n(v) } },
@@ -92,7 +93,7 @@ export function DashboardCharts({ s }: Props) {
           options={{
             chart: { toolbar: { show: false }, ...font },
             colors: [GREEN],
-            plotOptions: { bar: { borderRadius: 6, columnWidth: '45%' } },
+            plotOptions: { bar: { borderRadius: 6, columnWidth: '45%', dataLabels: { position: 'top' } } },
             dataLabels: { enabled: true, formatter: (v: number) => (v ? n(`৳${v}`) : ''), style: { colors: [INK] }, offsetY: -18 },
             xaxis: { categories: s.revenueByMonth.map((m) => monthLabel(m.month)) },
             yaxis: { min: 0, labels: { formatter: (v: number) => n(`৳${Math.round(v)}`) } },

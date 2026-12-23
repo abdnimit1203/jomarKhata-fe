@@ -86,7 +86,7 @@ export function AdminSkeleton({ rows = 4 }: { rows?: number }) {
 
 /** Shared table look for admin lists. */
 export const TABLE = 'w-full min-w-[720px] text-left text-sm';
-export const TH = 'border-b border-border bg-canvas px-3 py-2.5 text-xs font-bold text-ink-muted';
+export const TH = 'border-b border-border bg-secondary px-3 py-3 text-xs font-extrabold text-ink';
 export const TD = 'border-b border-border px-3 py-2.5 align-top';
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -208,8 +208,28 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </button>
           <h1 className="text-base font-bold text-ink">{title}</h1>
         </header>
-        <main className="p-4 lg:p-6">{children}</main>
+        <main className="p-4 pb-28 lg:p-6">{children}</main>
       </div>
+      {/* phones: every page one tap away; language and logout stay in the ☰ menu */}
+      <nav aria-label={tr('অ্যাডমিন মেনু')} className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <ul className="grid grid-cols-5">
+          {MENU.map((m) => {
+            const active = path.startsWith(m.href);
+            const Icon = m.icon;
+            return (
+              <li key={m.href}>
+                <Link href={m.href} aria-current={active ? 'page' : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${active ? 'text-primary-ink' : 'text-ink-muted'}`}>
+                  <span className={`relative rounded-full px-3 py-0.5 ${active ? 'bg-secondary' : ''}`}>
+                    <Icon className="h-5 w-5" />
+                    {m.badge && pending > 0 && <span className="absolute -top-1.5 -right-1 rounded-full bg-amber-400 px-1.5 text-xs font-extrabold text-slate-900">{num(pending)}</span>}
+                  </span>
+                  {tr(m.label)}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
     </div>
   );
 }

@@ -157,3 +157,5 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
 - Parties are soft-deleted (`deletedAt`); lists and pickers filter them out, old entries still resolve the name. Delete is refused while `balance !== 0`.
 - `cash_adjustment` money movements change balances but are skipped by period flows and the daily chart.
 - New context actions whose name starts with `delete` are write actions (blocked when read-only).
+
+- **Admin look:** `components/admin/tones.tsx`: one colour = one meaning (`TONES`, `userTone`, `PAYMENT_TONE`), striped rows (`ZEBRA`), box heads (`SectionHead`). `AdminUserDetail`: tabs on phones, all parts from `xl`. New numbers / filters / note come from the backend `routes/admin.ts`; hidden when an older server does not send them.

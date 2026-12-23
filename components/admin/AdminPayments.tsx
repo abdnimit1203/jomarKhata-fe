@@ -13,6 +13,7 @@ import { DownloadButton } from './DownloadButton';
 import { csvDate, downloadCsv, fetchAllPages, fileDate } from './download';
 import { formatBanglaNumber, formatTaka } from '@/lib/format';
 import { adminFetch, adminPeek } from './adminApi';
+import { PAYMENT_TONE, TONES, ZEBRA } from './tones';
 import { Pill, TABLE, TD, TH } from './AdminShell';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
@@ -84,6 +85,44 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
       setBusy(null);
     }
   };
+
+  /** What can be done with one payment (same for the table and the phone cards). */
+  const actions = (p: PaymentRow) =>
+    rejecting?.id === p._id ? (
+                            <div className="flex gap-1.5">
+                              <input
+                                autoFocus
+                                value={rejecting.reason}
+                                onChange={(e) => setRejecting({ ...rejecting, reason: e.target.value })}
+                                placeholder={tr("কারণ")}
+                                className="h-8 w-32 rounded-lg border border-border-strong px-2 text-xs"
+                              />
+                              <button type="button" disabled={!rejecting.reason.trim() || busy === p._id} onClick={() => act(p._id, rejecting.kind, rejecting.reason)} className="jk-neo jk-neo-red h-8 px-2.5">
+                                {rejecting.kind === 'revoke' ? tr("ফেরত নিন") : tr("বাতিল")}
+                              </button>
+                              <button type="button" onClick={() => setRejecting(null)} className="px-1 text-xs text-ink-muted">
+                                {tr("না")}
+                              </button>
+                            </div>
+                        ) : p.status === 'pending' ? (
+                          <div className="flex gap-1.5">
+                            <button type="button" disabled={busy === p._id} onClick={() => setApproving(p)} className="jk-neo jk-neo-green h-8">
+                              {tr("অনুমোদন")}
+                            </button>
+                            <button type="button" onClick={() => setRejecting({ id: p._id, reason: '', kind: 'reject' })} className="jk-neo jk-neo-red h-8">
+                              {tr("বাতিল")}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            <span className="block text-xs text-ink-muted">{p.decidedBy}</span>
+                            {p.status === 'approved' && (
+                              <button type="button" onClick={() => setRejecting({ id: p._id, reason: '', kind: 'revoke' })} className="jk-neo jk-neo-orange h-7 px-2.5">
+                                {tr("ফেরত নিন")}
+                              </button>
+                            )}
+                          </div>
+                        );
 
   return (
     <div className="space-y-4">
@@ -164,7 +203,34 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
           {res.requests.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-ink-muted">{status === 'pending' ? 'নতুন কোনো রিকোয়েস্ট নেই।' : 'কিছু নেই।'}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            {/* phones: one card per payment, so অনুমোদন / বাতিল are never off the screen */}
+            <ul className="md:hidden">
+              {res.requests.map((p) => (
+                <li key={p._id} className={`space-y-2.5 border-b border-l-4 border-b-border p-4 ${ZEBRA} ${TONES[PAYMENT_TONE[p.status] ?? 'slate'].stripe}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link href={`/admin/users/${p.accountId}`} className="block text-sm font-bold break-words text-primary-ink">
+                        {p.shopName || p.email}
+                      </Link>
+                      <p className="text-xs text-ink-muted">
+                        {p.planLabel} · {num(p.days)} {tr('দিন')} · {fd(p.createdAt)}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-lg leading-tight font-extrabold">৳{num(p.amount)}</p>
+                      <Pill status={p.status} />
+                    </div>
+                  </div>
+                  <p className="rounded-xl bg-canvas px-3 py-2 text-xs break-words">
+                    {tr(METHOD[p.method])} {p.payerNumber} · TrxID <b className="font-mono text-sm break-all">{p.trxId}</b>
+                  </p>
+                  {(p.status === 'rejected' || p.status === 'revoked') && p.reason && <p className="text-xs text-danger">{p.reason}</p>}
+                  {actions(p)}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <table className={TABLE}>
                 <thead>
                   <tr>
@@ -180,8 +246,8 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
                 </thead>
                 <tbody>
                   {res.requests.map((p) => (
-                    <tr key={p._id} className="hover:bg-canvas">
-                      <td className={`${TD} text-xs`}>{fd(p.createdAt)}</td>
+                    <tr key={p._id} className={`hover:bg-secondary ${ZEBRA}`}>
+                      <td className={`${TD} border-l-4 text-xs ${TONES[PAYMENT_TONE[p.status] ?? 'slate'].stripe}`}>{fd(p.createdAt)}</td>
                       <td className={TD}>
                         <Link href={`/admin/users/${p.accountId}`} className="font-semibold text-primary-ink hover:underline">
                           {p.shopName || p.email}
@@ -203,47 +269,14 @@ function PaymentsList({ fixed }: { fixed?: Status }) {
                         {(p.status === 'rejected' || p.status === 'revoked') && p.reason && <div className="mt-1 text-xs text-danger">{p.reason}</div>}
                       </td>
                       <td className={`${TD} whitespace-nowrap`}>
-                        {rejecting?.id === p._id ? (
-                            <div className="flex gap-1.5">
-                              <input
-                                autoFocus
-                                value={rejecting.reason}
-                                onChange={(e) => setRejecting({ ...rejecting, reason: e.target.value })}
-                                placeholder={tr("কারণ")}
-                                className="h-8 w-32 rounded-lg border border-border-strong px-2 text-xs"
-                              />
-                              <button type="button" disabled={!rejecting.reason.trim() || busy === p._id} onClick={() => act(p._id, rejecting.kind, rejecting.reason)} className="jk-neo jk-neo-red h-8 px-2.5">
-                                {rejecting.kind === 'revoke' ? tr("ফেরত নিন") : tr("বাতিল")}
-                              </button>
-                              <button type="button" onClick={() => setRejecting(null)} className="px-1 text-xs text-ink-muted">
-                                {tr("না")}
-                              </button>
-                            </div>
-                        ) : p.status === 'pending' ? (
-                          <div className="flex gap-1.5">
-                            <button type="button" disabled={busy === p._id} onClick={() => setApproving(p)} className="jk-neo jk-neo-green h-8">
-                              {tr("অনুমোদন")}
-                            </button>
-                            <button type="button" onClick={() => setRejecting({ id: p._id, reason: '', kind: 'reject' })} className="jk-neo jk-neo-red h-8">
-                              {tr("বাতিল")}
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="space-y-1">
-                            <span className="block text-xs text-ink-muted">{p.decidedBy}</span>
-                            {p.status === 'approved' && (
-                              <button type="button" onClick={() => setRejecting({ id: p._id, reason: '', kind: 'revoke' })} className="jk-neo jk-neo-orange h-7 px-2.5">
-                                {tr("ফেরত নিন")}
-                              </button>
-                            )}
-                          </div>
-                        )}
+                        {actions(p)}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </section>
       )}
