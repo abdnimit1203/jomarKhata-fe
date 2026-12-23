@@ -2,6 +2,9 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+## 0.7.0 — 23/12/2026
+Sign-in that finds the old khata, three-step setup, interactive landing page, install status, login-loss safety, guard for newer khatas. Everything below down to 0.6.0.
+
 ### "Did it install?" is answered (owner), 2026-12-23
 - After "ইনস্টল করুন" a sheet shows a small home screen: "ইনস্টল হচ্ছে…", then "ইনস্টল হয়েছে" with "অ্যাপ খুলুন" once the browser confirms it (`appinstalled`, or `getInstalledRelatedApps`). After 45 seconds without an answer it says where to look.
 - Later visits in the browser: the landing buttons say "ইনস্টল করা আছে, খুলুন" and Settings says the app is on this device. If the app was removed, the install button comes back.
