@@ -4,6 +4,11 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## Unreleased
 
+### Delete a user, floating admin menu (owner), 2026-12-23
+- **Delete for good** on the user page: login (Firebase), khata, copies, payments, reports and photo. Two steps: what is lost (with "lock instead"), then the last 4 digits of the ID. Super admins can't be deleted. Needs the backend with `DELETE /admin/users/:accountId`.
+- "বন্ধ করুন" is now called "লক করুন".
+- Phone menu: a floating bar; the open page's icon floats up.
+
 ### Admin panel for a phone (owner), 2026-12-23
 - **One user:** name, ID (tap to copy), call / WhatsApp / email on top; four numbers (days left, last opened, entries, total paid); phones show তথ্য · মেয়াদ · হিসাব · রেফারেল one at a time, wide screens show all. History is a list, no sideways table. Blocking now asks first. Private admin note.
 - **Users:** filter chips with counts (new: আজ খুলেছে, অনলাইনে কপি নেই), search while typing, own order, WhatsApp on each row. The list is kept when coming back from a user.

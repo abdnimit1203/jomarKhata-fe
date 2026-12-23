@@ -18,6 +18,7 @@ import { SegmentedControl } from '@/components/ui/segmented';
 import { toWhatsAppNumber } from '@/lib/dues';
 import { Pill, TABLE, TD, TH, AdminSkeleton, graceState, subPillStatus } from './AdminShell';
 import { SectionHead, TONES, type Tone, userTone, ZEBRA } from './tones';
+import { DeleteUser } from './DeleteUser';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 interface LogRow {
@@ -317,6 +318,8 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
       text: `${who}-কে ${num(n)} দিন সাবস্ক্রিপশন দেবেন? নতুন মেয়াদ হবে ${fd(new Date(from + n * 86_400_000))} পর্যন্ত।${pay.amount ? ` টাকা: ৳${num(Number(pay.amount))}` : ''}`,
     });
   };
+  const askLock = () =>
+    setAsk({ run: async () => void (await send('status', { status: 'blocked' }, tr('অ্যাকাউন্ট বন্ধ হয়েছে।'))), title: tr('অ্যাকাউন্ট বন্ধ করবেন?'), text: who, danger: true });
   const copyId = () => {
     void navigator.clipboard
       ?.writeText(u.accountId)
@@ -455,7 +458,7 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
               {u.status === 'blocked' ? <Lock className="h-5 w-5 shrink-0 text-tile-slate-fg" /> : <LockOpen className="h-5 w-5 shrink-0 text-success" />}
               <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-bold">{u.status === 'blocked' ? tr('অ্যাকাউন্ট বন্ধ আছে') : tr('অ্যাকাউন্ট চালু আছে')}</h2>
-                <p className="text-xs text-ink-muted">{tr('বন্ধ করলে নতুন কিছু লিখতে পারবে না, আগের হিসাব দেখতে পারবে।')}</p>
+                <p className="text-xs text-ink-muted">{tr('লক করলে নতুন কিছু লিখতে পারবে না, আগের হিসাব দেখতে পারবে।')}</p>
               </div>
               {u.status === 'blocked' ? (
                 <button
@@ -470,12 +473,21 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => setAsk({ run: async () => void (await send('status', { status: 'blocked' }, tr('অ্যাকাউন্ট বন্ধ হয়েছে।'))), title: tr('অ্যাকাউন্ট বন্ধ করবেন?'), text: who, danger: true })}
-                  className="jk-neo jk-neo-red h-10 shrink-0 text-sm"
+                  onClick={askLock}
+                  className="jk-neo jk-neo-amber h-10 shrink-0 text-sm"
                 >
-                  {tr('বন্ধ করুন')}
+                  <Lock className="h-4 w-4" /> {tr('লক করুন')}
                 </button>
               )}
+            </section>
+          )}
+          {u.role !== 'super_admin' && (
+            <section className="flex items-center gap-3 rounded-2xl border border-danger/40 bg-danger-soft p-4">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-bold text-danger">{tr('ইউজার একদম মুছে ফেলা')}</h2>
+                <p className="text-xs text-ink">{tr('লগইন, খাতা, পেমেন্ট সব যাবে। আর ফেরানো যাবে না।')}</p>
+              </div>
+              <DeleteUser user={u} name={name} paid={paid} onLock={askLock} />
             </section>
           )}
         </div>
@@ -644,7 +656,7 @@ export function AdminUserDetail({ accountId }: { accountId: string }) {
 
       {/* above the phone's bottom menu, whichever part is open */}
       {msg && (
-        <p role="status" className="fixed inset-x-4 bottom-24 z-40 mx-auto max-w-md rounded-xl bg-ink px-4 py-3 text-center text-sm font-semibold text-white shadow-lg lg:bottom-6">
+        <p role="status" className="fixed inset-x-4 bottom-32 z-40 mx-auto max-w-md rounded-xl bg-ink px-4 py-3 text-center text-sm font-semibold text-white shadow-lg lg:bottom-6">
           {msg}
         </p>
       )}

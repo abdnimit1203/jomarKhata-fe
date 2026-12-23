@@ -69,8 +69,14 @@ describe('admin on a phone (owner, 2026-12-23)', () => {
     expect(user).toMatch(/u\.adminNote !== undefined && <AdminNote/);
     expect(read('components/admin/AdminUsers.tsx')).toMatch(/filter\(\(f\) => !f\.since \|\| newServer\)/);
   });
+  it('deleting a user: two steps, the ID typed by hand, "lock" offered instead; never for a super admin', () => {
+    const del = read('components/admin/DeleteUser.tsx');
+    expect(del).toMatch(/disabled=\{busy \|\| latin\(typed\) !== code\}/);
+    expect(del).toMatch(/না, শুধু লক করুন/);
+    expect(user).toMatch(/u\.role !== 'super_admin' && \(\s*<section[^>]*border-danger/);
+  });
   it('the menu is at the bottom of the phone', () => {
-    expect(read('components/admin/AdminShell.tsx')).toMatch(/fixed inset-x-0 bottom-0[^"]*lg:hidden/);
+    expect(read('components/admin/AdminShell.tsx')).toMatch(/fixed inset-x-3 bottom-[^"]*lg:hidden/);
   });
 });
 

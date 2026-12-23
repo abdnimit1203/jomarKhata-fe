@@ -13,6 +13,30 @@ const KEY = 'jk_admin_lang';
 const EVENT = 'jk:admin-lang';
 
 const EN: Record<string, string> = {
+  // delete a user (2026-12-23)
+  'লক করুন': 'Lock',
+  'ইউজার একদম মুছে ফেলা': 'Delete this user for good',
+  'লগইন, খাতা, পেমেন্ট সব যাবে। আর ফেরানো যাবে না।': 'Login, khata and payments all go. It cannot be undone.',
+  'লক করলে নতুন কিছু লিখতে পারবে না, আগের হিসাব দেখতে পারবে।': 'A locked user cannot write anything new but can still see the khata.',
+  'শেষ ধাপ: আইডি লিখুন': 'Last step: type the ID',
+  'একদম মুছে ফেলবেন?': 'Delete for good?',
+  'এগুলো চিরতরে মুছে যাবে:': 'This is deleted forever:',
+  'লগইন (Firebase)। এই অ্যাকাউন্টে আর ঢোকা যাবে না।': 'The login (Firebase). Nobody can sign in to this account again.',
+  'অনলাইনের খাতা': 'The online khata',
+  'এন্ট্রি, আর সব আগের কপি': 'entries, and all earlier copies',
+  'অনলাইনের খাতা ও সব আগের কপি': 'The online khata and all earlier copies',
+  'পেমেন্টের রেকর্ড': 'Payment records',
+  'আপনার আয়ের হিসাব থেকেও এটা কমে যাবে।': 'Your income figures drop by this too.',
+  'পেমেন্ট ও মেয়াদের রেকর্ড': 'Payment and subscription records',
+  'রিপোর্ট, ছবি, ফোন নম্বর ও আপনার নোট': 'Reports, photo, phone number and your note',
+  'আর ফেরানো যাবে না। একই ইমেইলে সে আবার নতুন অ্যাকাউন্ট খুলতে পারবে, নতুন ট্রায়ালসহ। কাউকে আটকাতে চাইলে লক করুন।': 'It cannot be undone. The same email can open a new account again, with a new trial. To stop someone, lock them.',
+  'না, শুধু লক করুন': 'No, just lock',
+  'বুঝেছি, পরের ধাপ': 'Understood, next step',
+  'নিশ্চিত হতে আইডির শেষ ৪টা সংখ্যা লিখুন:': 'To confirm, type the last 4 digits of the ID:',
+  'মোছা হচ্ছে…': 'Deleting…',
+  'চিরতরে মুছে ফেলুন': 'Delete forever',
+  'না, থাক': 'No, keep it',
+  'মোছা যায়নি।': 'Could not delete.',
   // one user, users list, dashboard (2026-12-23)
   'ভুল হলে পুরোনো কপি ফেরত দিন': 'Bring an older copy back after a mistake',
   'আমার নোট': 'My note',
