@@ -17,7 +17,6 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   output: 'standalone',
-  transpilePackages: ['motion'],
   // The admin panel: never framed, never indexed, no referrer leaks. (The data itself is protected
   // by the server: every /admin/* API checks a verified super-admin token.)
   async headers() {

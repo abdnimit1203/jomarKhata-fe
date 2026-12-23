@@ -316,6 +316,25 @@
   animation: jk-pulse 2.4s ease-out infinite;
 }
 
+/* Sheets, dialogs, toasts: open / close animations in plain CSS. components/ui/Presence.tsx keeps the
+   element mounted while [data-closing] plays; its EXIT_MS must stay longer than the times here. */
+@keyframes jk-fade { from { opacity: 0; } }
+@keyframes jk-fade-out { to { opacity: 0; } }
+@keyframes jk-sheet-in { from { opacity: 0; transform: translateY(28px); } }
+@keyframes jk-sheet-out { to { opacity: 0; transform: translateY(24px); } }
+@keyframes jk-pop-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+@keyframes jk-pop-out { to { opacity: 0; transform: translateY(8px) scale(0.96); } }
+@keyframes jk-toast-in { from { opacity: 0; transform: translateY(-14px) scale(0.96); } }
+@keyframes jk-toast-out { to { opacity: 0; transform: translateY(-10px) scale(0.96); } }
+.jk-fade { animation: jk-fade 0.16s ease-out; }
+.jk-sheet-in { animation: jk-sheet-in 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
+.jk-pop-in { animation: jk-pop-in 0.16s cubic-bezier(0.16, 1, 0.3, 1); }
+.jk-toast-in { animation: jk-toast-in 0.16s ease-out; }
+[data-closing] > .jk-fade { animation: jk-fade-out 0.16s ease-in forwards; }
+[data-closing] > .jk-sheet-in { animation: jk-sheet-out 0.16s ease-in forwards; }
+[data-closing] > .jk-pop-in { animation: jk-pop-out 0.16s ease-in forwards; }
+.jk-toast-in[data-closing] { animation: jk-toast-out 0.16s ease-in forwards; }
+
 /* First-run guide hand: gentle tap motion. Uses `translate` so it combines with the hand's rotation. */
 @keyframes jk-guide-tap {
   0%, 100% { translate: 0 0; }

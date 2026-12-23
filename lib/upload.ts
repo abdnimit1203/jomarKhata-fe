@@ -9,7 +9,6 @@
  * Callers then save the URL through their own API call (the server deletes the replaced file).
  * Needs internet; callers disable their button offline.
  */
-import imageCompression from 'browser-image-compression';
 import { apiFetch } from './api';
 import { currentIdToken } from './auth-firebase';
 
@@ -26,6 +25,8 @@ async function compress(file: File, maxSizeMB: number, maxWidthOrHeight: number)
   if (!file.type.startsWith('image/')) throw new Error('শুধু ছবি দেওয়া যাবে।');
   if (file.size <= maxSizeMB * 1024 * 1024 && file.type !== 'image/heic') return file;
   try {
+    // Loaded only when a photo is really being uploaded (needs internet anyway), never at app start.
+    const { default: imageCompression } = await import('browser-image-compression');
     return await imageCompression(file, { maxSizeMB, maxWidthOrHeight, useWebWorker: true, fileType: 'image/jpeg' });
   } catch {
     return file; // ImageKit still enforces its own limits

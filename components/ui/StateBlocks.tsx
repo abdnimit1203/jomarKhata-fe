@@ -1,7 +1,6 @@
 'use client';
 
-import React from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import React, { useState } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 import type { ToastMessage } from '@/context/JomarkhataContext';
 
@@ -69,18 +68,26 @@ export function ToastContainer({
   toasts: ToastMessage[];
   onDismiss: (id: string) => void;
 }) {
+  // A dismissed toast stays until its closing animation ends (then onAnimationEnd drops it).
+  const [previous, setPrevious] = useState(toasts);
+  const [leaving, setLeaving] = useState<ToastMessage[]>([]);
+  if (toasts !== previous) {
+    const gone = previous.filter((p) => !toasts.some((t) => t.id === p.id));
+    setPrevious(toasts);
+    if (gone.length > 0) setLeaving((l) => [...l, ...gone]);
+  }
+  const leavingIds = new Set(leaving.map((t) => t.id));
   return (
     <div className="pointer-events-none fixed top-4 right-4 left-4 z-[70] flex flex-col items-center gap-2 lg:left-auto lg:w-96">
-      <AnimatePresence>
-        {toasts.map((t) => (
-          <motion.div
+        {[...leaving, ...toasts].map((t) => (
+          <div
             key={t.id}
-            initial={{ opacity: 0, y: -14, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.96 }}
-            transition={{ duration: 0.16 }}
+            data-closing={leavingIds.has(t.id) ? '' : undefined}
+            onAnimationEnd={() => {
+              if (leavingIds.has(t.id)) setLeaving((l) => l.filter((x) => x.id !== t.id));
+            }}
             // White card + coloured edge and icon, so it never blends into the blue header.
-            className={`pointer-events-auto flex w-full items-center gap-2.5 rounded-2xl border-l-4 bg-white px-3.5 py-3 text-sm font-semibold text-ink shadow-hero ring-1 ring-border ${
+            className={`jk-toast-in pointer-events-auto flex w-full items-center gap-2.5 rounded-2xl border-l-4 bg-white px-3.5 py-3 text-sm font-semibold text-ink shadow-hero ring-1 ring-border ${
               t.type === 'error' ? 'border-danger' : t.type === 'info' ? 'border-primary-ink' : 'border-success'
             }`}
           >
@@ -100,9 +107,8 @@ export function ToastContainer({
             >
               <X className="h-4 w-4" />
             </button>
-          </motion.div>
+          </div>
         ))}
-      </AnimatePresence>
     </div>
   );
 }

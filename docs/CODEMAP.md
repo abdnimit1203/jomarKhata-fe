@@ -74,6 +74,7 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
 | `components/sheets/*` | Bottom-sheet forms: sale, purchase, due, expense, product, party, details. Sale + purchase start with `EntryModeCards` ("কীভাবে লিখবেন?": শুধু টাকা / পণ্য ধরে; `initialEntryMode` / `rememberEntryMode` per phone). Purchase can make a new product inline (stock 0, then auto-added to the cart). `ProductAndPartySheets.tsx` also has `StockAdjustSheet` (date + ready reasons) and `StockHistorySheet` (sheet type `stock_history`, opened from StockView "ইতিহাস") |
 | `lib/stockHistory.ts` | One product's stock changes by date, newest first + totals (কেনা / বিক্রি / হাতে যোগ / বিক্রি ছাড়া বাদ), from `stockMovements`. Ready reasons `STOCK_REMOVE_REASONS` / `STOCK_ADD_REASONS` |
 | `components/ui/*` | Shared primitives: Button, Card, `select.tsx` (Radix), `segmented.tsx` (Radix ToggleGroup), DateInput, AppIcon, FeatureIcon, ModalSheet, ConfirmDialog… |
+| `components/ui/Presence.tsx` | Open / close animation (CSS only), keyboard focus and `inert` for every `ModalSheet` and `ConfirmDialog`. Don't add an animation library: `tests/startup-weight.test.ts` guards the start-up code |
 | `components/landing/*` | Landing page |
 | `components/onboarding/*` | Welcome screen + illustration |
 | `lib/dues.ts` | Due Book helpers: দিচ্ছি/নিচ্ছি × টাকা/বাকি → entryType, `mainChoices(role)` (the 2 buttons the due form shows) / `otherChoices`, search normalisation, WhatsApp number, reminder text |

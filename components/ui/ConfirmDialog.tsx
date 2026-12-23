@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle } from 'lucide-react';
+import { Presence } from './Presence';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -39,29 +39,20 @@ export function ConfirmDialog({
   };
 
   return (
-    <AnimatePresence>
-      {open && (
-        <div
+    <Presence
+          open={open}
           className="fixed inset-0 z-[60] flex items-center justify-center p-4"
           role="alertdialog"
           aria-modal="true"
           aria-label={title}
         >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.14 }}
+          <div
             onClick={isSubmitting ? undefined : onCancel}
-            className="fixed inset-0 bg-ink/50 backdrop-blur-[2px]"
+            className="jk-fade fixed inset-0 bg-ink/50 backdrop-blur-[2px]"
           />
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl"
+          <div
+            className="jk-pop-in relative z-10 w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl"
           >
             <div className="flex items-start gap-3.5">
               <div
@@ -111,9 +102,7 @@ export function ConfirmDialog({
                 {isSubmitting ? 'অপেক্ষা করুন...' : confirmLabel}
               </button>
             </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+          </div>
+    </Presence>
   );
 }

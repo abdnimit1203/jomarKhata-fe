@@ -2,6 +2,13 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Packages upgraded, lighter start, keyboard focus in sheets, 2026-12-23
+- **Lighter /app:** first-load JavaScript 429 KB → 374 KB (gzip). The `motion` library is gone: sheets, dialogs and toasts use CSS animations (`globals.css` `jk-*`) through `components/ui/Presence.tsx`. The photo compressor loads only when a photo is uploaded. Screens and entry forms are still loaded at start on purpose (offline-first).
+- **Keyboard / screen reader:** an open sheet or dialog now holds the focus (Tab stays inside) and gives it back on close. A closing form is `inert`, so a second tap can't press its buttons.
+- **Packages:** Next 16.5.3, React 19.3, Tailwind 4.3.5, Firebase 13.5, lucide-react 1.x, TypeScript 6.0, ESLint 9.39.5, Vitest 5.1.2 and others. Removed unused: `motion`, `@hookform/resolvers`, `class-variance-authority`, `@tailwindcss/typography`. `npm audit`: 8 → 0.
+- Not taken: ESLint 10 and TypeScript 7 (`eslint-config-next`'s plugins don't support them yet). `tsconfig` lost `baseUrl` (deprecated in TypeScript 6; `@/*` works without it).
+- Tests: `tests/startup-weight.test.ts` (6).
+
 ### Backup made light + whole-khata PDF (owner), 2026-12-06
 - Settings → ব্যাকআপ now shows one status line and three clear buttons: **এখন সিঙ্ক করুন** (asks হ্যাঁ / না), **ফোনে নামান** (→ PDF খাতা / খাতার ফাইল), **ফেরত আনুন** (file or online + আগের হিসাব). Auto-sync switch, password, last file time and safety copy moved under a folded "আরও". Intro sentence and long labels removed.
 - New **PDF খাতা**: the whole khata like a paper khata (summary cards, then বাকির খাতা, বিক্রি, কেনা, খরচ, বাকি ও আদায়, পণ্য ও স্টক as coloured tables, oldest first, totals). Made on the phone with "Save as PDF"; nothing goes to the server. An earlier copy can be opened as a PDF too.

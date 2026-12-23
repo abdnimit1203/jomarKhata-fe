@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { useSheetGuard } from '@/lib/sheet-guard';
+import { Presence } from './Presence';
 
 interface ModalSheetProps {
   open: boolean;
@@ -52,29 +52,20 @@ export function ModalSheet({
   }, [open, onClose]);
 
   return (
-    <AnimatePresence>
-      {open && (
-        <div
+    <Presence
+          open={open}
           className="fixed inset-0 z-50 flex items-end justify-center lg:items-center lg:p-6"
           role="dialog"
           aria-modal="true"
           aria-label={title}
         >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
+          <div
             onClick={onClose}
-            className="fixed inset-0 bg-ink/45 backdrop-blur-[2px]"
+            className="jk-fade fixed inset-0 bg-ink/45 backdrop-blur-[2px]"
           />
 
-          <motion.div
-            initial={{ opacity: 0, y: 28 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 24 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-canvas shadow-2xl lg:max-h-[88dvh] lg:rounded-3xl ${maxWidthClass}`}
+          <div
+            className={`jk-sheet-in relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-canvas shadow-2xl lg:max-h-[88dvh] lg:rounded-3xl ${maxWidthClass}`}
           >
             {/* Mobile drag handle */}
             <div className="flex justify-center pt-2.5 pb-1 lg:hidden">
@@ -108,9 +99,7 @@ export function ModalSheet({
                 {footer}
               </div>
             )}
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+          </div>
+    </Presence>
   );
 }
