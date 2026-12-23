@@ -22,6 +22,11 @@ describe("another email's khata on this device", () => {
     expect(find).toMatch(/if \(found\.length && here && here\.entries > 0\) found\.push\(\{ id: HERE/);
     expect(find).toMatch(/if \(picked === HERE\) return keepHere\(\)/);
   });
+  it('phone synced by an old app version, with later entries: nothing is chosen, and it says so', async () => {
+    expect(find).toMatch(/setPicked\(phoneIsNewer\([^)]*\) && khataOwnerUnknown\(\) \? ''/);
+    expect(find).toMatch(/disabled=\{!picked && !newer\}/);
+    expect(find).toMatch(/এই ফোনের খাতায় পরের এন্ট্রি আছে/);
+  });
   it("never sends the other shop's name to this account", () => {
     expect(ctx).toMatch(/mode !== 'real' \|\| otherKhata\) return;/);
   });
@@ -38,7 +43,7 @@ describe('after signing in', () => {
 
   it('old user: sees the copies, newest chosen, and brings one; nothing is brought unasked', () => {
     expect(find).toMatch(/আপনার আগের হিসাব পাওয়া গেছে/);
-    expect(find).toMatch(/setPicked\(found\[0\]\.id\)/);
+    expect(find).toMatch(/khataOwnerUnknown\(\) \? '' : found\[0\]\.id\)/);
     expect(find.slice(find.indexOf('const look'), find.indexOf('const bring'))).not.toMatch(/applyNewerCloudCopy/);
   });
 

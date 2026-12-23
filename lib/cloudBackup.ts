@@ -150,6 +150,11 @@ export function khataFromOtherAccount(): boolean {
   return !!account && owner !== null && owner !== account;
 }
 
+/** Synced by an old app version that didn't write down whose khata it is: probably this same person's. */
+export function khataOwnerUnknown(): boolean {
+  return store.get(ACCOUNT_KEY) === LEGACY_ACCOUNT;
+}
+
 /**
  * Cloud revision this phone's khata is based on, for the signed-in account (null = never saved /
  * restored from this account's online copy).

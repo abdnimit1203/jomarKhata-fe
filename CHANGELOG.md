@@ -14,6 +14,7 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 ### Another email's khata on this device: one clear screen (owner), 2026-12-23
 - Signing in with a different email used to open the other shop, with a hard question at the bottom. Now the signed-in email's own khata is shown first and already chosen; "এই খাতা খুলুন" opens it. The other khata is a second choice only when it has entries; an empty one is not asked about. A safety copy stays on the device.
 - Nothing online for that email: says so, and offers the earlier email or keeping this khata. No net: "পরে করব" opens the app (the bottom bar asks again).
+- Phones synced by a very old version (owner not written down): with later entries on the phone nothing is chosen beforehand, and the screen says the phone has later entries.
 - The other shop's name is no longer sent to the signed-in account.
 - Last-login hint shows both ends: `abc***123@gmail.com`.
 

@@ -19,7 +19,7 @@ import { Check, Loader2 } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { RestoreFlow } from '@/components/settings/RestoreFlow';
 import { NewerKhataError } from '@/lib/backup';
-import { downloadCloudBackup, getCloudMeta, khataWasReset, markInSync } from '@/lib/cloudBackup';
+import { downloadCloudBackup, getCloudMeta, khataOwnerUnknown, khataWasReset, markInSync } from '@/lib/cloudBackup';
 import { copySizeLabel, downloadEarlierCopy, listEarlierCopies } from '@/lib/earlierCopies';
 import { formatBanglaDateTime, formatBanglaNumber } from '@/lib/format';
 import { updateNow } from '@/lib/pwa';
@@ -57,8 +57,11 @@ export function FindKhata({ onNone, onBrought, ask = false, here, onLater }: Fin
   const [shopName, setShopName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [newer, setNewer] = useState(false);
+  const [onlineAt, setOnlineAt] = useState<string | null>(null);
   const [showFile, setShowFile] = useState(false);
   const running = useRef(false);
+
+  const phoneIsNewer = (online: string | null | undefined) => !!here && here.entries > 0 && !!here.dataAt && (!online || Date.parse(here.dataAt) > Date.parse(online));
 
   const look = async () => {
     if (running.current) return;
@@ -76,7 +79,10 @@ export function FindKhata({ onNone, onBrought, ask = false, here, onLater }: Fin
       if (found.length && here && here.entries > 0) found.push({ id: HERE, savedAt: here.dataAt ?? '', entries: here.entries, shop: here.shopName });
       if (found.length) {
         setChoices(found);
-        setPicked(found[0].id);
+        // Whose khata the phone holds isn't known and it has later entries: nothing is chosen for the
+        // owner, or their newest entries would drop out of sight.
+        setPicked(phoneIsNewer(meta.dataAt ?? meta.savedAt) && khataOwnerUnknown() ? '' : found[0].id);
+        setOnlineAt(meta.dataAt ?? meta.savedAt ?? null);
         setShopName(meta.shopName || earlier[0]?.shopName || '');
         setStage('choose');
       } else if (user?.isNewAccount && !ask) onNone();
@@ -225,7 +231,7 @@ export function FindKhata({ onNone, onBrought, ask = false, here, onLater }: Fin
                 </span>
                 <span className="min-w-0 flex-1">
                   {i === 0 && <span className="mb-1 inline-block rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">সবচেয়ে নতুন</span>}
-                  {c.id === HERE && <span className="mb-1 inline-block rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-warning-ink">এই ফোনে আছে, অন্য ইমেইলের</span>}
+                  {c.id === HERE && <span className="mb-1 inline-block rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-warning-ink">{khataOwnerUnknown() ? 'এই ফোনে আছে' : 'এই ফোনে আছে, অন্য ইমেইলের'}</span>}
                   {here && c.shop && <span className="block truncate text-base font-bold text-ink">{c.shop}</span>}
                   <span className={here ? 'block text-sm text-ink' : 'block text-base font-semibold text-ink'}>{c.savedAt ? formatBanglaDateTime(c.savedAt) : 'তারিখ জানা নেই'}</span>
                   <span className="block text-xs text-ink-muted">{[`${formatBanglaNumber(c.entries)}টা এন্ট্রি`, copySizeLabel(c.size)].filter(Boolean).join(' · ')}</span>
@@ -236,14 +242,17 @@ export function FindKhata({ onNone, onBrought, ask = false, here, onLater }: Fin
         </div>
         {picked === HERE ? (
           <p className="rounded-xl bg-warning-soft px-3.5 py-2.5 text-sm text-warning-ink">এই ইমেইলের খাতার জায়গায় “{here?.shopName}” বসবে। বুঝতে না পারলে উপরেরটা নিন।</p>
-        ) : picked !== choices[0]?.id && (
+        ) : picked !== '' && picked !== choices[0]?.id && (
           <p className="rounded-xl bg-warning-soft px-3.5 py-2.5 text-sm text-warning-ink">এটা পুরোনো কপি। এর পরে লেখা হিসাব খাতায় দেখাবে না। বুঝতে না পারলে উপরেরটা নিন।</p>
+        )}
+        {here && phoneIsNewer(onlineAt) && picked !== HERE && (
+          <p className="rounded-xl bg-warning-soft px-3.5 py-2.5 text-sm text-warning-ink">এই ফোনের খাতায় পরের এন্ট্রি আছে। এটা আপনারই দোকান হলে ফোনেরটা নিন।</p>
         )}
         {here && here.entries > 0 && picked !== HERE && (
           <p className="rounded-xl bg-secondary px-3.5 py-2.5 text-sm text-ink">“{here.shopName}”-এর খাতার একটা কপি এই ফোনেই রাখা থাকবে।</p>
         )}
         <FormError>{error}</FormError>
-        <button type="button" onClick={() => (newer ? updateNow() : void bring())} className={MAIN_BUTTON}>
+        <button type="button" disabled={!picked && !newer} onClick={() => (newer ? updateNow() : void bring())} className={MAIN_BUTTON}>
           {newer ? 'অ্যাপ আপডেট করুন' : here ? 'এই খাতা খুলুন' : 'এই হিসাব আনুন'}
         </button>
       </OnboardingFrame>
