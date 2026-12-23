@@ -2,7 +2,11 @@
 
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { API_URL } from '@/lib/api';
 import { formatBanglaNumber } from '@/lib/format';
+
+/** `npm run dev` against a server on this PC: say so, or a real account looks as if its khata is gone. */
+const TEST_SERVER = process.env.NODE_ENV === 'development' && /localhost|127\.0\.0\.1/.test(API_URL);
 
 /**
  * The page around every "getting in" screen (sign in, new account, shop setup): one glass card on a
@@ -87,6 +91,7 @@ export function OnboardingFrame({
             <div className="mt-6 space-y-4">{children}</div>
           </div>
         </div>
+        {TEST_SERVER && <p className="mt-4 rounded-xl bg-warning-soft px-3 py-2 text-center text-xs text-warning-ink">এটা এই PC-র টেস্ট সার্ভার। লাইভ সাইটের আসল হিসাব এখানে দেখা যাবে না।</p>}
         {footer && <div className="mt-5 text-center text-sm text-ink-muted">{footer}</div>}
       </div>
     </div>

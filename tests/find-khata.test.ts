@@ -63,3 +63,36 @@ describe('server unreachable', () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe('session lost or wrong login: nothing disappears', () => {
+  it('the last login is remembered masked, never in full', async () => {
+    const { maskEmail } = await import('@/lib/lastLogin');
+    expect(maskEmail('rahim.store@gmail.com')).toBe('rah•••@gmail.com');
+    expect(maskEmail('ab@x.com')).toBe('a•••@x.com');
+    expect(maskEmail('broken')).toBe('');
+  });
+  it('Google ended the sign-in → a clear "sign in again" bar, not "check your internet"', () => {
+    const runner = read('components/support/CloudBackupRunner.tsx');
+    expect(runner).toMatch(/err instanceof SignInAgainError\) setSignInAgain\(true\)/);
+    expect(runner).toMatch(/সব হিসাব এই ফোনে নিরাপদ আছে/);
+  });
+  it('empty account → says which email it is and offers the other one', () => {
+    expect(read('components/onboarding/ShopSetupScreen.tsx')).toMatch(/auth\.user\.email\}<\/span> দিয়ে আগের কোনো হিসাব নেই/);
+  });
+  it('a khata started under account A and never online is not joined into account B', async () => {
+    const m = new Map<string, string>();
+    vi.stubGlobal('window', {
+      localStorage: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) },
+      dispatchEvent: () => true,
+    });
+    const c = await import('@/lib/cloudBackup');
+    c.setCloudAccount('A', 'signin');
+    c.khataWasReset();
+    expect(c.khataFromOtherAccount()).toBe(false);
+    c.setCloudAccount('B', 'signin');
+    expect(c.khataFromOtherAccount()).toBe(true);
+    c.khataWasReset(); // the owner chose this phone's khata for B
+    expect(c.khataFromOtherAccount()).toBe(false);
+    vi.unstubAllGlobals();
+  });
+});

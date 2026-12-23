@@ -108,6 +108,15 @@ export function ShopSetupScreen({ onBack }: { onBack: () => void }) {
       footer={
         step === 1 && (
           <>
+            {/* A second Gmail is the usual reason for "my khata is gone" */}
+            {auth.status === 'authenticated' && (
+              <p>
+                <span className="font-semibold break-all text-ink">{auth.user.email}</span> দিয়ে আগের কোনো হিসাব নেই। অন্য ইমেইলে ছিল?{' '}
+                <button type="button" onClick={onBack} className={TEXT_BUTTON}>
+                  সেটা দিয়ে ঢুকুন
+                </button>
+              </p>
+            )}
             {/* No khata online, but a backup file from an old phone (S8) */}
             <button type="button" onClick={() => setShowRestore((v) => !v)} aria-expanded={showRestore} className={TEXT_BUTTON}>
               আগের ব্যাকআপ ফাইল আছে?

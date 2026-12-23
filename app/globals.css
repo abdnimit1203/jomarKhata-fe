@@ -57,6 +57,8 @@
   --color-admin-canvas: #F1F5F9;
   --color-admin-login: #0B1220;
   --color-admin-card: #111A2E;
+  --color-night: #10173F;          /* landing hero / closing band (white text 17:1) */
+  --color-paper: #FFFDF6;          /* khata page in the landing demo */
   --color-highlight: #FFC94D;      /* coins / sparkle highlight inside icons & illustrations (decorative) */
 
   /* Mobile-first type scale (DESIGN_SYSTEM §3). Minimum on mobile is 13px. */

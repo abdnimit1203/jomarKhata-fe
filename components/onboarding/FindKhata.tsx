@@ -11,7 +11,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
-import { downloadCloudBackup, getCloudMeta, markInSync, type CloudMeta } from '@/lib/cloudBackup';
+import { NewerKhataError } from '@/lib/backup';
+import { downloadCloudBackup, getCloudMeta, khataWasReset, markInSync, type CloudMeta } from '@/lib/cloudBackup';
+import { downloadEarlierCopy, listEarlierCopies, type EarlierCopy } from '@/lib/earlierCopies';
+import { formatBanglaDateTime, formatBanglaNumber } from '@/lib/format';
+import { updateNow } from '@/lib/pwa';
 import { forgetSyncState } from '@/lib/deltaSync';
 import { MAIN_BUTTON, OnboardingFrame, TEXT_BUTTON } from './OnboardingFrame';
 
@@ -19,6 +23,9 @@ export function FindKhata({ onNone, onBrought }: { onNone: () => void; onBrought
   const { actions, signOut } = useJomarkhata();
   const [found, setFound] = useState<CloudMeta | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [newer, setNewer] = useState(false);
+  /** The newest copy could not be brought: the server's earlier copies, to choose from. */
+  const [earlier, setEarlier] = useState<EarlierCopy[] | null>(null);
   const running = useRef(false);
 
   const look = async () => {
@@ -38,6 +45,27 @@ export function FindKhata({ onNone, onBrought }: { onNone: () => void; onBrought
       void actions.syncOnline().catch(() => undefined); // …and brings the entries written after it
     } catch (err) {
       setError(err instanceof Error ? err.message : 'আপনার হিসাব আনা যায়নি।');
+      // a khata written by a newer app must not be replaced by an older copy: update first
+      setNewer(err instanceof NewerKhataError);
+    } finally {
+      running.current = false;
+    }
+  };
+  const showEarlier = () =>
+    void listEarlierCopies()
+      .then(setEarlier)
+      .catch((err) => setError(err instanceof Error ? err.message : 'তালিকা আনা যায়নি।'));
+  const bringEarlier = async (copy: EarlierCopy) => {
+    if (running.current) return;
+    running.current = true;
+    try {
+      const { text } = await downloadEarlierCopy(copy.id);
+      await actions.applyNewerCloudCopy(text, { quiet: true });
+      khataWasReset(); // chosen on purpose: it becomes the khata on every device
+      onBrought({ exists: true });
+      void actions.syncOnline().catch(() => undefined);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'এই কপি আনা যায়নি।');
     } finally {
       running.current = false;
     }
@@ -51,9 +79,27 @@ export function FindKhata({ onNone, onBrought }: { onNone: () => void; onBrought
     return (
       <OnboardingFrame title="এখন হিসাব খোঁজা গেল না" subtitle={error}>
         <p className="rounded-xl bg-secondary px-3.5 py-2.5 text-center text-sm text-ink">আগের হিসাব থাকলে তার কিছুই মুছে যায়নি।</p>
-        <button type="button" onClick={() => void look()} className={MAIN_BUTTON}>
-          আবার চেষ্টা করুন
+        <button type="button" onClick={() => (newer ? updateNow() : void look())} className={MAIN_BUTTON}>
+          {newer ? 'অ্যাপ আপডেট করুন' : 'আবার চেষ্টা করুন'}
         </button>
+        {found && !newer && !earlier && (
+          <button type="button" onClick={showEarlier} className={`w-full text-sm ${TEXT_BUTTON}`}>
+            আগের কপি দেখুন
+          </button>
+        )}
+        {earlier && (
+          <ul className="divide-y divide-border rounded-xl border border-border bg-white">
+            {earlier.map((c) => (
+              <li key={c.id}>
+                <button type="button" onClick={() => void bringEarlier(c)} className="flex min-h-12 w-full items-center justify-between gap-2 px-3.5 text-left text-sm">
+                  <span className="font-medium text-ink">{formatBanglaDateTime(c.savedAt)}</span>
+                  <span className="text-xs text-ink-muted">{formatBanglaNumber(c.entries)}টা এন্ট্রি</span>
+                </button>
+              </li>
+            ))}
+            {earlier.length === 0 && <li className="p-3.5 text-sm text-ink-muted">আগের কোনো কপি নেই।</li>}
+          </ul>
+        )}
         <button type="button" onClick={() => void signOut()} className={`w-full text-sm ${TEXT_BUTTON}`}>
           অন্য অ্যাকাউন্টে ঢুকুন
         </button>

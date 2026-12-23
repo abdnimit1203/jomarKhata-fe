@@ -5,6 +5,7 @@ import { Check, Eye, EyeOff, Gift } from 'lucide-react';
 import type { AuthProvider, AuthState } from '@/lib/auth';
 import { addReferral, authProvider } from '@/lib/auth-firebase';
 import { useOnline } from '@/hooks/use-online';
+import { lastLogin } from '@/lib/lastLogin';
 import { normalizeReferralCode, referralFromSearch } from '@/lib/referral';
 import { FIELD, FormError, MAIN_BUTTON, OnboardingFrame, TEXT_BUTTON } from './OnboardingFrame';
 
@@ -41,6 +42,7 @@ export function AuthScreen({
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [referral] = useState(() => (typeof window !== 'undefined' ? referralFromSearch(window.location?.search ?? '') : null));
+  const [before] = useState(() => (typeof window !== 'undefined' ? lastLogin() : null));
   // one-time referral step after a new account is created
   const [pending, setPending] = useState<AuthState | null>(null);
   const [claimCode, setClaimCode] = useState('');
@@ -179,7 +181,17 @@ export function AuthScreen({
       <OnboardingFrame
         onBack={onBack}
         title={isNew ? 'নতুন অ্যাকাউন্ট খুলুন' : 'লগইন করুন'}
-        subtitle={isNew ? 'এক মিনিটেই হয়ে যাবে' : 'আগের সব হিসাব নিজে থেকেই চলে আসবে'}
+        subtitle={
+          isNew ? (
+            'এক মিনিটেই হয়ে যাবে'
+          ) : before ? (
+            <>
+              আগেরবার ঢুকেছিলেন <b className="block font-semibold break-all text-ink">{before}</b>
+            </>
+          ) : (
+            'আগের সব হিসাব নিজে থেকেই চলে আসবে'
+          )
+        }
         footer={other}
       >
         {isNew && referral && (

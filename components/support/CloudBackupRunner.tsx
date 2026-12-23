@@ -20,10 +20,11 @@
  * (CloudChoice). ✕ hides it for this session only. Writing entries on the phone is never blocked.
  */
 import { useEffect, useRef, useState } from 'react';
-import { CloudUpload, RefreshCw, X } from 'lucide-react';
+import { CloudUpload, LogIn, RefreshCw, X } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import {
   CLOUD_BASE_EVENT,
+  SignInAgainError,
   autoUploadWaitMs,
   cloudAutoEnabled,
   cloudReminderDue,
@@ -35,13 +36,14 @@ import {
 import { NewerKhataError } from '@/lib/backup';
 import { khataStats } from '@/lib/khataStats';
 import { updateNow } from '@/lib/pwa';
+import { AuthScreen } from '@/components/onboarding/AuthScreen';
 import { CloudChoice } from '@/components/settings/CloudChoice';
 import { SYNC_DONE_EVENT, SYNC_NOW_EVENT } from './SyncNowBar';
 
 const DELAY_MS = 20_000;
 
 export function CloudBackupRunner() {
-  const { data, mode, auth, actions, activeSheet, showToast } = useJomarkhata();
+  const { data, mode, auth, actions, activeSheet, showToast, completeSignIn } = useJomarkhata();
   const sheetOpen = activeSheet.type !== 'none';
   const dirty = useRef(true); // first run after opening the app
   const busy = useRef(false);
@@ -57,6 +59,9 @@ export function CloudBackupRunner() {
   const [saving, setSaving] = useState(false);
   // Another device uses a newer app: nothing travels until this one is updated (lib/backup KHATA_FORMAT).
   const [outdated, setOutdated] = useState(false);
+  // Google ended the sign-in on this phone: entries stay here and wait until the owner signs in again.
+  const [signInAgain, setSignInAgain] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
   /** What one round did, so the "এখন রাখুন" button can say it. */
   type RunResult = 'saved' | 'same' | 'skipped' | 'failed' | 'stopped';
   const runRef = useRef<(urgent: boolean) => Promise<RunResult>>(async () => 'skipped');
@@ -89,6 +94,7 @@ export function CloudBackupRunner() {
     let result: RunResult = 'failed';
     try {
       const r = await actionsRef.current.syncOnline({ busy: () => sheetOpenRef.current });
+      setSignInAgain(false);
       if (r.result === 'ask') {
         const cloud = await getCloudMeta().catch((): CloudMeta => ({ exists: true }));
         setQuestion({ cloud, reason: 'other_account' });
@@ -102,6 +108,7 @@ export function CloudBackupRunner() {
       }
     } catch (err) {
       if (err instanceof NewerKhataError) setOutdated(true);
+      if (err instanceof SignInAgainError) setSignInAgain(true);
       dirty.current = true; // offline / server busy: try again later
     } finally {
       busy.current = false;
@@ -191,6 +198,36 @@ export function CloudBackupRunner() {
           <X className="h-4 w-4" />
         </button>
         <CloudChoice cloud={question.cloud} reason={question.reason} />
+      </div>
+    );
+  }
+
+  if (loginOpen) {
+    return (
+      <div className="fixed inset-0 z-[60] overflow-y-auto">
+        <AuthScreen
+          onBack={() => setLoginOpen(false)}
+          onSignedIn={async (state) => {
+            await completeSignIn(state);
+            setLoginOpen(false);
+            setSignInAgain(false);
+            void round();
+          }}
+        />
+      </div>
+    );
+  }
+  if (signInAgain) {
+    return (
+      <div role="alert" className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-warning-soft p-3 shadow-card lg:bottom-6">
+        <p className="flex-1 text-sm font-semibold text-warning-ink">সব হিসাব এই ফোনে নিরাপদ আছে। অনলাইনে রাখতে আবার লগইন করুন।</p>
+        <button
+          type="button"
+          onClick={() => setLoginOpen(true)}
+          className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-sm font-bold text-on-primary"
+        >
+          <LogIn className="h-4 w-4" /> লগইন
+        </button>
       </div>
     );
   }

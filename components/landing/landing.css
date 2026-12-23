@@ -1,0 +1,64 @@
+/* Landing page only (not loaded by /app). Look: a night-blue ledger page, ruled lines + red margin. */
+.lp-night {
+  --lp-line: rgba(255, 255, 255, 0.055);
+  background-color: var(--color-night);
+  background-image:
+    radial-gradient(60rem 30rem at 85% -10%, rgba(92, 124, 255, 0.55), transparent 65%),
+    radial-gradient(40rem 26rem at -10% 60%, rgba(22, 136, 201, 0.35), transparent 65%),
+    repeating-linear-gradient(to bottom, transparent 0 39px, var(--lp-line) 39px 40px);
+}
+.lp-glass {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+}
+
+/* Floating top bar: clear glass over the night hero, frosted white after it. */
+.lp-nav {
+  color: var(--color-on-primary);
+  background: rgba(16, 23, 63, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  transition: background-color 0.25s, color 0.25s, border-color 0.25s, box-shadow 0.25s;
+}
+.lp-nav[data-solid] {
+  color: var(--color-ink);
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 10px 30px -8px rgba(27, 34, 56, 0.22);
+}
+.lp-progress { display: none; }
+
+/* A khata page: ruled rows and the red margin line. */
+.lp-page {
+  background-color: var(--color-paper);
+  background-image: linear-gradient(to right, transparent 43px, rgba(217, 58, 71, 0.35) 43px 44px, transparent 44px);
+}
+.lp-page li { border-bottom: 1px solid rgba(47, 111, 228, 0.16); }
+
+@keyframes lp-write { from { opacity: 0; transform: translateX(-10px); background-color: rgba(255, 201, 77, 0.45); } }
+.lp-write { animation: lp-write 0.45s ease-out; }
+@keyframes lp-pop { 40% { transform: scale(1.09); } }
+.lp-pop { display: inline-block; animation: lp-pop 0.28s ease-out; }
+
+.lp-range { accent-color: var(--color-primary); }
+
+/* Everything that moves with scrolling is CSS only: no script runs while the page scrolls. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes lp-rise { from { opacity: 0; transform: translateY(28px); } }
+    .lp-rise { animation: lp-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+    @keyframes lp-grow { from { transform: scaleX(0); } }
+    .lp-progress {
+      display: block;
+      transform-origin: left;
+      animation: lp-grow linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-write, .lp-pop { animation: none; }
+}

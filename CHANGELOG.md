@@ -2,6 +2,16 @@
 
 All notable changes to the Jomarkhata frontend. Steps refer to the approved frontend plan (S0–S13).
 
+### Landing page to try with a finger, safer when a login is lost (owner), 2026-12-23
+- **Landing:** night-blue ledger look, floating glass top bar (white after the hero, marks the section being read, small menu on phones). **Try-it khata** in the hero (`LandingDemo`, sums in `lib/demoKhata.ts`): pick an amount, tap বিক্রি / বাকি / আদায় / খরচ, switch the internet off and keep writing. Nothing is stored or sent. **বাকির হিসাব** (`DueCalculator`): the visitor's own numbers. No new package, no scroll script; the 115 KB hero picture is no longer loaded. Styles in `landing.css`, not loaded by /app. FAQ answer about a lost phone corrected.
+- **Google sign-in ended while the app still knows the account:** sync used to fail silently ("নেট দেখুন"). Now a bar says the khata is safe on this phone and asks to sign in again (`SignInAgainError`).
+- **Wrong Gmail:** the sign-in page shows the last login masked (`lib/lastLogin.ts`); an account without a khata says which email it is and offers the other one.
+- **Newest online copy can't be read on a new phone:** the earlier copies can be chosen in `FindKhata`. Written by a newer app → only "আপডেট".
+- A shop started under account A that never went online is no longer joined into account B: it asks "কোন খাতা রাখবেন?".
+- Development on a local server says so on the sign-in pages.
+- Checked by hand: shop + sale in the live version (`main`), then this version on the same address: every row identical, still signed in. No database change.
+- Tests: `tests/landing-demo.test.ts` (4), `tests/find-khata.test.ts` (+4).
+
 ### Clean sign-in, khata comes by itself, step-by-step setup (owner), 2026-12-23
 - **Sign-in page:** one glass card. Google button (official G) on top, "অথবা", email → password on the next step. New account = the link under the card. A `?ref=` code is shown and used; without one, a new account is asked once, as before.
 - **After signing in** the app looks for the account's khata (`FindKhata`): found → brought by itself, home opens, and a popup says the shop, first and last entry date and number of entries (`KhataArrived`). None → shop setup. Server or net problem → "আবার চেষ্টা করুন", never the setup questions. Returning owners don't get the rules sheet or the button tour. `CloudRestoreOffer` is gone (earlier copies: Settings → ব্যাকআপ).

@@ -141,9 +141,12 @@ export function setCloudAccount(id: string | null, how: 'restored' | 'signin' = 
   }
 }
 
-/** This phone's khata last matched ANOTHER account's online copy (or an unknown one). */
+/**
+ * This phone's khata last matched ANOTHER account's online copy (or an unknown one), or was started
+ * under another account and never went online: joining it would mix two shops.
+ */
 export function khataFromOtherAccount(): boolean {
-  const owner = store.get(ACCOUNT_KEY);
+  const owner = store.get(ACCOUNT_KEY) ?? (store.get(RESET_KEY) || null);
   return !!account && owner !== null && owner !== account;
 }
 
@@ -215,9 +218,20 @@ export function lastCloudError(): { at: string; message: string } | null {
   }
 }
 
+/**
+ * The app still knows the account, but Google / Firebase has ended the sign-in on this phone (password
+ * changed, browser data partly cleared). The khata here is safe and writable; only sync waits.
+ */
+export class SignInAgainError extends Error {
+  constructor() {
+    super('অনলাইনে রাখতে আবার লগইন করুন।');
+    this.name = 'SignInAgainError';
+  }
+}
+
 export async function token(): Promise<string> {
   const t = await currentIdToken();
-  if (!t) throw new Error('অনলাইন কপিের জন্য লগইন করুন।');
+  if (!t) throw new SignInAgainError();
   return t;
 }
 

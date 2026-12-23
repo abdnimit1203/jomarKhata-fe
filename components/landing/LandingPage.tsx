@@ -2,6 +2,10 @@ import Link from 'next/link';
 import { ArrowRight, Check, Download, Smartphone, WifiOff, Languages, ShieldCheck } from 'lucide-react';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { FeatureIcon, type FeatureTone } from '@/components/ui/FeatureIcon';
+import './landing.css';
+import { DueCalculator } from './DueCalculator';
+import { LandingDemo } from './LandingDemo';
+import { LandingNav } from './LandingNav';
 import { LandingPricing } from './LandingPricing';
 import { LandingVideos } from './LandingVideos';
 import { APP_VERSION } from '@/lib/version';
@@ -52,9 +56,9 @@ const TRUST = [
 const FEATURES: Array<{ icon: AppIconName; tone: FeatureTone; title: string; text: string }> = [
   { icon: 'sale', tone: 'green', title: 'বিক্রির হিসাব', text: 'দ্রুত বিক্রি বা পণ্য ধরে বিক্রি, ক্যাশ বা বাকিতে।' },
   { icon: 'purchase', tone: 'blue', title: 'কেনার হিসাব', text: 'মহাজনের কাছ থেকে কেনা, স্টক নিজে থেকেই বাড়ে।' },
-  { icon: 'book-due', tone: 'orange', title: 'বাকির হিসাব', text: 'কার কাছে কত বাকি পাবেন, কাকে কত দেবেন — এক নজরে।' },
-  { icon: 'expense', tone: 'red', title: 'খরচের হিসাব', text: 'ভাড়া, বিল, বেতন — খাত ধরে খরচ লিখুন।' },
-  { icon: 'cashbox', tone: 'gold', title: 'ক্যাশ বক্স', text: 'ক্যাশ, বিকাশ, নগদ, ব্যাংক — আলাদা আলাদা ব্যালেন্স।' },
+  { icon: 'book-due', tone: 'orange', title: 'বাকির হিসাব', text: 'কার কাছে কত বাকি পাবেন, কাকে কত দেবেন, এক নজরে।' },
+  { icon: 'expense', tone: 'red', title: 'খরচের হিসাব', text: 'ভাড়া, বিল, বেতন, খাত ধরে খরচ লিখুন।' },
+  { icon: 'cashbox', tone: 'gold', title: 'ক্যাশ বক্স', text: 'ক্যাশ, বিকাশ, নগদ, ব্যাংক আলাদা আলাদা।' },
   { icon: 'stock', tone: 'indigo', title: 'স্টক', text: 'কোন মাল কত আছে, কম পড়লে সতর্কতা।' },
   { icon: 'reports', tone: 'sky', title: 'রিপোর্ট', text: 'দিন ও মাসের বিক্রি, খরচ আর লাভ-ক্ষতি।' },
   { icon: 'party-list', tone: 'purple', title: 'কাস্টমার ও মহাজন', text: 'প্রত্যেকের আলাদা খাতা, পুরো লেনদেনের ইতিহাস।' },
@@ -62,8 +66,8 @@ const FEATURES: Array<{ icon: AppIconName; tone: FeatureTone; title: string; tex
 
 const STEPS = [
   { title: 'অ্যাপ খুলুন', text: 'ফোনের ব্রাউজারে খুলে “ইনস্টল” চাপুন।' },
-  { title: 'দোকানের তথ্য দিন', text: 'দোকানের নাম আর শুরুর ক্যাশ লিখুন।' },
-  { title: 'প্রথম বিক্রি লিখুন', text: 'দুই ট্যাপে বিক্রি, বাকি বা খরচ লিখুন।' },
+  { title: 'লগইন করে দোকানের নাম দিন', text: 'Google বা ইমেইল দিয়ে লগইন, তারপর ছোট ৩টা ধাপ।' },
+  { title: 'প্রথম বিক্রি লিখুন', text: 'বিক্রি, বাকি বা খরচ লিখুন। হোমে ৩টা সহজ কাজ দেখানো থাকবে।' },
 ];
 
 const FAQ = [
@@ -73,15 +77,15 @@ const FAQ = [
   },
   {
     q: 'আমার হিসাব কোথায় থাকে?',
-    a: 'হিসাব আপনার ফোনে থাকে, তাই ইন্টারনেট ছাড়াও চলে। লগইন করা থাকলে নেট পেলেই খাতার একটা কপি অনলাইনে রাখা হয় — ফোন হারালে নতুন ফোনে একই অ্যাকাউন্টে লগইন করে ফেরত আনতে পারবেন। চাইলে ফাইল ব্যাকআপও রাখতে পারেন।',
+    a: 'হিসাব আপনার ফোনে থাকে, তাই ইন্টারনেট ছাড়াও চলে। লগইন করা থাকলে নেট পেলেই খাতার একটা কপি অনলাইনে রাখা হয়। চাইলে ফাইল ব্যাকআপও রাখতে পারেন।',
   },
   {
     q: 'ফোন হারালে বা অ্যাপ মুছে ফেললে?',
-    a: 'এখন ফোনের ডেটা হারালে হিসাবও হারাবে। তাই সেটিংস থেকে নিয়মিত ব্যাকআপ ফাইল রেখে দিন।',
+    a: 'নতুন ফোনে একই অ্যাকাউন্টে লগইন করলে অনলাইনে রাখা হিসাব নিজে থেকেই চলে আসবে। যেটুকু তখনো অনলাইনে যায়নি, শুধু সেটুকু হারাতে পারে। তাই মাঝে মাঝে নেট চালু রাখুন।',
   },
   {
     q: 'দাম কত?',
-    a: 'শুরুতে কয়েক দিন একদম ফ্রি ট্রায়াল। তারপর ১ মাস, ৬ মাস বা ১ বছরের প্ল্যান — দাম উপরের “সহজ দাম” অংশে আছে। পেমেন্ট বিকাশ, নগদ বা ব্যাংকে।',
+    a: 'শুরুতে কয়েক দিন একদম ফ্রি ট্রায়াল। তারপর ১ মাস, ৬ মাস বা ১ বছরের প্ল্যান। দাম উপরের “সহজ দাম” অংশে আছে। পেমেন্ট বিকাশ, নগদ বা ব্যাংকে।',
   },
   {
     q: 'কোন ফোনে চলে?',
@@ -97,90 +101,42 @@ export function LandingPage() {
       {/* Structured data for search engines (our own constants only; "<" escaped). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd() }} />
 
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-border bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
-          <Link href="/" className="flex items-center gap-2.5 transition-transform duration-200 hover:scale-[1.02]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo-mark.png" alt="" width={36} height={36} className="h-9 w-9" />
-            <span className="text-lg font-extrabold text-primary-ink">জমারখাতা</span>
-          </Link>
-          <nav aria-label="পেজের অংশ" className="hidden items-center gap-6 text-sm font-semibold text-ink-muted md:flex">
-            <a href="#features" className="transition-colors hover:text-ink">ফিচার</a>
-            <a href="#videos" className="transition-colors hover:text-ink">ভিডিও</a>
-            <a href="#pricing" className="transition-colors hover:text-ink">দাম</a>
-            <a href="#install" className="transition-colors hover:text-ink">ইনস্টল</a>
-            <a href="#faq" className="transition-colors hover:text-ink">প্রশ্নোত্তর</a>
-          </nav>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <PwaInstallButton variant="header" />
-            <span aria-hidden="true" className="h-5 w-px bg-border-strong" />
-            <Link
-              href="/app"
-              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary-gradient px-4 text-sm font-bold text-on-primary shadow-sm transition-all duration-200 hover:scale-[1.03] active:scale-95"
-            >
-              অ্যাপ খুলুন
-            </Link>
-          </div>
-        </div>
-      </header>
+      <LandingNav install={<PwaInstallButton variant="header" />} />
 
       <main>
-        {/* Hero */}
-        <section className="bg-gradient-to-b from-secondary to-canvas">
-          <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 md:grid-cols-2 md:py-16">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="inline-flex rounded-full bg-white px-3 py-1 text-xs font-bold text-primary-ink shadow-sm">
-                  বাংলাদেশের দোকানদারদের জন্য
-                </p>
-                {/* current app version, from package.json at build time */}
-                <p className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-1 text-xs font-bold text-success">
-                  <span className="h-2 w-2 rounded-full bg-success" /> সংস্করণ {toBanglaDigits(APP_VERSION)}
-                </p>
-              </div>
-              <h1 className="mt-4 text-3xl leading-tight font-extrabold md:text-5xl md:leading-tight">
-                দোকানের সব হিসাব,
-                <br />
-                <span className="text-primary-ink">এক খাতায়।</span>
-              </h1>
-              <p className="mt-4 text-base font-medium text-ink-muted md:text-lg">
-                বেচা-কেনা, বাকি, খরচ আর স্টক — ইন্টারনেট ছাড়াই আপনার ফোনে সহজে রাখুন।
+        {/* Hero: say it in one line, then let them try it */}
+        <section id="hero" className="lp-night overflow-hidden text-on-primary">
+          <div className="mx-auto grid max-w-6xl items-center gap-9 px-4 pt-24 pb-16 md:grid-cols-2 md:pt-32 md:pb-24">
+            <div className="text-center md:text-left">
+              <p className="lp-glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold">
+                <span className="h-2 w-2 rounded-full bg-highlight" /> বাংলাদেশের দোকানদারদের জন্য
               </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <h1 className="mt-5 text-4xl leading-tight font-bold md:text-6xl md:leading-tight">
+                দোকানের সব হিসাব, <span className="text-highlight">এক খাতায়।</span>
+              </h1>
+              <p className="mx-auto mt-4 max-w-md text-base opacity-85 md:mx-0 md:text-lg">
+                বিক্রি, বাকি, খরচ আর স্টক। ইন্টারনেট না থাকলেও লেখা যায়।
+              </p>
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center md:justify-start">
                 <Link
                   href="/app"
-                  className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-primary-gradient px-6 text-base font-bold text-on-primary shadow-hero transition-all duration-200 hover:scale-[1.02] active:scale-95"
+                  className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-highlight px-7 text-base font-bold text-ink shadow-hero transition-transform duration-200 hover:scale-[1.02] active:scale-95"
                 >
-                  এখনই শুরু করুন <ArrowRight className="h-5 w-5" />
+                  ফ্রি শুরু করুন <ArrowRight className="h-5 w-5" />
                 </Link>
                 <PwaInstallButton variant="hero" />
               </div>
-              <ul className="mt-5 space-y-1.5 text-sm font-semibold text-ink-muted">
-                {['দুই ট্যাপে বিক্রি লেখা', 'বাকির হিসাব সবসময় পরিষ্কার', 'ক্যাশ · বিকাশ · নগদ · ব্যাংক আলাদা'].map((t) => (
-                  <li key={t} className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-success" /> {t}
-                  </li>
-                ))}
-              </ul>
             </div>
-            <div className="flex justify-center">
-              {/* real app screens (demo khata) in phone frames */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/mockups/hero.webp"
-                alt="জমারখাতা অ্যাপ: হোম স্ক্রিন আর বিক্রির ফর্ম"
-                width={980}
-                height={1100}
-                fetchPriority="high"
-                className="h-auto w-full max-w-[480px] drop-shadow-xl"
-              />
+            <div className="flex flex-col items-center gap-3">
+              <p className="text-sm font-semibold opacity-90">নিজে চেপে দেখুন 👇</p>
+              <LandingDemo />
+              <p className="text-xs opacity-75">এটা শুধু নমুনা। এখানে লেখা কিছুই জমা থাকে না।</p>
             </div>
           </div>
         </section>
 
         {/* Trust strip */}
-        <section aria-label="মূল সুবিধা" className="mx-auto max-w-6xl px-4">
+        <section aria-label="মূল সুবিধা" className="relative mx-auto -mt-7 max-w-6xl px-4">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {TRUST.map(({ icon: Icon, text }) => (
               <div key={text} className="flex items-center gap-2.5 rounded-2xl bg-white p-3.5 shadow-card transition-all duration-200 hover:-translate-y-0.5">
@@ -195,11 +151,11 @@ export function LandingPage() {
 
         {/* Features */}
         <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14">
-          <h2 className="text-2xl font-extrabold md:text-3xl">দোকান চালাতে যা যা লাগে</h2>
+          <h2 className="text-2xl font-bold md:text-3xl">দোকান চালাতে যা যা লাগে</h2>
           <p className="mt-2 text-base text-ink-muted">রঙ দেখেই চেনা যায় কোন বাটন কী কাজের।</p>
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
             {FEATURES.map((f) => (
-              <div key={f.title} className="flex items-start gap-3 rounded-2xl bg-white p-4 shadow-card transition-all duration-200 hover:-translate-y-0.5">
+              <div key={f.title} className="lp-rise flex flex-col gap-3 rounded-3xl bg-white p-4 shadow-card transition-shadow duration-200 hover:shadow-hero md:p-5">
                 <FeatureIcon tone={f.tone}>
                   <AppIcon name={f.icon} />
                 </FeatureIcon>
@@ -212,13 +168,27 @@ export function LandingPage() {
           </div>
         </section>
 
+        {/* Their own numbers */}
+        <section id="baki" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-14">
+          <div className="lp-rise grid items-center gap-6 md:grid-cols-2">
+            <div>
+              <h2 className="text-2xl font-bold md:text-3xl">মুখে মুখে বাকি দিলে কত হারায়?</h2>
+              <p className="mt-2 text-base text-ink-muted">নিজের দোকানের অঙ্ক বসিয়ে দেখুন। খাতায় লেখা থাকলে ভুলে যাওয়ার ভয় নেই।</p>
+              <Link href="/app" className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-primary-ink underline-offset-4 hover:underline">
+                আজকের বাকি লিখে রাখুন <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <DueCalculator />
+          </div>
+        </section>
+
         {/* Showcase: বাকি */}
         <section className="bg-gradient-to-b from-canvas to-secondary py-14">
           <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 md:grid-cols-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/mockups/dues.webp" alt="বাকির তালিকা আর একজন কাস্টমারের হিসাব" width={900} height={1060} loading="lazy" className="mx-auto h-auto w-full max-w-[440px] drop-shadow-xl" />
+            <img src="/mockups/dues.webp" alt="বাকির তালিকা আর একজন কাস্টমারের হিসাব" width={900} height={1060} loading="lazy" className="lp-rise mx-auto h-auto w-full max-w-[440px] drop-shadow-xl" />
             <div>
-              <h2 className="text-2xl font-extrabold md:text-3xl">কে কত বাকি, এক নজরে</h2>
+              <h2 className="text-2xl font-bold md:text-3xl">কে কত বাকি, এক নজরে</h2>
               <ul className="mt-5 space-y-3 text-base font-semibold text-ink">
                 {[
                   'সবুজ মানে আপনি পাবেন, লাল মানে আপনি দেবেন',
@@ -242,11 +212,11 @@ export function LandingPage() {
         {/* How it works */}
         <section id="how" className="scroll-mt-20 bg-white py-14">
           <div className="mx-auto max-w-6xl px-4">
-            <h2 className="text-2xl font-extrabold md:text-3xl">৩ ধাপে শুরু</h2>
+            <h2 className="text-2xl font-bold md:text-3xl">৩ ধাপে শুরু</h2>
             <ol className="mt-6 grid gap-3 md:grid-cols-3">
               {STEPS.map((s, i) => (
                 <li key={s.title} className="rounded-2xl bg-canvas p-5 transition-all duration-200 hover:-translate-y-0.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-gradient text-base font-extrabold text-on-primary">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-gradient text-base font-bold text-on-primary">
                     {['১', '২', '৩'][i]}
                   </span>
                   <h3 className="mt-3 text-lg font-bold">{s.title}</h3>
@@ -262,7 +232,7 @@ export function LandingPage() {
 
         {/* Install */}
         <section id="install" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14">
-          <h2 className="text-2xl font-extrabold md:text-3xl">ফোনে ইনস্টল করবেন যেভাবে</h2>
+          <h2 className="text-2xl font-bold md:text-3xl">ফোনে ইনস্টল করবেন যেভাবে</h2>
           <p className="mt-3 rounded-2xl bg-secondary px-4 py-3 text-sm font-semibold text-primary-ink">
             Android ফোনে <b>Google Chrome</b> দিয়ে খুলুন (Brave, Edge বা Samsung Internet-ও চলবে)। ফেসবুক বা মেসেঞ্জারের ভেতরে খুললে
             ইনস্টল বাটন আসবে না।
@@ -290,7 +260,7 @@ export function LandingPage() {
         {/* FAQ */}
         <section id="faq" className="scroll-mt-20 bg-white py-14">
           <div className="mx-auto max-w-3xl px-4">
-            <h2 className="text-2xl font-extrabold md:text-3xl">প্রশ্নোত্তর</h2>
+            <h2 className="text-2xl font-bold md:text-3xl">প্রশ্নোত্তর</h2>
             <div className="mt-6 space-y-2.5">
               {FAQ.map((f) => (
                 <details key={f.q} className="group rounded-2xl bg-canvas p-4 transition-all duration-200 open:bg-white open:shadow-card">
@@ -311,12 +281,12 @@ export function LandingPage() {
 
         {/* Final CTA */}
         <section className="mx-auto max-w-6xl px-4 py-14">
-          <div className="rounded-3xl bg-primary-gradient p-8 text-center text-on-primary shadow-hero">
-            <h2 className="text-2xl font-extrabold md:text-3xl">আজ থেকেই হিসাব রাখুন সহজে</h2>
+          <div className="lp-night lp-rise rounded-3xl px-6 py-12 text-center text-on-primary shadow-hero">
+            <h2 className="text-2xl font-bold md:text-3xl">আজ থেকেই হিসাব রাখুন সহজে</h2>
             <p className="mt-2 text-base text-on-primary">খাতা-কলমের ঝামেলা ছাড়া, ফোনেই।</p>
             <Link
               href="/app"
-              className="mt-5 inline-flex min-h-13 items-center gap-2 rounded-full bg-white px-7 text-base font-bold text-primary-ink shadow-sm transition-all duration-200 hover:scale-[1.03] active:scale-95"
+              className="mt-5 inline-flex min-h-13 items-center gap-2 rounded-full bg-highlight px-7 text-base font-bold text-ink shadow-sm transition-all duration-200 hover:scale-[1.03] active:scale-95"
             >
               অ্যাপ খুলুন <ArrowRight className="h-5 w-5" />
             </Link>

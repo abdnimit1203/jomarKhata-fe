@@ -5,6 +5,7 @@ import { SheetGuardContext } from '@/lib/sheet-guard';
 import { toFriendlyError } from '@/lib/errors';
 import { guardActions, writes } from '@/lib/actions';
 import { khataWasReset, noteCloudError, setCloudAccount } from '@/lib/cloudBackup';
+import { rememberLogin } from '@/lib/lastLogin';
 import { deltaSync, syncState, type DeltaSummary } from '@/lib/deltaSync';
 import { khataWriteCount } from '@/db/writeCounter';
 import { timed } from '@/lib/perf';
@@ -270,7 +271,8 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
     let alive = true;
     void (async () => {
       const [cached, guest] = await Promise.all([
-        jomarkhataService.getSession().catch(() => null),
+        // one more try: a phone that is slow to open its storage must not look signed out
+        jomarkhataService.getSession().catch(() => new Promise((r) => setTimeout(r, 400)).then(() => jomarkhataService.getSession())).catch(() => null),
         jomarkhataService.getGuestMode().catch(() => false),
       ]);
       if (!alive) return;
@@ -279,6 +281,7 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
       if (cached) {
         setCloudAccount(cached.accountId || cached.email, 'restored');
         setAuth(authFromSession(cached));
+        rememberLogin(cached.email);
       }
       setAuthReady(true);
       if (!cached) return;
@@ -302,6 +305,7 @@ export function JomarkhataProvider({ children }: { children: React.ReactNode }) 
     if (state.status !== 'authenticated') return;
     await jomarkhataService.saveSession(state.user);
     setCloudAccount(state.user.accountId || state.user.email, 'signin');
+    rememberLogin(state.user.email);
     setAuth(state);
   }, []);
   const signOut = useCallback(async () => {
