@@ -42,6 +42,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatBanglaNumber, parseNumericInput } from "@/lib/format";
 import type { BusinessProfile } from "@/types/domain";
 import { PhoneInput } from "@/components/ui/PhoneInput";
+import { LegalLinks } from "@/components/legal/LegalLinks";
 import { ReqStar } from "@/components/ui/RequiredHint";
 
 function SettingsProfileForm({ profile }: { profile: BusinessProfile }) {
@@ -469,6 +470,7 @@ export function SettingsView() {
           </button>
         )}
         <BackupSection part="danger" />
+        <LegalLinks className="pt-2 text-center" />
       </section>
 
     </div>

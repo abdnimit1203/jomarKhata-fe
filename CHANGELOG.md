@@ -4,6 +4,10 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## Unreleased
 
+### Privacy and terms (owner), 2026-12-23
+- Two short pages, `/privacy` and `/terms`, linked in small text under sign-in, in the landing footer and at the bottom of settings. Contact comes from the admin settings.
+- Landing: "হিসাব আপনার ফোনেই থাকে" now also says a copy is online, to match the policy.
+
 ### Colours that tell things apart (owner), 2026-12-23
 - **Sheets:** the head has the feature's own colour and icon: বিক্রি green, কেনা blue, বাকি orange, টাকা ফেরত teal, খরচ red, stock indigo, party purple (`ModalSheet` `tone` / `icon`). Details of an entry use the same colours.
 - **Home:** বাকি পাবেন light green, ফেরত দেবেন light red, with an arrow in / out, like the বাকি page.

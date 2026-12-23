@@ -161,3 +161,4 @@ A compact map of the project for anyone (human or tool) starting work. Kept up t
 - **Admin look:** `components/admin/tones.tsx`: one colour = one meaning (`TONES`, `userTone`, `PAYMENT_TONE`), striped rows (`ZEBRA`), box heads (`SectionHead`). `AdminUserDetail`: tabs on phones, all parts from `xl`. New numbers / filters / note come from the backend `routes/admin.ts`; hidden when an older server does not send them.
 
 - **Sheet head colour (23/12/2026):** `components/ui/ModalSheet.tsx` `tone` + `icon`; each file in `components/sheets/` sets its own. Home due boxes: `components/views/DashboardView.tsx`.
+- **Privacy / terms (23/12/2026):** `app/privacy`, `app/terms`, `components/legal/` (page, links, contact). When the app starts keeping something new, update the privacy text.

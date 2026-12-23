@@ -7,6 +7,7 @@ import { addReferral, authProvider } from '@/lib/auth-firebase';
 import { useOnline } from '@/hooks/use-online';
 import { lastLogin } from '@/lib/lastLogin';
 import { normalizeReferralCode, referralFromSearch } from '@/lib/referral';
+import { LegalConsent } from '@/components/legal/LegalLinks';
 import { FIELD, FormError, MAIN_BUTTON, OnboardingFrame, TEXT_BUTTON } from './OnboardingFrame';
 
 type Step = 'start' | 'password';
@@ -173,6 +174,7 @@ export function AuthScreen({
       <button type="button" disabled={busy} onClick={switchMode} className={TEXT_BUTTON}>
         {isNew ? 'লগইন করুন' : 'নতুন অ্যাকাউন্ট খুলুন'}
       </button>
+      <LegalConsent />
     </>
   );
 

@@ -3,6 +3,7 @@ import { ArrowRight, Check, Download, Smartphone, WifiOff, Languages, ShieldChec
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { FeatureIcon, type FeatureTone } from '@/components/ui/FeatureIcon';
 import './landing.css';
+import { LegalLinks } from '@/components/legal/LegalLinks';
 import { DueCalculator } from './DueCalculator';
 import { LandingDemo } from './LandingDemo';
 import { LandingNav } from './LandingNav';
@@ -48,7 +49,7 @@ function jsonLd(): string {
 
 const TRUST = [
   { icon: WifiOff, text: 'ইন্টারনেট ছাড়াই চলে' },
-  { icon: Smartphone, text: 'হিসাব আপনার ফোনেই থাকে' },
+  { icon: Smartphone, text: 'হিসাব ফোনে, কপি অনলাইনে' },
   { icon: Languages, text: 'সম্পূর্ণ বাংলায়' },
   { icon: Download, text: 'ফোনে অ্যাপের মতো ইনস্টল' },
 ];
@@ -297,7 +298,7 @@ export function LandingPage() {
       <footer className="border-t border-border bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-ink-muted md:flex-row md:items-center md:justify-between">
           <p className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4" /> আপনার হিসাব আপনার ফোনেই থাকে।
+            <ShieldCheck className="h-4 w-4" /> হিসাব আপনার ফোনে, কপি অনলাইনে।
           </p>
           <p>
             © জমারখাতা · সংস্করণ {toBanglaDigits(APP_VERSION)} · Developed by{' '}
@@ -306,6 +307,7 @@ export function LandingPage() {
             </a>{' '}
             (abdnimit)
           </p>
+          <LegalLinks />
         </div>
       </footer>
     </div>

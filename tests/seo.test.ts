@@ -44,10 +44,20 @@ describe('on-page SEO', () => {
     expect(String(r.sitemap)).toMatch(/\/sitemap\.xml$/);
   });
 
-  it('sitemap lists only the public landing page', () => {
+  it('sitemap lists only the public pages', () => {
     const s = sitemap();
-    expect(s).toHaveLength(1);
+    expect(s.map((x) => new URL(x.url).pathname)).toEqual(['/', '/privacy', '/terms']);
     expect(s[0].url).toBe(new URL('/', siteUrl()).toString());
+  });
+
+  it('privacy and terms are linked from sign-in, landing and settings', () => {
+    expect(read('components/legal/LegalLinks.tsx')).toMatch(/href="\/terms"[\s\S]*href="\/privacy"/);
+    expect(read('components/onboarding/AuthScreen.tsx')).toContain('<LegalConsent />');
+    expect(read('components/landing/LandingPage.tsx')).toContain('<LegalLinks');
+    expect(read('components/views/SettingsView.tsx')).toContain('<LegalLinks');
+    // the policy must say there is an online copy, and the landing page must not deny it
+    expect(read('app/privacy/page.tsx')).toContain('অনলাইন সার্ভারে');
+    expect(read('components/landing/LandingPage.tsx')).not.toContain('ফোনেই থাকে');
   });
 
   it('landing has schema.org structured data with the developer as author, and a footer credit', () => {
