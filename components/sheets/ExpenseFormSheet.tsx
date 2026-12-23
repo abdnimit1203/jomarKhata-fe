@@ -69,6 +69,8 @@ export function ExpenseFormSheet({ open, editExpense, onClose }: ExpenseFormShee
       open={open}
       onClose={onClose}
       title={editExpense ? 'খরচ সংশোধন' : 'সহজ খরচ যোগ করুন'}
+      tone="red"
+      icon="expense"
       subtitle="শুধু টাকার পরিমাণ লিখেই খরচ সংরক্ষণ করতে পারবেন"
       footer={
         <button

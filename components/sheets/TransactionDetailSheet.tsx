@@ -20,6 +20,14 @@ interface TransactionDetailSheetProps {
   onClose: () => void;
 }
 
+/** Same colours as the entry sheets. */
+const DETAIL_LOOK = {
+  sale: { tone: 'green', icon: 'sale' },
+  purchase: { tone: 'blue', icon: 'purchase' },
+  expense: { tone: 'red', icon: 'expense' },
+  due_transaction: { tone: 'orange', icon: 'due-collect' },
+} as const;
+
 export function TransactionDetailSheet({
   open,
   sourceType,
@@ -123,6 +131,8 @@ export function TransactionDetailSheet({
         open={open}
         onClose={onClose}
         title="লেনদেনের বিস্তারিত"
+        tone={DETAIL_LOOK[sourceType].tone}
+        icon={DETAIL_LOOK[sourceType].icon}
         subtitle={formatBanglaDateTime(record.date)}
         footer={
           canEditOrVoid ? (

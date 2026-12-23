@@ -377,13 +377,13 @@ export function ReportsView() {
               </div>
               <div className="flex justify-between">
                 <span className="text-ink-muted">মোট বাকি পাবেন (কাস্টমার)</span>
-                <span className="font-bold tabular-nums text-danger">
+                <span className="font-bold tabular-nums text-success">
                   {formatTaka(currentBalances.totalReceivables)}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-ink-muted">মোট ফেরত দেবেন (সাপ্লায়ার)</span>
-                <span className="font-bold tabular-nums text-primary-ink">
+                <span className="font-bold tabular-nums text-danger">
                   {formatTaka(currentBalances.totalPayables)}
                 </span>
               </div>

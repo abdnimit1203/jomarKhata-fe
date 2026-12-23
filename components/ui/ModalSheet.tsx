@@ -3,7 +3,23 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useSheetGuard } from '@/lib/sheet-guard';
+import { AppIcon, type AppIconName } from './AppIcon';
+import type { FeatureTone } from './FeatureIcon';
 import { Presence } from './Presence';
+
+/** Coloured head (owner, 23/12/2026): বিক্রি, কেনা, বাকি, খরচ… are told apart before reading the title. */
+const HEAD: Record<FeatureTone, string> = {
+  green: 'bg-tile-green-bg border-tile-green-fg',
+  blue: 'bg-tile-blue-bg border-tile-blue-fg',
+  orange: 'bg-tile-orange-bg border-tile-orange-fg',
+  red: 'bg-tile-red-bg border-tile-red-fg',
+  teal: 'bg-tile-teal-bg border-tile-teal-fg',
+  indigo: 'bg-tile-indigo-bg border-tile-indigo-fg',
+  purple: 'bg-tile-purple-bg border-tile-purple-fg',
+  sky: 'bg-tile-sky-bg border-tile-sky-fg',
+  gold: 'bg-tile-gold-bg border-tile-gold-fg',
+  slate: 'bg-tile-slate-bg border-tile-slate-fg',
+};
 
 interface ModalSheetProps {
   open: boolean;
@@ -13,6 +29,9 @@ interface ModalSheetProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   maxWidthClass?: string;
+  /** Same colour as this feature's button on the home page. */
+  tone?: FeatureTone;
+  icon?: AppIconName;
 }
 
 export function ModalSheet({
@@ -23,6 +42,8 @@ export function ModalSheet({
   children,
   footer,
   maxWidthClass = 'lg:max-w-xl',
+  tone,
+  icon,
 }: ModalSheetProps) {
   const { markDirty } = useSheetGuard();
   // Native listener (capture) so every typed character in any field marks the form as unsaved.
@@ -67,14 +88,20 @@ export function ModalSheet({
           <div
             className={`jk-sheet-in relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-canvas shadow-2xl lg:max-h-[88dvh] lg:rounded-3xl ${maxWidthClass}`}
           >
+            <div className={`shrink-0 border-b-2 transition-colors duration-200 ${tone ? HEAD[tone] : 'border-border bg-white'}`}>
             {/* Mobile drag handle */}
             <div className="flex justify-center pt-2.5 pb-1 lg:hidden">
-              <div className="h-1.5 w-10 rounded-full bg-border-strong" />
+              <div className="h-1.5 w-10 rounded-full bg-ink/25" />
             </div>
 
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 border-b border-border bg-white px-5 py-3.5">
-              <div className="min-w-0">
+            <div className="flex items-center justify-between gap-3 px-5 pt-2 pb-3 lg:pt-3.5">
+              {icon && (
+                <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white shadow-sm">
+                  <AppIcon name={icon} />
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
                 <h2 className="truncate text-lg font-semibold text-ink">{title}</h2>
                 {subtitle && <p className="truncate text-xs text-ink-muted">{subtitle}</p>}
               </div>
@@ -82,10 +109,11 @@ export function ModalSheet({
                 type="button"
                 onClick={onClose}
                 aria-label="বন্ধ করুন"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-muted text-ink-muted transition-colors hover:bg-surface-muted active:scale-95"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/80 text-ink transition-colors hover:bg-white active:scale-95"
               >
                 <X className="h-5 w-5" />
               </button>
+            </div>
             </div>
 
             {/* Body */}

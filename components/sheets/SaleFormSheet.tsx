@@ -272,6 +272,8 @@ export function SaleFormSheet({ open, editSale, onClose }: SaleFormSheetProps) {
       open={open}
       onClose={onClose}
       title={editSale ? `বিক্রি সংশোধন (${editSale.invoiceNo})` : 'নতুন বিক্রি (বেচা)'}
+      tone="green"
+      icon="sale"
       subtitle="পণ্য ছাড়াই সহজ বিক্রি অথবা স্টক থেকে বিক্রি"
       footer={
         <div className="space-y-2.5">

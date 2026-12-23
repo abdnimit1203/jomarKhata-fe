@@ -246,6 +246,8 @@ export function PurchaseFormSheet({ open, editPurchase, onClose }: PurchaseFormS
       open={open}
       onClose={onClose}
       title={editPurchase ? `ক্রয় সংশোধন (${editPurchase.billNo})` : 'নতুন ক্রয় (কেনা)'}
+      tone="blue"
+      icon="purchase"
       subtitle="মাল কিনলে এখানে লিখুন"
       footer={
         <div className="space-y-2.5">

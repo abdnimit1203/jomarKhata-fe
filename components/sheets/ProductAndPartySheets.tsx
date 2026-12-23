@@ -97,6 +97,8 @@ export function ProductFormSheet({
       open={open}
       onClose={onClose}
       title={editProduct ? 'পণ্যের তথ্য সংশোধন' : 'নতুন পণ্য যোগ করুন'}
+      tone="indigo"
+      icon="stock"
       subtitle="প্রোডাক্ট লিস্ট সম্পূর্ণ ঐচ্ছিক — স্টক ও লাভের হিসাব সহজ করে"
       footer={
         <button
@@ -220,6 +222,8 @@ export function StockAdjustSheet({
       open={open}
       onClose={onClose}
       title="স্টক সমন্বয়"
+      tone="indigo"
+      icon="stock"
       subtitle={`${product.name} · বর্তমান স্টক ${formatBanglaNumber(product.stockQty)} ${product.unit}`}
       footer={
         <button
@@ -314,6 +318,8 @@ export function StockHistorySheet({
       open={open}
       onClose={onClose}
       title={`${live.name} — ইতিহাস`}
+      tone="indigo"
+      icon="stock"
       subtitle={`এখন স্টক ${qty(live.stockQty)}`}
       footer={
         <button
@@ -434,6 +440,8 @@ export function PartyFormSheet({
     <ModalSheet
       open={open}
       onClose={onClose}
+      tone="purple"
+      icon="party-list"
       title={editParty ? 'তথ্য সংশোধন' : role === 'customer' ? 'নতুন কাস্টমার যোগ করুন' : 'নতুন সাপ্লায়ার যোগ করুন'}
       footer={
         <button

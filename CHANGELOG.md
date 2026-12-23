@@ -4,6 +4,10 @@ All notable changes to the Jomarkhata frontend. Steps refer to the approved fron
 
 ## Unreleased
 
+### Colours that tell things apart (owner), 2026-12-23
+- **Sheets:** the head has the feature's own colour and icon: বিক্রি green, কেনা blue, বাকি orange, টাকা ফেরত teal, খরচ red, stock indigo, party purple (`ModalSheet` `tone` / `icon`). Details of an entry use the same colours.
+- **Home:** বাকি পাবেন light green, ফেরত দেবেন light red, with an arrow in / out, like the বাকি page.
+
 ### Delete a user, floating admin menu (owner), 2026-12-23
 - **Delete for good** on the user page: login (Firebase), khata, copies, payments, reports and photo. Two steps: what is lost (with "lock instead"), then the last 4 digits of the ID. Super admins can't be deleted. Needs the backend with `DELETE /admin/users/:accountId`.
 - "বন্ধ করুন" is now called "লক করুন".

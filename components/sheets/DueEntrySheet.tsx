@@ -128,6 +128,8 @@ export function DueEntrySheet({ open, initialPartyId, defaultEntryType, editDue,
       open={open}
       onClose={onClose}
       title={title}
+      tone={entryType === 'supplier_payment' ? 'teal' : 'orange'}
+      icon={entryType === 'supplier_payment' ? 'supplier-pay' : 'due-collect'}
       subtitle={party ? `এখন: ${balanceText(party.balance)}` : 'কার সাথে লেনদেন, আগে বাছুন'}
       footer={
         <button

@@ -39,3 +39,18 @@ describe('Dashboard (S4)', () => {
     expect(dash).not.toMatch(/বাকি দেবেন/);
   });
 });
+
+describe('colours tell things apart (owner, 23/12/2026)', () => {
+  const src = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
+  it('every entry sheet has its own head colour', () => {
+    expect(src('components/sheets/SaleFormSheet.tsx')).toMatch(/tone="green"/);
+    expect(src('components/sheets/PurchaseFormSheet.tsx')).toMatch(/tone="blue"/);
+    expect(src('components/sheets/ExpenseFormSheet.tsx')).toMatch(/tone="red"/);
+    expect(src('components/sheets/DueEntrySheet.tsx')).toMatch(/'teal' : 'orange'/);
+  });
+  it('home: receivable green, payable red', () => {
+    const home = src('components/views/DashboardView.tsx');
+    expect(home).toMatch(/text-success">\{mask\(formatTaka\(currentBalances\.totalReceivables/);
+    expect(home).toMatch(/text-danger">\{mask\(formatTaka\(currentBalances\.totalPayables/);
+  });
+});

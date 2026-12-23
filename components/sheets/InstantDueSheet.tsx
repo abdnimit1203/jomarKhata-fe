@@ -52,6 +52,8 @@ export function InstantDueSheet({ kind, onClose }: InstantDueSheetProps) {
       open={kind !== null}
       onClose={close}
       title={gave ? 'ইনস্ট্যান্ট বাকি দিলাম' : 'ইনস্ট্যান্ট বাকির টাকা পেলাম'}
+      tone="orange"
+      icon="due-collect"
       subtitle="নাম লাগবে না — শুধু টাকা"
       footer={
         <button

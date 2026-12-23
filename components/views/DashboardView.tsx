@@ -7,7 +7,7 @@ import { StarterSteps } from '@/components/support/StarterSteps';
 import { T } from '@/lib/terms';
 import { InstallCard } from '@/components/pwa/PwaPrompts';
 import { TutorialCard } from '@/components/support/TutorialVideos';
-import { ChevronRight, Eye, EyeOff } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { useJomarkhata } from '@/context/JomarkhataContext';
 import { FeatureIcon, type FeatureTone } from '@/components/ui/FeatureIcon';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
@@ -111,22 +111,27 @@ export function DashboardView() {
             </button>
           </div>
 
+          {/* green = coming to you, red = to give back: the same two colours as the বাকি page */}
           <div className="relative z-10 mt-3 grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => navigate('dues')}
-              className="rounded-2xl bg-white/20 px-3 py-2 text-left transition-colors hover:bg-white/30"
+              className="rounded-2xl bg-success-soft/90 px-3 py-2 text-left transition-colors hover:bg-success-soft"
             >
-              <p className="text-xs text-on-primary">বাকি পাবেন</p>
-              <p className="text-base font-bold tabular-nums">{mask(formatTaka(currentBalances.totalReceivables))}</p>
+              <p className="flex items-center gap-1 text-xs font-semibold text-ink">
+                <ArrowDownLeft aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-success" /> বাকি পাবেন
+              </p>
+              <p className="text-base font-bold tabular-nums text-success">{mask(formatTaka(currentBalances.totalReceivables))}</p>
             </button>
             <button
               type="button"
               onClick={() => navigate('dues')}
-              className="rounded-2xl bg-white/20 px-3 py-2 text-left transition-colors hover:bg-white/30"
+              className="rounded-2xl bg-danger-soft/90 px-3 py-2 text-left transition-colors hover:bg-danger-soft"
             >
-              <p className="text-xs text-on-primary">{T.payable}</p>
-              <p className="text-base font-bold tabular-nums">{mask(formatTaka(currentBalances.totalPayables))}</p>
+              <p className="flex items-center gap-1 text-xs font-semibold text-ink">
+                <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-danger" /> {T.payable}
+              </p>
+              <p className="text-base font-bold tabular-nums text-danger">{mask(formatTaka(currentBalances.totalPayables))}</p>
             </button>
           </div>
         </section>
